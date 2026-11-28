@@ -25,6 +25,12 @@ Options
   Path to the project directory to work on. If it's not specified, the
   script will use the current directory.
 
+``-V <view>, --view <view>``
+  Specify the name of the "infrastructure view" to use. If not
+  specified, the default view will be used automatically. Using this
+  option overrides the automatic view detection performed by DebOps
+  based on the current working directory.
+
 ``-a, --active``
   List the open copies instead of the discovered checklists.
 
@@ -92,6 +98,12 @@ Options
   Path to the project directory to work on. If it's not specified, the
   script will use the current directory.
 
+``-V <view>, --view <view>``
+  Specify the name of the "infrastructure view" to use. If not
+  specified, the default view will be used automatically. Using this
+  option overrides the automatic view detection performed by DebOps
+  based on the current working directory.
+
 ``-r, --reset``
   Discard the current state of the copy id and re-copy the checklist,
   possibly a different one. An occupied id refuses without the option,
@@ -151,6 +163,12 @@ Options
   Path to the project directory to work on. If it's not specified, the
   script will use the current directory.
 
+``-V <view>, --view <view>``
+  Specify the name of the "infrastructure view" to use. If not
+  specified, the default view will be used automatically. Using this
+  option overrides the automatic view detection performed by DebOps
+  based on the current working directory.
+
 ``<copy>``
   Copy id or checklist path. Without one, the command uses the only
   open copy.
@@ -191,6 +209,12 @@ Options
 ``--project-dir <project_dir>``
   Path to the project directory to work on. If it's not specified, the
   script will use the current directory.
+
+``-V <view>, --view <view>``
+  Specify the name of the "infrastructure view" to use. If not
+  specified, the default view will be used automatically. Using this
+  option overrides the automatic view detection performed by DebOps
+  based on the current working directory.
 
 ``-A, --all``
   Commit every open copy, or every copy of the checklist named as the
@@ -240,6 +264,12 @@ Options
 ``--project-dir <project_dir>``
   Path to the project directory to work on. If it's not specified, the
   script will use the current directory.
+
+``-V <view>, --view <view>``
+  Specify the name of the "infrastructure view" to use. If not
+  specified, the default view will be used automatically. Using this
+  option overrides the automatic view detection performed by DebOps
+  based on the current working directory.
 
 ``-f, --force``
   Discard the copy even when items are still open.

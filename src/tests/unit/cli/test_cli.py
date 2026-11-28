@@ -34,7 +34,8 @@ def make_args(**kwargs):
     # parser always provides --all, and the 'list' parser always
     # provides the selection globs; the defaults ride along for every
     # simulated argument namespace
-    arguments = {'dry_run': False, 'all': False, 'glob': []}
+    arguments = {'dry_run': False, 'all': False, 'glob': [],
+                 'view': None}
     arguments.update(kwargs)
     return SimpleNamespace(**arguments)
 
@@ -198,6 +199,36 @@ def test_checklist_list_takes_selection_globs():
     parsed = cli_module.Subcommands(["debops", "checklist", "list",
                                      "debian/**", "system/*"])
     assert parsed.args.glob == ["debian/**", "system/*"]
+
+
+def test_checklist_open_takes_a_view():
+    parsed = cli_module.Subcommands(["debops", "checklist", "open",
+                                     "-V", "custom", "audit/review"])
+    assert parsed.args.view == "custom"
+
+
+def test_checklist_project_uses_the_selected_view(monkeypatch):
+    project_stub = SimpleNamespace(path="/tmp/project", view="system")
+    project_dir = mock.Mock(return_value=project_stub)
+    monkeypatch.setattr(cli_module, "ProjectDir", project_dir)
+    interpreter = make_interpreter()
+    args = make_args(project_dir="/tmp/project", view="custom")
+    interpreter._project(args)
+
+    assert project_dir.call_args.kwargs["view"] == "custom"
+
+
+def test_checklist_project_resolves_the_view_by_default(monkeypatch):
+    project_stub = SimpleNamespace(path="/tmp/project", view="system")
+    project_dir = mock.Mock(return_value=project_stub)
+    monkeypatch.setattr(cli_module, "ProjectDir", project_dir)
+    interpreter = make_interpreter()
+    args = make_args(project_dir="/tmp/project")
+    interpreter._project(args)
+
+    # The view resolves inside ProjectDir: the cwd detection and the
+    # configured default view stay in charge
+    assert project_dir.call_args.kwargs["view"] is None
 
 
 def test_checklist_open_takes_a_copy_id_and_a_checklist():

@@ -1080,6 +1080,9 @@ Commands:
         parser = _argument_parser(
                 parents=[self.global_parser],
                 usage='debops checklist list [<args>] [<glob>...]')
+        parser.add_argument('-V', '--view', type=str,
+                            help='select the infrastructure view '
+                                 'to use')
         parser.add_argument('-a', '--active', action='store_true',
                             help='list the open copies instead of the '
                                  'discovered checklists')
@@ -1096,6 +1099,9 @@ Commands:
         parser = _argument_parser(
                 parents=[self.global_parser],
                 usage='debops checklist open [<args>] [<id>] <checklist>')
+        parser.add_argument('-V', '--view', type=str,
+                            help='select the infrastructure view '
+                                 'of the inventory expansion')
         parser.add_argument('checklist', nargs='+',
                             help='checklist path, optionally preceded by '
                                  'a copy id; a lone open copy id with '
@@ -1124,6 +1130,9 @@ Commands:
         parser = _argument_parser(
                 parents=[self.global_parser],
                 usage='debops checklist edit [<args>] [<copy>]')
+        parser.add_argument('-V', '--view', type=str,
+                            help='select the infrastructure view '
+                                 'to use')
         parser.add_argument('copy', nargs='?', default=None,
                             help='copy id or checklist path; defaults '
                                  'to the only open copy')
@@ -1133,6 +1142,9 @@ Commands:
         parser = _argument_parser(
                 parents=[self.global_parser],
                 usage='debops checklist commit [<args>] [<copy>]')
+        parser.add_argument('-V', '--view', type=str,
+                            help='select the infrastructure view '
+                                 'to use')
         parser.add_argument('copy', nargs='?', default=None,
                             help='copy id or checklist path; defaults '
                                  'to the only open copy; with --all, '
@@ -1152,6 +1164,9 @@ Commands:
         parser = _argument_parser(
                 parents=[self.global_parser],
                 usage='debops checklist close [<args>] [<copy>]')
+        parser.add_argument('-V', '--view', type=str,
+                            help='select the infrastructure view '
+                                 'to use')
         parser.add_argument('copy', nargs='?', default=None,
                             help='copy id or checklist path; defaults '
                                  'to the only open copy')
