@@ -250,7 +250,13 @@ the occupied copies are discarded and re-opened. An occupied copy
 that holds a different checklist refuses the batch even with
 ``--reset``; close it first. A pattern that
 matches no hosts, or an :command:`ansible` run that fails, refuses
-the batch before anything opens. The ``--dry-run`` option prints
+the batch before anything opens. The inventory of the
+:command:`ansible` run comes from the active view: an explicit
+``--view`` selection wins over the working directory inside a view
+tree, which wins over the configured default view. The copies belong
+to the project, not to a view: the same host expanded from two views
+opens one copy, and re-opening it from the other view refuses until
+``--reset`` replaces it. The ``--dry-run`` option prints
 what would be opened without opening anything, with already-open
 copies marked:
 

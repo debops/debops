@@ -509,7 +509,7 @@ class Interpreter(object):
         """
         try:
             return ProjectDir(path=args.project_dir, config=self.config,
-                              cwd=self.cwd)
+                              cwd=self.cwd, view=args.view)
         except (IsADirectoryError, NotADirectoryError,
                 ViewNotFoundError) as errmsg:
             print_error(errmsg)
@@ -525,7 +525,7 @@ class Interpreter(object):
         project = None
         try:
             project = ProjectDir(path=args.project_dir, config=self.config,
-                                 cwd=self.cwd)
+                                 cwd=self.cwd, view=args.view)
         except (IsADirectoryError, NotADirectoryError):
             # The list works outside a project directory; the project
             # layer of the discovery is simply omitted then
