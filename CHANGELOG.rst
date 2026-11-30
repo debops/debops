@@ -113,6 +113,11 @@ General
   :ref:`debops.telegraf` role. Such "unsafe" strings are now converted to
   plain strings before serialization.
 
+:ref:`debops.gitlab_runner` role
+''''''''''''''''''''''''''''''''
+
+- Corrected options which configure Docker containers used by the runner.
+
 :ref:`debops.nginx` role
 ''''''''''''''''''''''''
 
