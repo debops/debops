@@ -57,6 +57,11 @@ General
   ``--format`` option is not given; it accepts ``unix``, ``yaml``,
   ``json`` and ``toml``, and ``yaml`` is the default.
 
+- The new :command:`debops checklist` subcommand manages operational checklists
+  written as Markdown files with task items. Users can create their own
+  checklists and work on them through copies. See :ref:`checklists` for the
+  details.
+
 :ref:`debops.unattended_upgrades` role
 ''''''''''''''''''''''''''''''''''''''
 
@@ -131,11 +136,6 @@ Added
 
 General
 '''''''
-
-- The new :command:`debops checklist` subcommand manages operational checklists
-  written as Markdown files with task items. Users can create their own
-  checklists and work on them through copies. See :ref:`checklists` for the
-  details.
 
 - Journal records emitted by the :command:`debops` command now carry
   a ``[project:view]`` prefix which names the project directory and
