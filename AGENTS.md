@@ -65,6 +65,8 @@ The policy is authoritative. This file lists only the operational rules:
   `VERSION`.
 - Keep changes scoped to the task. Do not reformat or restructure code outside
   the scope of your change.
+- If the code you edit contradicts these instructions, follow the code.
+  Note the conflict in your change description.
 
 ## Verify before you write
 
@@ -211,3 +213,8 @@ CI runs the same checks over the whole tree.
   signing.
 - `docs/news/releases.rst`: release model, branches and backport rules.
 - `docs/ansible/role-index.rst`: the index of all roles, grouped by category.
+
+## Changes to these instructions
+
+Git tracks these files. Read the git history to see what changed since
+your last session.
