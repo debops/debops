@@ -170,11 +170,12 @@ General
   ``json`` and ``toml``, and ``yaml`` is the default.
 
 - New :file:`AGENTS.md` instruction files for AI coding agents are
-  present at the repository root and in the :file:`ansible/` and
-  :file:`src/` directories. They document the repository layout,
-  the development and testing workflow, the Ansible role
-  conventions and the LLM-Generated Contributions Policy which
-  applies to agent contributions.
+  present at the repository root and in the :file:`ansible/`,
+  :file:`docs/` and :file:`src/` directories. They document the
+  repository layout, the development and testing workflow, the
+  Ansible role conventions, the documentation conventions and the
+  LLM-Generated Contributions Policy which applies to agent
+  contributions.
 
 :ref:`debops.unattended_upgrades` role
 ''''''''''''''''''''''''''''''''''''''
