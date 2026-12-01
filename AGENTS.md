@@ -95,6 +95,8 @@ configuration.
   infrastructure.
 - Under editable mode, changes to `src/debops/` take effect on the next
   command. Test CLI and library changes directly in a project directory.
+- `docs/user-guide/project-directories.rst` documents the project directory
+  structure and function.
 
 ## Commands
 
@@ -142,7 +144,10 @@ Slow targets, run once at the end:
   for that exact action. Do not log in to managed hosts without the same
   approval. Managed hosts run production services.
 - Do not create, print or commit credentials, private keys or other secrets.
-  DebOps stores secrets in encrypted secret stores outside this source tree.
+  Secrets do not live in this repository. They live in the `secret/`
+  subdirectory of a project directory, and the `debops.secret` role manages
+  that architecture. Protect the secret directory externally, for example
+  with an encrypted filesystem.
 - The build generates `src/debops/__version__.py`, `VERSION` and `CREDITS`.
   Do not edit them. Git does not track `src/debops/__version__.py` and
   `VERSION`.
@@ -153,6 +158,8 @@ Slow targets, run once at the end:
 
 - `docs/user-guide/universal-configuration.rst`: the Universal Configuration
   format that many roles use to generate service configuration.
+- `docs/user-guide/project-directories.rst`: project directory structure and
+  function.
 - `docs/developer-guide/`: developer documentation.
 - `docs/meta/policy/`: project policies, including AI contributions and code
   signing.
