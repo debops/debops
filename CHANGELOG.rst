@@ -306,6 +306,10 @@ Fixed
 General
 '''''''
 
+- The ``dpkg_divert`` Ansible module crashed with a ``NameError`` instead of
+  reporting an error when it could not delete a diverted file before
+  removing the diversion.
+
 - The version update notice printed by the :command:`debops` command is now
   visible on the standard error stream when the check runs at the default
   log level.
