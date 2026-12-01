@@ -95,12 +95,24 @@ affects role behavior or variables.
 ## DebOps Ansible plugins
 
 The Collection ships the DebOps filter, lookup and module plugins under
-`ansible/plugins/`. The `ansible_plugins` role carries copies under
+`ansible/plugins/`, in the `filter/`, `lookup/` and `modules/`
+subdirectories. The `ansible_plugins` role carries copies under
 `filter_plugins/`, `lookup_plugins/` and `library/` for use outside the
-Collection, in project directories. Keep both copies of a plugin in sync
-when you edit it. `make test` diffs the main filter copy
-(`debops_filter_plugins.py`) only. The other filter, lookup and module copies
-have no sync check. Check them yourself.
+Collection, in project directories.
+
+Keep both copies of a plugin in sync when you edit it. The Collection
+copy is the primary target and takes precedence. The role copies may be
+phased out at some point. `make test` diffs the main filter copy
+(`debops_filter_plugins.py`) only. Diff the plugin you edit against its
+role copy:
+
+    diff ansible/plugins/lookup/<name>.py \
+        ansible/roles/ansible_plugins/lookup_plugins/<name>.py
+
+Apply your change to both copies. Port the change into the role copy
+instead of copying the whole file over it. Role copies may keep code
+that the Collection copy drops, for example support for old Ansible
+releases.
 
 ## Secrets
 
