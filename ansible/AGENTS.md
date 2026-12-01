@@ -114,8 +114,9 @@ imports `debops.secret` in `tasks/main.yml`:
 The import brings in the `secret` variable. By default it resolves to the
 `secret/` directory next to the inventory. Use it in `password` lookup paths
 in defaults and tasks. Do not define or override the `secret` variables in
-other roles. Study `debops.netbox`, `debops.postgresql` and `debops.filebeat`
-for the actual usage patterns.
+other roles. To see the pattern in real roles, search
+`ansible/roles/*/tasks/main.yml` for the secret import and study a role close
+to the one you edit.
 
 Do not write secret values into role defaults, templates or inventory files.
 Read `docs/ansible/roles/secret/` before you add a secret path to a role.
