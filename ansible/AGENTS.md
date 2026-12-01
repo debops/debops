@@ -46,6 +46,40 @@ role reference pages. Keep this structure intact when you edit defaults:
   Configuration format. Read `docs/user-guide/universal-configuration.rst`
   before you change defaults or templates that feed it.
 
+## Secrets
+
+Secrets do not live in this repository. They live in the `secret/` subdirectory
+of a project directory. The `debops.secret` role manages that directory and
+the conventions around it.
+
+A role that needs secrets imports `debops.secret` at the top of its
+`tasks/main.yml`:
+
+    - name: Import DebOps secret role
+      ansible.builtin.import_role:
+        name: 'secret'
+
+The import brings in the `secret` variable. By default it resolves to the
+`secret/` directory next to the inventory. Use it in `password` lookup paths
+in defaults and tasks. Do not define or override the `secret` variables in
+other roles. Study `debops.netbox`, `debops.postgresql` and `debops.filebeat`
+for the actual usage patterns.
+
+Do not write secret values into role defaults, templates or inventory files.
+Read `docs/ansible/roles/secret/` before you add a secret path to a role.
+
+## GPG keys
+
+The `debops.keyring` role manages GPG keys for UNIX accounts and APT
+repositories. A role declares its key needs as `<role>__keyring__dependent_*`
+variables in `defaults/main.yml`. The service playbook runs the `keyring`
+role before the service role and passes those variables to it. Do not
+implement GPG key handling inside a role. This keeps the code centralized
+and auditable.
+
+The `debops.apt` role is the exception. APT keyrings are its own concern, so
+it manages them directly.
+
 ## Checks
 
 Run the fast targets while you edit. Run `make lint` once, at the end of your
