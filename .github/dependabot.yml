@@ -18,6 +18,13 @@ updates:
     cooldown:
       default-days: 7
     ignore:
+      # Sphinx 5.3.0 is the deliberate pin (see docs/requirements.txt and
+      # requirements-ci.txt) that keeps the documentation build fast;
+      # newer releases are up to 13x slower
+      # (https://github.com/sphinx-doc/sphinx/issues/14277). Remove this
+      # rule when the Sphinx pin moves.
+      - dependency-name: 'sphinx'
+        versions: ['>=6']
       # sphinx-rtd-theme 3.x requires Sphinx>=6 and docutils>0.18, which
       # conflicts with the deliberate Sphinx 5.3.0 / docutils 0.17.1 pins
       # that keep the documentation build fast
