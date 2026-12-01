@@ -112,7 +112,6 @@
     uid_min: '{{ ansible_local["auditd"]["uid_min"] | d(1000) | string }}'
     max_scan_size: '{{ auditd__privileged_discovery_max_size | int }}'
   register: auditd__discovered_privileged_rules
-  changed_when: false
   when:
     - auditd__enabled is truthy
     - auditd__privileged_discovery_policy == "scan"
