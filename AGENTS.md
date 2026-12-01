@@ -80,20 +80,46 @@ These facts are hard to see from any single file:
   branches, about one every three months. `docs/news/releases.rst` documents
   the release model.
 
+## Development environment
+
+DebOps uses project directories for deployment and for development. A project
+directory holds one managed environment: its inventory, secrets and
+configuration.
+
+- Install the package from the monorepo in editable mode, for example
+  `pipx install -e /path/to/debops`. Editable mode matters for development:
+  the installed package points at the monorepo's Ansible Collection, so every
+  project directory sees the monorepo's roles and playbooks directly.
+- Develop Ansible content in the monorepo. Test it in a separate project
+  directory with its own test environment. Do not test against production
+  infrastructure.
+- Under editable mode, changes to `src/debops/` take effect on the next
+  command. Test CLI and library changes directly in a project directory.
+
 ## Commands
 
-Run the make targets from the repository root. Run the targets relevant to
-your change. Run `make test` before you report larger changes as done.
+Run the make targets from the repository root. Split the work into phases.
+Run the fast targets while you write code. Run the slow targets once, before
+you report the work as done. Do not run slow targets after every file change.
 
-- `make test` runs the full test suite.
-- `make lint` runs ansible-lint over the roles.
+Fast targets, seconds to a few minutes:
+
 - `make yaml` runs yamllint over the YAML files.
 - `make pep8` runs pycodestyle over the Python code.
 - `make shell` runs shellcheck over shell scripts.
 - `make spell` runs codespell over the tree.
 - `make unit` and `make integration` run the pytest suites for `src/debops/`.
-- `make docs` and `make man` build the Sphinx HTML and manual pages. These
-  builds are strict: warnings fail the build. They also take minutes.
+
+Slow targets, run once at the end:
+
+- `make lint` runs ansible-lint over the roles. It walks the whole Ansible
+  codebase and takes about 20 minutes.
+- `make docs` and `make man` build the Sphinx HTML and manual pages. A clean
+  build takes about 8 minutes. Rebuilds are faster. These builds are strict:
+  warnings fail the build.
+- `make links` runs the Sphinx linkcheck over the documentation. It may also
+  take a long time.
+- `make test` runs the full suite, including the slow targets.
 
 ## Branches and backports
 
