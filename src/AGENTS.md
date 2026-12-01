@@ -12,12 +12,9 @@ root `AGENTS.md` applies here too. Read both files.
 
 ## Commands
 
-Run from the repository root:
-
-- `make unit` runs the unit tests with pytest.
-- `make integration` runs the integration tests.
-- `make pep8` runs pycodestyle over the Python code.
-- `make spell` runs codespell over the tree.
+The root `AGENTS.md` lists the make targets. Run `make unit` and
+`make integration` while you edit. `make coverage` runs all tests with a
+combined report and enforces a 94% coverage floor. New code needs tests.
 
 ## Language level
 
@@ -29,11 +26,6 @@ Keep new code compatible with the oldest supported version.
 Install the package in editable mode. CLI and library changes then take
 effect immediately. Run `debops` from a project directory to test a change
 against real project data. The root `AGENTS.md` describes the setup.
-
-## Generated files
-
-The build generates `src/debops/__version__.py` from git history. Git does not
-track it. Do not edit or commit it.
 
 ## Backports
 
