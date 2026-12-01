@@ -1,7 +1,7 @@
 ---
 # .. Copyright (C) 2026-2027 seven-beep <github@soulintheshell.com>
 # .. SPDX-License-Identifier: GPL-3.0-or-later
-- name: Configure systemctl call logging                   # noqa: fqcn[keyword]
+- name: Configure systemctl call logging
   collections: [ 'debops.debops' ]
   hosts: [ 'debops_service_auditd' ]
   become: true
@@ -10,7 +10,14 @@
                    | combine(inventory__group_environment | d({}))
                    | combine(inventory__host_environment  | d({})) }}'
 
-  roles:
+  tasks:
 
-    - role: auditd
+    - name: Import DebOps global handlers
+      ansible.builtin.import_role:
+        name: 'debops.debops.global_handlers'
+      tags: [ 'role::auditd', 'skip::auditd' ]
+
+    - name: Import DebOps auditd
+      ansible.builtin.import_role:
+        name: 'debops.debops.auditd'
       tags: [ 'role::auditd', 'skip::auditd' ]
