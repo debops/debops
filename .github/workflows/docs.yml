@@ -24,8 +24,11 @@ concurrency:
 jobs:
   build-and-upload:
     runs-on: 'ubuntu-latest'
+    env:
+      READTHEDOCS_TOKEN: ${{ secrets.READTHEDOCS_TOKEN }}
     # Pull requests from forks don't have access to repository secrets;
-    # skip the job instead of failing on the upload step.
+    # skip the job instead of failing on the upload step. Dependabot runs
+    # get the job through, so the upload steps check the token directly.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 30
     steps:
@@ -53,6 +56,9 @@ jobs:
           docs/ _build/html
 
       - name: Upload documentation to Read the Docs
+        # Skip the upload when the token is unavailable (e.g. Dependabot
+        # runs get no repository secrets); the action fails on an empty token.
+        if: env.READTHEDOCS_TOKEN != ''
         uses: 'readthedocs/upload-action@v1'
         with:
           token: '${{ secrets.READTHEDOCS_TOKEN }}'
@@ -60,7 +66,7 @@ jobs:
           html: '_build/html'
 
       - name: Upload documentation to Read the Docs (latest alias)
-        if: github.ref == 'refs/heads/master'
+        if: github.ref == 'refs/heads/master' && env.READTHEDOCS_TOKEN != ''
         uses: 'readthedocs/upload-action@v1'
         with:
           token: '${{ secrets.READTHEDOCS_TOKEN }}'
