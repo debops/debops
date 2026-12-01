@@ -48,9 +48,20 @@ role reference pages. Keep this structure intact when you edit defaults:
 
 ## Checks
 
+Run the fast targets while you edit. Run `make lint` once, at the end of your
+work. It takes about 20 minutes over the whole codebase.
+
 - `make lint` runs ansible-lint over the roles.
 - `make yaml` runs yamllint over the YAML files.
 - `make syntax` checks playbook syntax.
+
+## Testing changes
+
+A project directory is the development environment for Ansible content. With
+the monorepo installed in editable mode, a project directory sees the
+monorepo's roles and playbooks directly. Create a test project directory with
+its own test environment and run the affected playbooks there. The root
+`AGENTS.md` describes the setup.
 
 ## Role documentation
 
