@@ -1,0 +1,134 @@
+# AGENTS.md
+
+Instructions for AI coding agents that work on the DebOps repository.
+
+Human contributors should read `CONTRIBUTING.rst` and `DEVELOPMENT.rst` instead.
+Those files cover the same topics in more detail.
+
+More instructions live in `ansible/AGENTS.md` and `src/AGENTS.md`. Read the file
+closest to the code you edit, plus this one. Both apply.
+
+## What this repository is
+
+DebOps manages Debian and Debian-based infrastructure with Ansible. The
+repository contains three codebases:
+
+- `ansible/`: about 200 Ansible roles, site playbooks and the `debops.debops`
+  Ansible Collection.
+- `src/`: the `debops` Python package, a library and CLI for managing DebOps
+  projects.
+- `docs/`: Sphinx documentation written in reStructuredText.
+
+Roles target the current Debian Stable release. They do not pin Debian release
+numbers. When a role needs newer software than Stable ships, the role installs
+it from Debian Backports or from upstream packages.
+
+## Ground rules
+
+The DebOps LLM-Generated Contributions Policy governs AI-generated content.
+Read `docs/meta/policy/ai-contributions.rst` before your first contribution.
+The policy is authoritative. This file lists only the operational rules:
+
+- A human must review, understand and be able to explain every submitted change.
+- A commit that contains LLM-generated content carries a `Generated-By: LLM`
+  trailer.
+- Changes to secrets, PKI or authentication code get extra scrutiny in review.
+
+## Verify before you write
+
+Models remember versions of this project that no longer exist. Do not write
+DebOps facts from memory. Look them up in the tree:
+
+- Before you write a role name, verify that the role exists:
+  `ls ansible/roles/`.
+- Before you describe a role variable, read the variable in the role's
+  `defaults/main.yml`.
+- Before you report work as done, run the make targets relevant to your
+  change.
+- Do not state counts, file lists or version numbers from recall. Read or count
+  them in the repository.
+
+## Repository map
+
+| Path | Contents |
+|---|---|
+| `ansible/roles/` | The Ansible roles, one service or concern per role |
+| `ansible/playbooks/` | Site playbooks such as `site.yml` and `common.yml` |
+| `ansible/playbooks/layer/` | Layer playbooks that order the role stack |
+| `ansible/collections/` | The `debops.debops` Ansible Collection packaging |
+| `src/debops/` | The `debops` Python library and CLI |
+| `src/tests/` | Unit and integration tests for the Python code |
+| `docs/` | Sphinx documentation sources |
+| `lib/` | Support scripts for development, CI and Docker images |
+| `CHANGELOG.rst` | The project changelog, one file at the repository root |
+
+## How the project fits together
+
+These facts are hard to see from any single file:
+
+- The layer playbooks in `ansible/playbooks/layer/` import other playbooks and
+  roles in a fixed order. A role's layer is the playbook tree that reaches the
+  role. Some roles belong to more than one layer.
+- Roles do not declare dependencies in `meta/main.yml`. Playbook order and
+  Ansible local facts connect roles. Details in `ansible/AGENTS.md`.
+- Roles integrate with each other through variables named
+  `<role>__<base>__dependent_*` in `defaults/main.yml`.
+- The documentation build renders RST comments from `defaults/main.yml` into
+  the role reference pages. Role pages also live under
+  `docs/ansible/roles/<role>/`.
+- `master` is the rolling development branch. Stable releases cut `stable-x.y`
+  branches, about one every three months. `docs/news/releases.rst` documents
+  the release model.
+
+## Commands
+
+Run the make targets from the repository root. Run the targets relevant to
+your change. Run `make test` before you report larger changes as done.
+
+- `make test` runs the full test suite.
+- `make lint` runs ansible-lint over the roles.
+- `make yaml` runs yamllint over the YAML files.
+- `make pep8` runs pycodestyle over the Python code.
+- `make shell` runs shellcheck over shell scripts.
+- `make spell` runs codespell over the tree.
+- `make unit` and `make integration` run the pytest suites for `src/debops/`.
+- `make docs` and `make man` build the Sphinx HTML and manual pages. These
+  builds are strict: warnings fail the build. They also take minutes.
+
+## Branches and backports
+
+- Work on feature branches created from `master`. Rebase on `upstream/master`
+  before you open a pull request. `DEVELOPMENT.rst` describes the fork
+  workflow.
+- Do not squash or rewrite commit history. Bisecting depends on it. A new role
+  is the exception: one commit is an acceptable start.
+- Changelog entries in `CHANGELOG.rst` are welcome but not required.
+  Maintainers update the changelog before a merge when needed.
+- Backport rules differ by codebase:
+  - Python fixes under `src/` are candidates for backport to `stable-x.y`
+    branches. Keep them small and free of new dependencies.
+  - Ansible content moves to stable branches only when it needs no changes to
+    the Ansible inventory or the managed environment.
+
+## Boundaries
+
+- Do not run playbooks against managed hosts without explicit human approval
+  for that exact action. Do not log in to managed hosts without the same
+  approval. Managed hosts run production services.
+- Do not create, print or commit credentials, private keys or other secrets.
+  DebOps stores secrets in encrypted secret stores outside this source tree.
+- The build generates `src/debops/__version__.py`, `VERSION` and `CREDITS`.
+  Do not edit them. Git does not track `src/debops/__version__.py` and
+  `VERSION`.
+- Keep changes scoped to the task. Do not reformat or restructure code outside
+  the scope of your change.
+
+## Where to learn more
+
+- `docs/user-guide/universal-configuration.rst`: the Universal Configuration
+  format that many roles use to generate service configuration.
+- `docs/developer-guide/`: developer documentation.
+- `docs/meta/policy/`: project policies, including AI contributions and code
+  signing.
+- `docs/news/releases.rst`: release model, branches and backport rules.
+- `docs/ansible/role-index.rst`: the index of all roles, grouped by category.
