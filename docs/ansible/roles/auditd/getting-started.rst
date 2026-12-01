@@ -1,5 +1,6 @@
-.. Copyright (C) 2026 seven-beep <github@soulintheshell.com>
-.. SPDX-License-Identifier: GPL-3.0-only
+.. Copyright (C) 2026-2027 seven-beep <github@soulintheshell.com>
+.. Copyright (C) 2026-2027 DebOps <https://debops.org/>
+.. SPDX-License-Identifier: GPL-3.0-or-later
 
 Getting started
 ===============
