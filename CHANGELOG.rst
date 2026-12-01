@@ -119,6 +119,10 @@ General
 - The ``file_src``, ``task_src`` and ``template_src`` lookup plugins no
   longer import ``distutils``, which was removed in Python 3.12.
 
+- The ``dpkg_divert`` Ansible module crashed with a ``NameError`` instead of
+  reporting an error when it could not delete a diverted file before
+  removing the diversion.
+
 - The ``debops.debops.to_toml`` filter plugin failed with a ``RecursionError``
   with :command:`ansible-core` v2.18 and older when the configuration
   contained values from host facts or lookups, for example in the
