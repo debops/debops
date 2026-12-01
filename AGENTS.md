@@ -5,8 +5,9 @@ Instructions for AI coding agents that work on the DebOps repository.
 Human contributors should read `CONTRIBUTING.rst` and `DEVELOPMENT.rst` instead.
 Those files cover the same topics in more detail.
 
-More instructions live in `ansible/AGENTS.md` and `src/AGENTS.md`. Read the file
-closest to the code you edit, plus this one. Both apply.
+More instructions live in `ansible/AGENTS.md`, `docs/AGENTS.md` and
+`src/AGENTS.md`. Read the file closest to the code you edit, plus this one.
+Both apply.
 
 ## What this repository is
 
@@ -78,6 +79,10 @@ DebOps facts from memory. Look them up in the tree:
   change.
 - Do not state counts, file lists or version numbers from recall. Read or count
   them in the repository.
+
+Role names in these files are examples that illustrate a convention. The role
+you edit and its layer neighbors are the source of truth for its own
+conventions.
 
 ## Repository map
 
