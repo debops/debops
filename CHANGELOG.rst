@@ -116,6 +116,9 @@ Fixed
 General
 '''''''
 
+- The ``file_src``, ``task_src`` and ``template_src`` lookup plugins no
+  longer import ``distutils``, which was removed in Python 3.12.
+
 - The ``debops.debops.to_toml`` filter plugin failed with a ``RecursionError``
   with :command:`ansible-core` v2.18 and older when the configuration
   contained values from host facts or lookups, for example in the
@@ -327,9 +330,6 @@ Fixed
 
 General
 '''''''
-
-- The ``file_src``, ``task_src`` and ``template_src`` lookup plugins no
-  longer import ``distutils``, which was removed in Python 3.12.
 
 - The version update notice printed by the :command:`debops` command is now
   visible on the standard error stream when the check runs at the default
