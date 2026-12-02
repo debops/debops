@@ -9,6 +9,7 @@
 
 from __future__ import absolute_import, division, print_function
 from ansible.module_utils.basic import AnsibleModule
+from ansible.module_utils.common.text.converters import to_native
 import os.path
 import errno
 import os
@@ -262,9 +263,9 @@ def main():
                 except OSError as e:
                     # It may already have been removed
                     if e.errno != errno.ENOENT:
-                        raise AnsibleModuleError(
-                                results={'msg': "unlinking failed: %s "
-                                         % to_native(e), 'path': path})
+                        module.fail_json(
+                                msg="unlinking failed: %s" % to_native(e),
+                                path=path)
 
         # In the check mode, the 'dpkg-divert' command still tests the
         # diversion removal for real and returns with an error when a changed
