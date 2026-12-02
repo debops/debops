@@ -146,6 +146,12 @@ General
   through the ``bool`` filter, which ansible-core 2.19 and later report as
   an invalid boolean value.
 
+:ref:`debops.reprepro` role
+'''''''''''''''''''''''''''
+
+- Fixed wrong ordering of the ``reprepro-incoming@.{path,service}`` systemd
+  unit dependencies which caused stalled boot sequences.
+
 
 `debops v3.4.1`_ - 2026-11-17
 -----------------------------
