@@ -1078,14 +1078,19 @@ def test_lost_state_refuses_even_after_the_cache_clean(tofu_project):
 def _git_commit_all(path):
     """Initialize a git repository in the project directory and
     commit everything; the identity comes from the environment, the
-    test host carries none."""
+    test host carries none. The git configuration of the machine
+    running the tests is kept out: a global 'commit.gpgsign' would
+    make the commit below ask for a GPG passphrase."""
     env = dict(os.environ,
+               GIT_CONFIG_GLOBAL=os.devnull,
+               GIT_CONFIG_SYSTEM=os.devnull,
+               GIT_CONFIG_NOSYSTEM='1',
                GIT_AUTHOR_NAME='Test',
                GIT_AUTHOR_EMAIL='test@example.com',
                GIT_COMMITTER_NAME='Test',
                GIT_COMMITTER_EMAIL='test@example.com')
-    subprocess.run(['git', 'init', '-q'], cwd=path, check=True)
-    subprocess.run(['git', 'add', '-A'], cwd=path, check=True)
+    subprocess.run(['git', 'init', '-q'], cwd=path, check=True, env=env)
+    subprocess.run(['git', 'add', '-A'], cwd=path, check=True, env=env)
     subprocess.run(['git', 'commit', '-q', '-m', 'the state'],
                    cwd=path, check=True, env=env)
 
