@@ -887,7 +887,8 @@ def test_commit_refuses_a_foreign_git_repository(run_debops, tmp_path,
     """A git repository which is not a DebOps project directory is left
     alone: the auto-commit must not touch repositories DebOps does not
     own, like /etc managed by etckeeper."""
-    subprocess.run(["git", "init", "-q"], cwd=str(tmp_path), check=True)
+    subprocess.run(["git", "init", "-q"], cwd=str(tmp_path),
+                   env=debops_env, check=True)
     tracked = tmp_path / "tracked"
     tracked.write_text("initial\n")
     subprocess.run(["git", "-C", str(tmp_path), "add", "tracked"],
