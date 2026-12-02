@@ -233,6 +233,52 @@ def _clear_project_context():
     set_project_context(None, None)
 
 
+def secret_key_material(home):
+    """Return the secret key files a GnuPG home holds, without the
+    lock files.
+
+    Read-only gpg use creates the public keyring and the trustdb in
+    the home it runs against; the secret key files of
+    'private-keys-v1.d' appear only when key material was generated
+    or imported, which is the leak signal of the hermeticity
+    tripwire."""
+    private_keys = os.path.join(home, 'private-keys-v1.d')
+    if not os.path.isdir(private_keys):
+        return []
+    return [name for name in os.listdir(private_keys)
+            if not name.endswith('.lock')]
+
+
+@pytest.fixture(scope='session')
+def _gnupg_scratch_home(tmp_path_factory):
+    """The scratch GnuPG home of the unit test session."""
+    return tmp_path_factory.mktemp('gnupg-homedir')
+
+
+@pytest.fixture(autouse=True)
+def _hermetic_gnupg(monkeypatch, _gnupg_scratch_home):
+    """Real GnuPG invocations during the unit tests must not reach the
+    GnuPG home of the identity running them.
+
+    The tests exercise gpg through stub binaries, which ignore
+    'GNUPGHOME'; a test which leaks an invocation of the real gpg --
+    through the git configuration of the machine running the tests,
+    where a global 'commit.gpgsign = true' makes a test commit demand
+    a signature -- hits this scratch home instead. Signing fails there
+    with 'no secret key', which fails the test: a leak of an identity
+    with a passwordless key would otherwise sign silently. The canary
+    keeps the scratch home free of secret key material: a private key
+    which appears means key material was generated or imported during
+    a test, which is a leak finding of its own."""
+    monkeypatch.setenv('GNUPGHOME', str(_gnupg_scratch_home))
+    yield
+    leaked = secret_key_material(str(_gnupg_scratch_home))
+    assert not leaked, \
+        ('Secret key material appeared in the GnuPG scratch home '
+         'during a test: {} was generated or imported where no test '
+         'may touch the keyring.'.format(', '.join(leaked)))
+
+
 class StubConfig:
     """The parts of ``debops.core.config.Configuration`` the runners read."""
 
