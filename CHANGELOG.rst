@@ -23,6 +23,23 @@ You can read information about required changes between releases in the
 
 .. _debops stable-3.2: https://github.com/debops/debops/compare/v3.2.0...stable-3.2
 
+Fixed
+~~~~~
+
+:ref:`debops.postgresql` role
+'''''''''''''''''''''''''''''
+
+- Entries in :envvar:`postgresql__privileges` and
+  :envvar:`postgresql__dependent_privileges` with ``state: 'absent'`` now
+  revoke the privileges as documented; the task skipped them before.
+
+- The privileges to grant or revoke are now read from the documented ``privs``
+  parameter. The role read ``public_privs`` instead and granted ``ALL``
+  privileges when it was not set, so the :ref:`debops.icinga_web` role gave its
+  database user all default privileges instead of ``SELECT``, ``INSERT``,
+  ``UPDATE`` and ``DELETE``. The ``public_privs`` parameter is still used when
+  ``privs`` is not set.
+
 
 `debops v3.2.11`_ - 2026-12-08
 ------------------------------
