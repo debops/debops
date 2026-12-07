@@ -26,6 +26,16 @@ You can read information about required changes between releases in the
 Added
 ~~~~~
 
+New DebOps roles
+''''''''''''''''
+
+- The :ref:`debops.tls` role publishes TLS policy (protocol versions, cipher
+  lists, key exchange groups and certificate requirements) from the `TLSRef`__
+  guideline data as local facts under ``ansible_local.tls.*`` variables, so
+  that other roles can configure TLS in their services consistently.
+
+  .. __: https://tlsref.org/
+
 General
 '''''''
 
