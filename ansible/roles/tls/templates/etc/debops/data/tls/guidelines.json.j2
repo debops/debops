@@ -1,0 +1,77 @@
+{# Copyright (C) 2026 Maciej Delmanowski <drybjed@gmail.com>
+ # Copyright (C) 2026 DebOps <https://debops.org/>
+ # SPDX-License-Identifier: GPL-3.0-only
+ #}
+{#
+ # The policy data file the debops.tls fact script relays as local
+ # facts. The published keys are the fact values other roles consume.
+ # The capability layer is derived here, at deployment time, from the
+ # probe results of the role run: the supported subset of the guideline
+ # group list in three tiers, and the GnuTLS priority keywords accepted
+ # on the host. The capability facts reflect the host at the last role
+ # run; run the scope/tls playbook after upgrading the TLS libraries of
+ # a host for the published facts to track the upgrade.
+ #}
+{% set tls__tpl_version_keywords = tls__fact_policy.tls_versions
+                                   | map("extract", tls__gnutls_version_keywords)
+                                   | list %}
+{% set tls__tpl_group_keywords = tls__fact_policy.tls_curves
+                                 | map("extract", tls__gnutls_group_keywords)
+                                 | list %}
+{% set tls__tpl_candidates = (tls__gnutls_priority_keywords
+                              + tls__tpl_version_keywords
+                              + tls__tpl_group_keywords) | unique %}
+{% set tls__tpl_accepted = [] %}
+{# When gnutls-cli is unavailable the keywords publish unprobed: the
+   family keywords of the whitelist and the version keywords, both
+   static mappings valid across the supported GnuTLS releases. Group
+   keywords never publish unprobed: an unaccepted group keyword makes
+   the priority string unusable. When the tool is present, its
+   acceptance results decide, also when the version probe failed to
+   parse. #}
+{% if tls__fact_probes.get("gnutls_cli") %}
+{%   set _ = tls__tpl_accepted.extend(tls__fact_probes.get("gnutls_accepted", [])) %}
+{% else %}
+{%   set _ = tls__tpl_accepted.extend(tls__gnutls_priority_keywords
+                                      | select("match", "^[+]") | list) %}
+{%   set _ = tls__tpl_accepted.extend(tls__tpl_version_keywords) %}
+{% endif %}
+{% set tls__tpl_gnutls_keywords = [] %}
+{% for keyword in tls__tpl_candidates %}
+{%   if not keyword.startswith("+") or keyword in tls__tpl_accepted %}
+{%     set _ = tls__tpl_gnutls_keywords.append(keyword) %}
+{%   endif %}
+{% endfor %}
+{% set tls__tpl_openssl_version = tls__fact_probes.get("openssl_version", "") %}
+{% set tls__tpl_openssl_groups = tls__fact_probes.get("openssl_groups") %}
+{% set tls__tpl_curves_supported = [] %}
+{% for curve in tls__fact_policy.tls_curves %}
+{%   set curve_name = curve | lower %}
+{%   set curve_alias = tls__group_aliases.get(curve, curve) | lower %}
+{%   if tls__tpl_openssl_groups is not none %}
+{%     if curve_name in tls__tpl_openssl_groups or curve_alias in tls__tpl_openssl_groups %}
+{%       set _ = tls__tpl_curves_supported.append(curve) %}
+{%     endif %}
+{%   else %}
+{%     set min_version = tls__openssl_min_group_versions.get(curve) %}
+{%     if not min_version %}
+{%       set _ = tls__tpl_curves_supported.append(curve) %}
+{%     elif tls__tpl_openssl_version
+             and tls__tpl_openssl_version is version(min_version, ">=") %}
+{%       set _ = tls__tpl_curves_supported.append(curve) %}
+{%     endif %}
+{%   endif %}
+{% endfor %}
+{{ tls__fact_policy
+    | combine({
+        'profile': tls__profile,
+        'guideline_version': tls__guideline_version,
+        'guideline_url': tls__guideline_url,
+        'guideline_fetched': tls__guideline_fetched,
+        'openssl_version': tls__tpl_openssl_version,
+        'gnutls_version': tls__fact_probes.get("gnutls_version", ""),
+        'tls_curves_supported': tls__tpl_curves_supported,
+        'ciphers': tls__fact_policy.ciphers
+                   | combine({'gnutls': tls__tpl_gnutls_keywords}),
+    })
+    | to_nice_json }}
