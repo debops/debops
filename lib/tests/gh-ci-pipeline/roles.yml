@@ -41,6 +41,15 @@
   groups: [ 'debops_service_python' ]
   idempotency: 'advisory'
 
+- name: 'tls'
+  playbook: 'service/tls'
+  groups: [ 'debops_service_tls' ]
+  idempotency: 'advisory'
+  post_script: |
+    test -f /etc/debops/data/tls/guidelines.json
+    test -f /etc/ansible/facts.d/tls.fact
+    /etc/ansible/facts.d/tls.fact | grep -q '"profile": "intermediate"'
+
 - name: 'zabbix_agent'
   playbook: 'service/zabbix_agent'
   groups: [ 'debops_service_zabbix_agent' ]

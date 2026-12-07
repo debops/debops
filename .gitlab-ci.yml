@@ -2788,6 +2788,14 @@ stages:
     JANE_DIFF_PATTERN: '.*/roles/tinyproxy/.*'
     JANE_LOG_PATTERN: '\[tinyproxy\]'
 
+'tls role':
+  <<: *test_role_no_deps
+  variables:
+    JANE_TEST_FACT: 'tls.fact'
+    JANE_TEST_PLAY: '${DEBOPS_PLAYBOOKS}/service/tls.yml'
+    JANE_DIFF_PATTERN: '.*/roles/tls/.*'
+    JANE_LOG_PATTERN: '\[tls\]'
+
 'tzdata role':
   <<: *test_role_no_deps
   variables:
