@@ -44,6 +44,13 @@ New DebOps roles
 
   .. __: https://garagehq.deuxfleurs.fr/
 
+- The :ref:`debops.tls` role publishes TLS policy (protocol versions, cipher
+  lists, key exchange groups and certificate requirements) from the `TLSRef`__
+  guideline data as local facts under ``ansible_local.tls.*`` variables, so
+  that other roles can configure TLS in their services consistently.
+
+  .. __: https://tlsref.org/
+
 - The :ref:`debops.vmagent` role can be used to install the VictoriaMetrics
   :command:`vmagent` metrics agent from the upstream release archive, verified
   with a SHA256 checksum, and manage one or more instances through a systemd
