@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+
+# Copyright (C) 2026 Maciej Delmanowski <drybjed@gmail.com>
+# Copyright (C) 2026 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-only
+
+"""Probe the TLS capabilities of the host.
+
+The script is executed remotely by the debops.tls role through the
+ansible.builtin.script module, once per host and role run. It checks the
+versions of the OpenSSL and GnuTLS command line tools, enumerates the TLS
+key exchange groups supported by the OpenSSL library, and tests which
+GnuTLS priority keywords the local GnuTLS library accepts. Candidate
+keywords are passed as command line arguments; additive keywords are
+tested by appending them to the NORMAL priority base, since GnuTLS
+rejects unknown keywords with a non-zero exit code.
+
+The script always exits with status 0 and prints a JSON object on
+standard output, with individual probes reporting their own failures
+through empty values, so that one unavailable tool does not affect the
+other probes:
+
+    {
+        "gnutls_accepted": ["+GROUP-X25519", ...],
+        "gnutls_cli": true,
+        "gnutls_version": "3.7.9",
+        "openssl_groups": ["x25519mlkem768", ...],  // null when the
+                                                    // enumeration is
+                                                    // unavailable
+        "openssl_version": "3.0.22"
+    }
+"""
+
+from __future__ import print_function
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+
+
+def run_command(command):
+    """Run a command and return (returncode, stdout), soft-failing."""
+    try:
+        process = subprocess.run(command, capture_output=True, text=True,
+                                 check=False)
+        return process.returncode, process.stdout
+    except (OSError, subprocess.SubprocessError):
+        return 1, ""
+
+
+def probe_openssl_version(output):
+    """Record the version of the OpenSSL command line tool."""
+    rc, stdout = run_command(["openssl", "version"])
+    if rc == 0:
+        output["openssl_version"] = re.sub(" .*$", "",
+                                           re.sub("^OpenSSL ", "",
+                                                  stdout.strip()))
+
+
+def probe_openssl_groups(output):
+    """Enumerate the TLS groups supported by the OpenSSL library.
+
+    The output of the enumeration is one or more lines with group names
+    separated by colons, or one group name per line, depending on the
+    OpenSSL version. Both layouts are handled; the group names are
+    normalized to lowercase, with provider suffixes stripped, so that the
+    role can match them against the guideline data without case
+    sensitivity.
+    """
+    rc, stdout = run_command(["openssl", "list", "-all-tls-groups"])
+    if rc == 0:
+        groups = []
+        for line in stdout.splitlines():
+            for name in line.strip().split(":"):
+                name = re.sub(" .*$", "",
+                              re.sub("@.*$", "", name.strip())).lower()
+                if name:
+                    groups.append(name)
+        output["openssl_groups"] = groups
+
+
+def probe_gnutls_version(output):
+    """Record the version of the GnuTLS command line tool."""
+    rc, stdout = run_command(["gnutls-cli", "--version"])
+    if rc == 0 and stdout.splitlines():
+        output["gnutls_version"] = re.sub(" .*$", "",
+                                          re.sub("^[^0-9]*", "",
+                                                 stdout.splitlines()[0]))
+
+
+def probe_gnutls_keywords(output, keywords):
+    """Record the GnuTLS priority keywords the library accepts."""
+    if not shutil.which("gnutls-cli"):
+        return
+    for keyword in keywords:
+        rc, _stdout = run_command(["gnutls-cli",
+                                   "--priority", "NORMAL:" + keyword,
+                                   "--list"])
+        if rc == 0:
+            output["gnutls_accepted"].append(keyword)
+
+
+def main(argv):
+    output = {
+        "gnutls_accepted": [],
+        "gnutls_cli": bool(shutil.which("gnutls-cli")),
+        "gnutls_version": "",
+        "openssl_groups": None,
+        "openssl_version": "",
+    }
+
+    probe_openssl_version(output)
+    probe_openssl_groups(output)
+    probe_gnutls_version(output)
+    probe_gnutls_keywords(output, argv)
+
+    print(json.dumps(output, sort_keys=True, indent=4))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

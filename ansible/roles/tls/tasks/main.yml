@@ -1,0 +1,139 @@
+---
+# Copyright (C) 2026 Maciej Delmanowski <drybjed@gmail.com>
+# Copyright (C) 2026 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-only
+
+- name: Manage TLS policy on the host
+  when: tls__enabled | bool
+  block:
+
+    - name: Install required TLS packages
+      ansible.builtin.package:
+        name: '{{ tls__base_packages + tls__packages }}'
+        state: 'present'
+      register: tls__register_packages
+      until: tls__register_packages is succeeded
+
+    - name: Make sure that Ansible local facts directory exists
+      ansible.builtin.file:
+        path: '/etc/ansible/facts.d'
+        state: 'directory'
+        owner: 'root'
+        group: 'root'
+        mode: '0755'
+
+    - name: Make sure that the policy data directory exists
+      ansible.builtin.file:
+        path: '{{ tls__data_file | dirname }}'
+        state: 'directory'
+        owner: 'root'
+        group: 'root'
+        mode: '0755'
+
+    - name: Load the vendored TLSRef guideline data
+      ansible.builtin.set_fact:
+        tls__fact_guideline: '{{ lookup("file", tls__guideline_file) | from_json }}'
+
+    - name: Assert that the selected policy profile exists
+      ansible.builtin.assert:
+        that:
+          - tls__fact_guideline.configurations[tls__profile] is defined
+        quiet: True
+
+    - name: Select the TLS policy profile
+      ansible.builtin.set_fact:
+        tls__fact_policy: '{{ tls__fact_guideline.configurations[tls__profile] }}'
+
+    - name: Assert that the guideline group list is mapped to GnuTLS keywords
+      vars:
+        tls__fact_unmapped_groups: '{{ tls__fact_policy.tls_curves
+                                       | reject("in", tls__gnutls_group_keywords)
+                                       | list }}'
+      ansible.builtin.assert:
+        that:
+          - tls__fact_unmapped_groups | length == 0
+        msg: 'The guideline group list contains groups without a GnuTLS
+              keyword mapping: {{ tls__fact_unmapped_groups | join(", ") }}.
+              Update the tls__gnutls_group_keywords and
+              tls__openssl_min_group_versions variables together with
+              the vendored guideline data.'
+        quiet: True
+
+    - name: Assert that the guideline version list is mapped to GnuTLS keywords
+      vars:
+        tls__fact_unmapped_versions: '{{ tls__fact_policy.tls_versions
+                                         | reject("in", tls__gnutls_version_keywords)
+                                         | list }}'
+      ansible.builtin.assert:
+        that:
+          - tls__fact_unmapped_versions | length == 0
+        msg: 'The guideline version list contains protocol versions
+              without a GnuTLS keyword mapping:
+              {{ tls__fact_unmapped_versions | join(", ") }}.
+              Update the tls__gnutls_version_keywords variable together
+              with the vendored guideline data.'
+        quiet: True
+
+    - name: Prepare the GnuTLS priority keyword candidates
+      ansible.builtin.set_fact:
+        tls__fact_gnutls_candidates: '{{ tls__gnutls_priority_keywords
+                                         + (tls__fact_policy.tls_versions
+                                            | map("extract", tls__gnutls_version_keywords)
+                                            | list)
+                                         + (tls__fact_policy.tls_curves
+                                            | map("extract", tls__gnutls_group_keywords)
+                                            | list) }}'
+
+    # One script execution probes all TLS capabilities of the host in a
+    # single round trip: tool versions, OpenSSL group enumeration and
+    # GnuTLS keyword acceptance, with per-probe soft failures.
+    - name: Probe the TLS capabilities of the host
+      ansible.builtin.script: 'script/probe-tls-capabilities {{ tls__fact_gnutls_candidates
+                                                                | select("match", "^[+]")
+                                                                | join(" ") }}'
+      register: tls__register_probes
+      changed_when: False
+
+    - name: Parse the TLS capability probe results
+      ansible.builtin.set_fact:
+        tls__fact_probes: '{{ tls__register_probes.stdout | d("{}") | from_json }}'
+
+    # The fact script probes the OpenSSL capabilities again at gathering
+    # time; deploying it in check mode would render a data file from
+    # skipped probes and show a phantom policy change on converged
+    # hosts.
+    - name: Deploy the TLS policy data file
+      ansible.builtin.template:
+        src: 'etc/debops/data/tls/guidelines.json.j2'
+        dest: '{{ tls__data_file }}'
+        owner: 'root'
+        group: 'root'
+        mode: '0644'
+      notify: [ 'Refresh host facts' ]
+      tags: [ 'meta::facts' ]
+      when: not ansible_check_mode | bool
+
+    - name: Deploy the tls fact script
+      ansible.builtin.template:
+        src: 'etc/ansible/facts.d/tls.fact.j2'
+        dest: '/etc/ansible/facts.d/tls.fact'
+        owner: 'root'
+        group: 'root'
+        mode: '0755'
+      notify: [ 'Refresh host facts' ]
+      tags: [ 'meta::facts' ]
+      when: not ansible_check_mode | bool
+
+- name: Remove the tls policy data and fact script if the role is disabled
+  ansible.builtin.file:
+    path: '{{ item }}'
+    state: 'absent'
+  notify: [ 'Refresh host facts' ]
+  when: not tls__enabled | bool
+  tags: [ 'meta::facts' ]
+  loop:
+    - '{{ tls__data_file }}'
+    - '/etc/ansible/facts.d/tls.fact'
+
+- name: Update Ansible facts if they were modified
+  ansible.builtin.meta: 'flush_handlers'
