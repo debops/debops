@@ -1,0 +1,42 @@
+#!{{ ansible_python['executable'] }}
+# -*- coding: utf-8 -*-
+
+# Copyright (C) 2026 Maciej Delmanowski <drybjed@gmail.com>
+# Copyright (C) 2026 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-only
+
+# {{ ansible_managed }}
+
+"""The debops.tls fact script.
+
+Relays the policy data file deployed by the debops.tls role as local
+facts. The data file contains only publishable policy values, which is
+what makes the pure relay safe: the script processes no data beyond
+reading and printing it. When the data file is absent the deployment
+did not finish, and the script prints nothing so that the fact stays
+absent - the state the | d() guards in the consumer roles expect.
+"""
+
+from __future__ import print_function
+
+import json
+
+# The no-space delimiters keep the template source PEP8 clean.
+DATA_FILE = {{tls__data_file | to_json}}
+
+
+def main():
+    try:
+        with open(DATA_FILE, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return 0
+
+    print(json.dumps(data, sort_keys=True, indent=4))
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+
+    sys.exit(main())

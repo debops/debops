@@ -1,0 +1,192 @@
+---
+# .. vim: foldmarker=[[[,]]]:foldmethod=marker
+
+# .. Copyright (C) 2026 Maciej Delmanowski <drybjed@gmail.com>
+# .. Copyright (C) 2026 DebOps <https://debops.org/>
+# .. SPDX-License-Identifier: GPL-3.0-only
+
+# .. _tls__ref_defaults:
+
+# debops.tls default variables
+# ============================
+
+# .. contents:: Sections
+#    :local:
+#
+# .. include:: ../../../../includes/global.rst
+
+
+# General options [[[
+# -------------------
+
+# .. envvar:: tls__enabled [[[
+#
+# Enable or disable management of the TLS policy facts.
+tls__enabled: True
+
+                                                                   # ]]]
+# .. envvar:: tls__profile [[[
+#
+# TLS policy profile to publish, from the guideline data vendored in the
+# role. Supported choices: ``intermediate``, ``modern``.
+tls__profile: 'intermediate'
+                                                                   # ]]]
+                                                                   # ]]]
+# APT packages [[[
+# ----------------
+
+# .. envvar:: tls__base_packages [[[
+#
+# List of base APT packages installed by the role.
+tls__base_packages: [ 'openssl', 'gnutls-bin' ]
+
+                                                                    # ]]]
+# .. envvar:: tls__packages [[[
+#
+# List of additional APT packages to install with the tls role.
+tls__packages: []
+                                                                    # ]]]
+                                                                    # ]]]
+# TLSRef guideline data [[[
+# -------------------------
+
+# The role ships an unmodified snapshot of the TLSRef guideline JSON,
+# recorded by the variables below. The SHA256 checksum of the upstream
+# snapshot at the time of the fetch:
+# d687ec847524adbba61d46be40182f6cafdd72d8d3720a53b6dfb982acb5c228
+
+# .. envvar:: tls__guideline_version [[[
+#
+# Version of the vendored TLSRef guideline data.
+tls__guideline_version: '6.0'
+
+                                                                    # ]]]
+# .. envvar:: tls__guideline_file [[[
+#
+# Path to the vendored guideline JSON file on the Ansible Controller.
+tls__guideline_file: '{{ (role_path, "files",
+                          "guideline-" + tls__guideline_version + ".json")
+                         | path_join }}'
+
+                                                                    # ]]]
+# .. envvar:: tls__guideline_url [[[
+#
+# Source URL of the guideline data, published in the facts for provenance.
+tls__guideline_url: '{{ "https://data.tlsref.org/guidelines/"
+                        + tls__guideline_version + ".json" }}'
+
+                                                                    # ]]]
+# .. envvar:: tls__guideline_fetched [[[
+#
+# Date when the guideline snapshot was fetched from upstream, published in
+# the facts for provenance.
+tls__guideline_fetched: '2026-12-07'
+
+                                                                    # ]]]
+# .. envvar:: tls__data_file [[[
+#
+# Path to the policy data file deployed for the fact script. Changing
+# the path deploys the file at the new location; the role does not
+# remove the file left at the previous path.
+tls__data_file: '/etc/debops/data/tls/guidelines.json'
+                                                                    # ]]]
+                                                                    # ]]]
+# Host capability layer [[[
+# -------------------------
+
+# The capability facts reflect the host at the last tls role run. Run the
+# ``scope/tls`` playbook after upgrading the TLS libraries of a host.
+
+# .. envvar:: tls__openssl_min_group_versions [[[
+#
+# Mapping of named TLS groups to the OpenSSL version that first supports
+# them. On hosts where the ``openssl list -all-tls-groups`` probe fails
+# (the option ships with OpenSSL 3.5), this map filters the
+# ``tls_curves_supported`` fact. Mapped groups are kept only when the
+# probed OpenSSL version is new enough. Group names absent from the
+# mapping are always kept. A mapped group without a probed OpenSSL
+# version is dropped.
+tls__openssl_min_group_versions:
+
+  'X25519MLKEM768': '3.5.0'
+
+                                                                    # ]]]
+# .. envvar:: tls__group_aliases [[[
+#
+# Mapping of TLS group names from the guideline data to alternative names
+# the OpenSSL ``list`` command may report, for example ``prime256v1`` as
+# ``secp256r1``. Matching is case-insensitive.
+tls__group_aliases:
+
+  'prime256v1': 'secp256r1'
+                                                                    # ]]]
+                                                                    # ]]]
+# GnuTLS priority string dialect [[[
+# ----------------------------------
+
+# The GnuTLS dialect is derived from the guideline data: additive keywords
+# are probed for acceptance on the host, structural keywords pass
+# unconditionally.
+
+# .. envvar:: tls__gnutls_priority_keywords [[[
+#
+# Ordered list of GnuTLS priority string base keywords: the cipher
+# families of the policy whitelist. Protocol version and key exchange
+# group keywords are added from the guideline data. Valid on GnuTLS
+# 3.7.x and newer.
+tls__gnutls_priority_keywords:
+
+  - 'NONE'
+  - '-VERS-ALL'
+  - '+ECDHE-ECDSA'
+  - '+ECDHE-RSA'
+  - '+CHACHA20-POLY1305'
+  - '+AES-128-GCM'
+  - '+AES-256-GCM'
+  - '+AEAD'
+  - '+SIGN-ALL'
+
+                                                                    # ]]]
+# .. envvar:: tls__gnutls_version_keywords [[[
+#
+# Mapping of protocol version names from the guideline ``tls_versions``
+# list to GnuTLS version keywords. An unmapped protocol version fails
+# the role. Update this mapping together with the guideline data.
+tls__gnutls_version_keywords:
+
+  'TLSv1.3': '+VERS-TLS1.3'
+  'TLSv1.2': '+VERS-TLS1.2'
+
+                                                                    # ]]]
+# .. envvar:: tls__gnutls_group_keywords [[[
+#
+# Mapping of TLS group names from the guideline ``tls_curves`` list to
+# GnuTLS group keywords. An unmapped group fails the role. Update this
+# mapping together with the guideline data.
+tls__gnutls_group_keywords:
+
+  'X25519MLKEM768': '+GROUP-X25519MLKEM768'
+  'X25519': '+GROUP-X25519'
+  'prime256v1': '+GROUP-SECP256R1'
+  'secp384r1': '+GROUP-SECP384R1'
+
+                                                                    # ]]]
+# .. envvar:: tls__gnutls_suite_names [[[
+#
+# Mapping of GnuTLS cipher suite names to IANA names, used by the
+# verification tasks to compare the GnuTLS suite set against the
+# published policy. Update this mapping together with the guideline
+# data. TLS 1.3 suite names are identical in both registries.
+tls__gnutls_suite_names:
+
+  'TLS_ECDHE_ECDSA_AES_128_GCM_SHA256': 'TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256'
+  'TLS_ECDHE_RSA_AES_128_GCM_SHA256': 'TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256'
+  'TLS_ECDHE_ECDSA_AES_256_GCM_SHA384': 'TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384'
+  'TLS_ECDHE_RSA_AES_256_GCM_SHA384': 'TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384'
+  'TLS_ECDHE_ECDSA_CHACHA20_POLY1305': 'TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256'
+  'TLS_ECDHE_RSA_CHACHA20_POLY1305': 'TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256'
+  'TLS_AES_128_GCM_SHA256': 'TLS_AES_128_GCM_SHA256'
+  'TLS_AES_256_GCM_SHA384': 'TLS_AES_256_GCM_SHA384'
+  'TLS_CHACHA20_POLY1305_SHA256': 'TLS_CHACHA20_POLY1305_SHA256'
+                                                                    # ]]]
+                                                                    # ]]]
