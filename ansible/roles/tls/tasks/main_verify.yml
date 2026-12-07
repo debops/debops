@@ -1,0 +1,130 @@
+---
+# Copyright (C) 2026 Maciej Delmanowski <drybjed@gmail.com>
+# Copyright (C) 2026 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-only
+
+# Verification of the published TLS policy against the TLS libraries of
+# the host. The tasks run the deployed fact script, then check that the
+# OpenSSL and GnuTLS command line tools of the host accept the published
+# lists and enable exactly the cipher suites the published policy
+# requires. This validates that the published configuration is usable by
+# the services on this host, and that the derived GnuTLS dialect is
+# faithful to the published suite set. The policy data itself is not
+# verified here: the vendored file is git-controlled, and its
+# correctness is the responsibility of the policy authority.
+#
+# This task list is a standalone verification entry point, exposed
+# through the ansible/playbooks/scope/tls/verify.yml playbook; it is not
+# included in the main role run. Hosts without deployed TLS policy facts
+# fail the verification. The tasks are read-only and run in check mode.
+
+- name: Check that the TLS fact script is deployed
+  ansible.builtin.stat:
+    path: '/etc/ansible/facts.d/tls.fact'
+  register: tls__register_fact_script
+  check_mode: False
+
+- name: Check that the TLS policy data file is deployed
+  ansible.builtin.stat:
+    path: '{{ tls__data_file }}'
+  register: tls__register_data_file
+  check_mode: False
+
+- name: Assert that the TLS policy files are deployed root-owned
+  ansible.builtin.assert:
+    that:
+      - tls__register_fact_script.stat.exists | bool
+      - tls__register_fact_script.stat.pw_name | d("root") == "root"
+      - tls__register_fact_script.stat.executable | bool
+      - tls__register_data_file.stat.exists | bool
+      - tls__register_data_file.stat.pw_name | d("root") == "root"
+      - tls__register_data_file.stat.mode | int == 644
+    msg: 'The TLS policy facts are not deployed on this host; run the
+          tls role before verifying its policy.'
+    quiet: True
+
+- name: Verify the published TLS policy facts
+  block:
+
+    - name: Run the deployed TLS fact script
+      ansible.builtin.command: '/etc/ansible/facts.d/tls.fact'
+      register: tls__register_fact_output
+      changed_when: False
+      check_mode: False
+
+    - name: Assert that the fact script published the policy facts
+      ansible.builtin.assert:
+        that:
+          - tls__register_fact_output.stdout | length > 0
+        msg: 'The TLS fact script published no policy facts; the policy
+              data file is missing or unreadable. Run the tls role to
+              redeploy it.'
+        quiet: True
+
+    - name: Parse the published TLS policy facts
+      ansible.builtin.set_fact:
+        tls__fact_published: '{{ tls__register_fact_output.stdout | from_json }}'
+
+    # The 'modern' profile publishes no OpenSSL cipher list (a TLS 1.3
+    # only policy); its suite set is validated by the GnuTLS check
+    # below.
+    - name: Check that the host OpenSSL accepts the published cipher list
+      ansible.builtin.command:
+        argv:
+          - 'openssl'
+          - 'ciphers'
+          - '-v'
+          - '{{ tls__fact_published.ciphers.openssl | join(":") }}'
+      register: tls__register_openssl_verify
+      changed_when: False
+      check_mode: False
+      when: tls__fact_published.ciphers.openssl | length > 0
+
+    - name: Assert that the host OpenSSL enables exactly the published cipher suites
+      vars:
+        tls__fact_openssl_suites: '{{ tls__register_openssl_verify.stdout_lines
+                                      | map("regex_replace", " .*$", "")
+                                      | select("match", "^[A-Z0-9]")
+                                      | list | sort }}'
+        # 'openssl ciphers' prepends the TLS 1.3 suites, which share their
+        # names with the published 'ciphersuites' list.
+        tls__fact_published_suites: '{{ tls__fact_published.ciphers.openssl
+                                        + tls__fact_published.ciphersuites }}'
+      ansible.builtin.assert:
+        that:
+          - 'tls__fact_openssl_suites == (tls__fact_published_suites | sort)'
+        quiet: True
+      when: tls__fact_published.ciphers.openssl | length > 0
+
+    - name: Check that the host GnuTLS accepts the published priority keywords
+      ansible.builtin.command:
+        argv:
+          - 'gnutls-cli'
+          - '--priority'
+          - '{{ tls__fact_published.ciphers.gnutls | join(":") }}'
+          - '--list'
+      register: tls__register_gnutls_verify
+      changed_when: False
+      check_mode: False
+      # ansible-core 2.19 requires conditionals to have a boolean result;
+      # the default guards against fact scripts deployed by older role
+      # versions without the 'gnutls_version' key.
+      when: tls__fact_published.gnutls_version | d("") | length > 0
+
+    - name: Assert that the host GnuTLS enables exactly the published cipher suites
+      vars:
+        tls__fact_gnutls_iana: '{{ tls__register_gnutls_verify.stdout_lines
+                                   | map("regex_replace", " .*$", "")
+                                   | select("match", "^TLS_")
+                                   | map("extract", tls__gnutls_suite_names)
+                                   | list | sort }}'
+        # The published 'ciphers.iana' list covers TLS 1.2 and below; the
+        # TLS 1.3 suites from 'ciphersuites' share their names with the
+        # IANA registry.
+        tls__fact_published_suites: '{{ tls__fact_published.ciphers.iana
+                                        + tls__fact_published.ciphersuites }}'
+      ansible.builtin.assert:
+        that:
+          - 'tls__fact_gnutls_iana == (tls__fact_published_suites | sort)'
+        quiet: True
+      when: tls__fact_published.gnutls_version | d("") | length > 0
