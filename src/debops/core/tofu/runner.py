@@ -701,6 +701,11 @@ class TofuRunner(Runner):
                 sys.stderr.write(decoder.decode(chunk))
                 sys.stderr.flush()
                 chunks.append(chunk)
+        except (OSError, ValueError):
+            # The executor's stderr closed while the relay was blocked
+            # in read(): the operation ended underneath the thread, and
+            # the chunks collected so far are all there is.
+            pass
         finally:
             executor.stderr.close()
 
