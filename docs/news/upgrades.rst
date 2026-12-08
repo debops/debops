@@ -15,6 +15,68 @@ perform the upgrades between different stable releases.
 Unreleased
 ----------
 
+Changes in the TLS configuration of the roles
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The DebOps roles that configure TLS in their services source their
+configuration from the TLS policy published by the :ref:`debops.tls`
+role: the protocol versions, the cipher suites and the cipher
+preference order follow the ``ansible_local.tls`` facts; the key
+exchange groups stay at the defaults of the TLS libraries of the
+hosts. The cipher suite sets of the third-party policies (Mozilla,
+Better Crypto, NCSC-NL, cipherli.st) were removed from the roles.
+
+On hosts where the tls role has not run yet, the roles that wire a
+TLS protocol floor fall back to the ``modern`` profile values of the
+TLS guideline: **TLS 1.3 only**. Clients that cannot negotiate TLS 1.3
+will fail to connect to the affected services; the
+:ref:`debops.postgresql_server` and :ref:`debops.mariadb_server` roles
+keep the TLSv1.2 floor of their library defaults. Run the ``common``
+playbook (which deploys the policy facts) before or together with the
+service playbooks to use the ``intermediate`` policy instead, which
+keeps TLSv1.2 enabled.
+
+The TLS 1.3 only fallback affects the :ref:`debops.postfix` role
+beyond connection failures: on a host without the policy facts, the
+opportunistic ``smtp_tls_security_level = 'may'`` context silently
+falls back to **plaintext** when a remote mail exchanger cannot
+negotiate TLS 1.3. With the policy facts present, the
+``intermediate`` floor keeps TLSv1.2 available for the outbound
+peers.
+
+References to the removed cipher suite set names in the inventory
+``ssl_ciphers``/``tls_cipher_suite_set_name`` options fail the run with
+an explanatory message. Update the references to the ``tls_policy``
+set, or define custom sets in the
+``nginx_ssl_ciphers``/``apache__tls_cipher_suite_sets`` maps. A set
+that resolves to an empty string omits the cipher list directive, and
+the default cipher list of the service's TLS library applies; the
+``tls_policy`` set is empty when the policy enables TLS 1.3 only.
+
+The nginx and stunnel roles no longer pin an ECDH curve (previously
+``secp384r1`` and ``prime256v1``): the TLS library of the host
+negotiates its own group list, which enables the post-quantum hybrid
+key exchange groups on hosts with OpenSSL 3.5 and newer.
+
+The server cipher preference order is disabled by default in the
+wired roles, following the ``server_preferred_order`` value of the
+policy; the client's cipher preference order is used instead.
+
+On Debian Trixie and newer releases, RabbitMQ 4.x ignores the classic
+:file:`rabbitmq.config` format that the :ref:`debops.rabbitmq_server`
+role generates, and the broker applies no TLS configuration on those
+releases.
+
+The TLS protocol list of the :ref:`debops.nginx` role includes the
+``TLSv1.3`` token, which requires nginx 1.13 or newer; on older nginx
+releases the token is rejected and the webserver fails to start. The
+Debian releases supported by DebOps ship nginx releases that accept it.
+
+The :ref:`debops.postgresql_server` and :ref:`debops.mariadb_server`
+roles do not expose a TLS protocol floor option; the minimum protocol
+version of these services is their library and distribution default
+(TLSv1.2), which matches the floor of the ``intermediate`` policy.
+
 
 v3.3.0 (2026-03-13)
 -------------------
