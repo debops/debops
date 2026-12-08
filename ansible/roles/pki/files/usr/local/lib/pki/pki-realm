@@ -1377,7 +1377,7 @@ check_files () {
                 local private_file_acl_groups_r
                 read -r -a private_file_acl_groups_r <<< "$(echo "${config['private_file_acl_groups_r']}" | tr "/" " ")"
                 if [ ${#private_file_acl_groups_r[@]} -ne 0 ] ; then
-                    if ! getfacl -sc private/key.pem | grep -Eq '^group' ; then
+                    if ! grep -Eq '^group' < <(getfacl -sc private/key.pem) ; then
                         for acl_group in "${private_file_acl_groups_r[@]}" ; do
                             if getent group "${acl_group}" > /dev/null ; then
                                 setfacl -m "g:${acl_group}:r" private/key.pem
@@ -1454,7 +1454,7 @@ check_files () {
                 local private_file_acl_groups_r
                 read -r -a private_file_acl_groups_r <<< "$(echo "${config['private_file_acl_groups_r']}" | tr "/" " ")"
                 if [ ${#private_file_acl_groups_r[@]} -ne 0 ] ; then
-                    if ! getfacl -sc private/key.pem | grep -Eq '^group' ; then
+                    if ! grep -Eq '^group' < <(getfacl -sc private/key.pem) ; then
                         for acl_group in "${private_file_acl_groups_r[@]}" ; do
                             if getent group "${acl_group}" > /dev/null ; then
                                 setfacl -m "g:${acl_group}:r" private/key.pem
