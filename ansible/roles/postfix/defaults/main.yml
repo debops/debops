@@ -225,6 +225,34 @@ postfix__pki_hook_path: '{{ ansible_local.pki.hooks | d("/etc/pki/hooks") }}'
 postfix__pki_hook_action: 'reload'
                                                                    # ]]]
                                                                    # ]]]
+# TLS policy [[[
+# --------------
+
+# .. envvar:: postfix__tls_versions [[[
+#
+# The set of enabled TLS protocol versions, in the Postfix protocol list
+# syntax, rendered from the protocol list of the TLS policy published by
+# the :ref:`debops.tls` role. Without the policy facts the set is the
+# ``modern`` profile of the guideline (TLS 1.3 only). The protocol
+# versions outside of the policy list are disabled explicitly.
+postfix__tls_versions: '{{ ["!SSLv2", "!SSLv3"]
+                           + (["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3"]
+                              | difference(ansible_local.tls.tls_versions | d(["TLSv1.3"]))
+                              | map("regex_replace", "^", "!")
+                              | list)
+                           + (ansible_local.tls.tls_versions | d(["TLSv1.3"])) }}'
+
+                                                                   # ]]]
+# .. envvar:: postfix__tls_cipherlist [[[
+#
+# The OpenSSL cipher list of the TLS policy from the :ref:`debops.tls`
+# role, published as the ``tls_high_cipherlist`` parameter of Postfix.
+# Empty when the policy enables TLS 1.3 only; the parameter is not
+# configured then and the cipher grade lists of Postfix are used.
+postfix__tls_cipherlist: '{{ (ansible_local.tls.ciphers.openssl | d([])) | join(":") }}'
+
+                                                                   # ]]]
+                                                                   # ]]]
 # Diffie-Hellman parameters [[[
 # -----------------------------
 
@@ -508,6 +536,11 @@ postfix__tls_maincf:
     state: '{{ "present" if postfix__dhparam | bool else "ignore" }}'
     section: 'smtpd-tls'
 
+  - name: 'tls_high_cipherlist'
+    value: '{{ postfix__tls_cipherlist }}'
+    state: '{{ "present" if postfix__tls_cipherlist | length > 0 else "ignore" }}'
+    section: 'smtpd-tls'
+
   - name: 'smtpd_tls_loglevel'
     value: 1
     section: 'smtpd-tls'
@@ -540,27 +573,27 @@ postfix__tls_maincf:
     section: 'smtpd-tls'
 
   - name: 'smtpd_tls_protocols'
-    value: [ '!SSLv2', '!SSLv3', '!TLSv1', 'TLSv1.1', 'TLSv1.2' ]
+    value: '{{ postfix__tls_versions }}'
     section: 'smtpd-tls'
 
   - name: 'smtp_tls_protocols'
-    value: [ '!SSLv2', '!SSLv3', '!TLSv1', 'TLSv1.1', 'TLSv1.2' ]
+    value: '{{ postfix__tls_versions }}'
     section: 'smtp-tls'
 
   - name: 'lmtp_tls_protocols'
-    value: [ '!SSLv2', '!SSLv3', '!TLSv1', 'TLSv1.1', 'TLSv1.2' ]
+    value: '{{ postfix__tls_versions }}'
     section: 'lmtp-tls'
 
   - name: 'smtpd_tls_mandatory_protocols'
-    value: [ '!SSLv2', '!SSLv3', '!TLSv1', 'TLSv1.1', 'TLSv1.2' ]
+    value: '{{ postfix__tls_versions }}'
     section: 'smtpd-tls'
 
   - name: 'smtp_tls_mandatory_protocols'
-    value: [ '!SSLv2', '!SSLv3', '!TLSv1', 'TLSv1.1', 'TLSv1.2' ]
+    value: '{{ postfix__tls_versions }}'
     section: 'smtp-tls'
 
   - name: 'lmtp_tls_mandatory_protocols'
-    value: [ '!SSLv2', '!SSLv3', '!TLSv1', 'TLSv1.1', 'TLSv1.2' ]
+    value: '{{ postfix__tls_versions }}'
     section: 'lmtp-tls'
 
   - name: 'smtpd_tls_ciphers'
@@ -616,7 +649,8 @@ postfix__tls_maincf:
     section: 'lmtp-tls'
 
   - name: 'tls_preempt_cipherlist'
-    value: True
+    value: '{{ "yes" if ansible_local.tls.server_preferred_order | d(False) | bool
+               else "no" }}'
     section: 'tls'
 
   - name: 'tls_ssl_options'
@@ -1210,11 +1244,15 @@ postfix__tls_mastercf:
 
   - name: 'submission'
     options:
-      - tls_preempt_cipherlist: True
+      - tls_preempt_cipherlist: '{{ "yes"
+                                   if ansible_local.tls.server_preferred_order | d(False) | bool
+                                   else "no" }}'
 
   - name: 'smtps'
     options:
-      - tls_preempt_cipherlist: True
+      - tls_preempt_cipherlist: '{{ "yes"
+                                    if ansible_local.tls.server_preferred_order | d(False) | bool
+                                    else "no" }}'
 
                                                                    # ]]]
 # .. envvar:: postfix__mastercf [[[
