@@ -478,6 +478,21 @@ gitlab__backup_environment: {}
 # maintains the configuration file using the :ref:`universal_configuration`
 # system. See :ref:`gitlab__ref_configuration` for more details.
 
+# .. envvar:: gitlab__tls_nginx_subkeys [[[
+#
+# Render the main nginx TLS options of the bundled nginx using the
+# ``gitlab_rails['nginx'][...]`` subkey form. The default follows the
+# GitLab version from the role facts: the subkey form is the canonical
+# key form from GitLab 19.2 (the release that moved the main nginx
+# settings under the ``gitlab_rails`` subkey; the top-level
+# ``nginx[...]`` form is deprecated but still functional from that
+# release, and it is the only supported form before it). The
+# Container Registry TLS options use the ``registry_nginx[...]``
+# subkeys regardless of the version, therefore they are not affected
+# by this switch.
+gitlab__tls_nginx_subkeys: '{{ ansible_local.gitlab.version | d("0") is version("19.2", ">=") }}'
+
+                                                                   # ]]]
 # .. envvar:: gitlab__default_configuration [[[
 #
 # The default configuration options for GitLab Omnibus defined by the role.
@@ -640,11 +655,16 @@ gitlab__default_configuration:
           policy published by the :ref:`debops.tls` role. The policy list
           is empty when the policy enables TLS 1.3 only; the option is
           removed from the configuration then and the TLSv1.2 cipher
-          suites are the library default of the bundled nginx.
+          suites are the library default of the bundled nginx. From
+          GitLab 19.2 the option is rendered using the
+          ``gitlab_rails['nginx']`` subkey form instead; this top-level
+          form is kept for the older releases.
         value: '{{ (ansible_local.tls.ciphers.openssl | d([])) | join(":") }}'
-        state: '{{ "present"
-                   if (ansible_local.tls.ciphers.openssl | d([])) | length > 0
-                   else "comment" }}'
+        state: '{{ "comment"
+                   if gitlab__tls_nginx_subkeys | bool
+                   else ("present"
+                         if (ansible_local.tls.ciphers.openssl | d([])) | length > 0
+                         else "comment") }}'
 
       - name: 'ssl_protocols'
         title: 'TLS protocol versions accepted by the bundled nginx'
@@ -653,9 +673,11 @@ gitlab__default_configuration:
           from the protocol list of the TLS policy published by the
           :ref:`debops.tls` role. Without the policy facts the
           ``modern`` profile values of the guideline apply (TLS 1.3
-          only).
+          only). From GitLab 19.2 the option is rendered using the
+          ``gitlab_rails['nginx']`` subkey form instead; this top-level
+          form is kept for the older releases.
         value: '{{ (ansible_local.tls.tls_versions | d(["TLSv1.3"])) | join(" ") }}'
-        state: 'present'
+        state: '{{ "comment" if gitlab__tls_nginx_subkeys | bool else "present" }}'
 
       - name: 'ssl_prefer_server_ciphers'
         title: 'Cipher preference order of the bundled nginx'
@@ -664,9 +686,27 @@ gitlab__default_configuration:
           the order of the client. The default follows the
           ``server_preferred_order`` value of the TLS policy from the
           :ref:`debops.tls` role; without the policy facts the client
-          preference order is used.
+          preference order is used. From GitLab 19.2 the option is
+          rendered using the ``gitlab_rails['nginx']`` subkey form
+          instead; this top-level form is kept for the older releases.
         value: '{{ "off" if not (ansible_local.tls.server_preferred_order | d(False)) | bool else "on" }}'
-        state: 'present'
+        state: '{{ "comment" if gitlab__tls_nginx_subkeys | bool else "present" }}'
+
+  # The main nginx TLS options in the gitlab_rails subkey form, the
+  # canonical key form from GitLab 19.2. The two-level Omnibus keys
+  # cannot be expressed through the nested options of the
+  # universal_configuration items (the renderer flattens the nesting
+  # into an array assignment), so the options render through a raw
+  # item. The cipher suite line is omitted when the policy enables
+  # TLS 1.3 only, same as the top-level form above.
+  - name: 'nginx-tls-subkeys'
+    raw: |
+      {% if (ansible_local.tls.ciphers.openssl | d([])) | length > 0 %}
+      gitlab_rails['nginx']['ssl_ciphers'] = '{{ (ansible_local.tls.ciphers.openssl | d([])) | join(":") }}'
+      {% endif %}
+      gitlab_rails['nginx']['ssl_protocols'] = '{{ (ansible_local.tls.tls_versions | d(["TLSv1.3"])) | join(" ") }}'
+      gitlab_rails['nginx']['ssl_prefer_server_ciphers'] = '{{ "off" if not (ansible_local.tls.server_preferred_order | d(False)) | bool else "on" }}'
+    state: '{{ "present" if gitlab__tls_nginx_subkeys | bool else "comment" }}'
 
   - name: 'registry_nginx'
     title: 'GitLab Container Registry nginx'
