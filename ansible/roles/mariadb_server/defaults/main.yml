@@ -370,8 +370,15 @@ mariadb_server__pki_key: 'default.key'
                                                                    # ]]]
 # .. envvar:: mariadb_server__pki_cipher [[[
 #
-# Cipher suite used for encrypted connections.
-mariadb_server__pki_cipher: 'DHE-RSA-AES256-SHA'
+# The TLS cipher suites accepted by the server. The default value is the
+# OpenSSL cipher list of the TLS policy from the :ref:`debops.tls` role.
+# The policy list is empty when the policy enables TLS 1.3 only; the
+# option is configured empty then and the cipher suites are the library
+# default of MariaDB. The role exposes no TLS protocol floor equivalent:
+# the minimum protocol version is the library and distribution default
+# (TLSv1.2), which matches the floor of the ``intermediate`` profile of
+# the guideline.
+mariadb_server__pki_cipher: '{{ (ansible_local.tls.ciphers.openssl | d([])) | join(":") }}'
                                                                    # ]]]
                                                                    # ]]]
 # AutoMySQLBackup configuration [[[
