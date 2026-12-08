@@ -63,7 +63,7 @@ findEntries()
 
 	shift
 
-	# shellcheck disable=SC2086
+	# shellcheck disable=SC2086,SC2016
 	ldapsearch $AUTHENTICATION -LLL -b "$basedn" "$query" "$@" | sed -ne '/^ *$/!p' | sed -ne '1h;1!H;${;x;s/\n //g;p;}'
 }
 
@@ -264,6 +264,7 @@ EOT
 
 schemaFileToLDIF()
 {
+	# shellcheck disable=SC2016
 	sed -e '/^#/d;/^ *$/d' | sed -ne '1h;1!H;${;x;s/[ \t]\+/ /g;s/ \?\n / /g;p;}' | (
 		iidx=0
 		aidx=0
