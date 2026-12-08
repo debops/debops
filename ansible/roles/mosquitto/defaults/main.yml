@@ -477,16 +477,24 @@ mosquitto__broker_keyfile: '{{ mosquitto__pki_path + "/" +
                                                                    # ]]]
 # .. envvar:: mosquitto__ciphers [[[
 #
-# String which contains a list of OpenSSL ciphers to use for TLS connections.
-# This list is based on the recommended cipher list according to the Applied
-# Crypto Hardening guide (https://bettercrypto.org/).
-mosquitto__ciphers: 'DHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES256-SHA256:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES128-SHA256:DHE-RSA-CAMELLIA256-SHA:DHE-RSA-AES256-SHA:DHE-RSA-CAMELLIA128-SHA:DHE-RSA-AES128-SHA:CAMELLIA256-SHA:AES256-SHA:CAMELLIA128-SHA:AES128-SHA'
+# The TLSv1.2 and older cipher suites accepted by the listener. The
+# default value is the OpenSSL cipher list of the TLS policy from the
+# :ref:`debops.tls` role. The policy list is empty when the policy
+# enables TLS 1.3 only; the ``ciphers`` option is omitted then and the
+# cipher suites are the library default of the Mosquitto broker.
+mosquitto__ciphers: '{{ (ansible_local.tls.ciphers.openssl | d([])) | join(":") }}'
 
                                                                    # ]]]
 # .. envvar:: mosquitto__tls_version [[[
 #
-# Specify the TLS version to use for encrypted connections.
-mosquitto__tls_version: 'tlsv1.2'
+# The minimum TLS protocol version accepted by the listener. The default
+# value is the first entry of the protocol list of the TLS policy from
+# the :ref:`debops.tls` role; without the policy facts the default is
+# TLS 1.3, the floor of the ``modern`` profile of the guideline.
+mosquitto__tls_version: '{{ "tlsv"
+                            ~ (ansible_local.tls.tls_versions | d(["TLSv1.3"])
+                               | first | regex_replace("^TLSv", "")) }}'
+
                                                                    # ]]]
                                                                    # ]]]
 # Avahi/ZeroConf support [[[
