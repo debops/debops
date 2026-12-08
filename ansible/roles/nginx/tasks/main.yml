@@ -32,6 +32,28 @@
                            + nginx_internal_servers | d([])
                            + nginx_dependent_servers | d([])) }}'
 
+- name: Assert that the referenced cipher suite sets are defined
+  ansible.builtin.assert:
+    that:
+      - '((item.ssl_ciphers | d(nginx_default_ssl_ciphers)) in nginx_ssl_ciphers)'
+    msg: 'The nginx server block references the cipher suite set
+          {{ item.ssl_ciphers | d(nginx_default_ssl_ciphers) }},
+          which is not defined in the nginx_ssl_ciphers map. The
+          third-party cipher suite sets (Mozilla, Better Crypto,
+          NCSC-NL) were removed from the role; define the set in the
+          nginx_ssl_ciphers map or remove the reference to use the TLS
+          policy cipher list.'
+  run_once: True
+  delegate_to: 'localhost'
+  loop: '{{ q("flattened", nginx__servers
+                           + nginx__default_servers
+                           + nginx__internal_servers
+                           + nginx__dependent_servers
+                           + nginx_servers | d([])
+                           + nginx_default_servers | d([])
+                           + nginx_internal_servers | d([])
+                           + nginx_dependent_servers | d([])) }}'
+
 - name: Check if nginx is installed
   ansible.builtin.stat:
     path: '/usr/sbin/nginx'
