@@ -21,7 +21,7 @@ printf "%s " "Searching for Python scripts"
 counter=0
 
 while read -r in ; do
-    if file -i "${in}" | grep -q x-python\\\|x-script\.python ; then
+    if grep -q x-python\\\|x-script\.python < <(file -i "${in}") ; then
         file_list+=("${in}")
         counter=$(( counter + 1 ))
         counter_state=$(( counter % 5 ))
