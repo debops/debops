@@ -120,6 +120,16 @@ General
   marker which PyYAML appends, and the list queries render in the YAML
   list form.
 
+- The DebOps roles that configure TLS in their services source their
+  TLS configuration from the TLS policy published by the
+  :ref:`debops.tls` role. Without the policy facts the roles with a
+  TLS protocol floor fall back to the ``modern`` profile values of the
+  TLS guideline, which enables TLS 1.3 only. The cipher suite sets of
+  the third-party policies (Mozilla, Better Crypto, NCSC-NL,
+  cipherli.st) were removed from the roles. See the
+  :ref:`upgrade notes <upgrade_notes>` for the affected services and
+  the required inventory changes.
+
 Fixed
 ~~~~~
 
@@ -306,16 +316,6 @@ General
   configuration from ``debops.core`` and fall back to the previous
   module layout when an older ``debops`` Python package provides
   them.
-
-- The DebOps roles that configure TLS in their services source their
-  TLS configuration from the TLS policy published by the
-  :ref:`debops.tls` role. Without the policy facts the roles with a
-  TLS protocol floor fall back to the ``modern`` profile values of the
-  TLS guideline, which enables TLS 1.3 only. The cipher suite sets of
-  the third-party policies (Mozilla, Better Crypto, NCSC-NL,
-  cipherli.st) were removed from the roles. See the
-  :ref:`upgrade notes <upgrade_notes>` for the affected services and
-  the required inventory changes.
 
 :ref:`debops.sshd` role
 '''''''''''''''''''''''
