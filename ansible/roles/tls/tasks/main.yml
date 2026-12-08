@@ -30,9 +30,18 @@
         group: 'root'
         mode: '0755'
 
+    # The guideline file resolves through the file_src lookup: a project
+    # directory can override the vendored snapshot via the
+    # ansible/overrides/files/data/tls/ directory; the role's own
+    # vendored file is the fallback. The lookup returns the resolved
+    # path; the file lookup then reads its contents.
+    - name: Resolve the guideline file path
+      ansible.builtin.set_fact:
+        tls__fact_guideline_path: '{{ lookup("debops.debops.file_src", tls__guideline_file) }}'
+
     - name: Load the vendored TLSRef guideline data
       ansible.builtin.set_fact:
-        tls__fact_guideline: '{{ lookup("file", tls__guideline_file) | from_json }}'
+        tls__fact_guideline: '{{ lookup("ansible.builtin.file", tls__fact_guideline_path) | from_json }}'
 
     - name: Assert that the selected policy profile exists
       ansible.builtin.assert:
