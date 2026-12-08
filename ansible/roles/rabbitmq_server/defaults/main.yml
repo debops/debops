@@ -178,7 +178,7 @@ rabbitmq_server__default_config:
     options:
 
       - name: 'versions'
-        value: [ 'tlsv1.2', 'tlsv1.1' ]
+        value: '{{ rabbitmq_server__ssl_versions }}'
         type: 'atom'
 
       - name: 'ciphers'
@@ -197,9 +197,13 @@ rabbitmq_server__default_config:
 
       - reuse_sessions: True
 
-      - honor_cipher_order: True
+      - name: 'honor_cipher_order'
+        value: '{{ rabbitmq_server__ssl_honor_cipher_order }}'
+        type: 'boolean'
 
-      - honor_ecc_order: True
+      - name: 'honor_ecc_order'
+        value: True
+        type: 'boolean'
 
   - name: 'rabbit'
     state: '{{ "present" if rabbitmq_server__pki | bool else "ignore" }}'
@@ -225,14 +229,14 @@ rabbitmq_server__default_config:
            {% if rabbitmq_server__ssl_dhparam %}
           {dhfile,               "{{ rabbitmq_server__ssl_dhparam }}"},
            {% endif -%}
-           {versions,             ['tlsv1.2', 'tlsv1.1']},
+           {versions,             {{ rabbitmq_server__ssl_versions }}},
            {depth,                2},
            {% if rabbitmq_server__ssl_ciphers %}
           {ciphers,              [
                                     {{ rabbitmq_server__ssl_ciphers | indent(26) }}
                                   ]},
            {% endif -%}
-           {honor_cipher_order,   true},
+           {honor_cipher_order,   {{ rabbitmq_server__ssl_honor_cipher_order | bool | lower }}},
            {honor_ecc_order,      true},
            {client_renegotiation, false},
            {secure_renegotiate,   true},
@@ -930,15 +934,45 @@ rabbitmq_server__keyfile: '{{ rabbitmq_server__pki_path
                                                                    # ]]]
 # .. envvar:: rabbitmq_server__ssl_versions [[[
 #
-# List of TLS/SSL protocol versions supported by the RabbitMQ service.
-rabbitmq_server__ssl_versions: [ 'tlsv1.2', 'tlsv1.1' ]
+# List of TLS/SSL protocol versions supported by the RabbitMQ service,
+# in the Erlang atom naming. The default value is the protocol list of
+# the TLS policy published by the :ref:`debops.tls` role; without the
+# policy facts the default is the ``modern`` profile of the guideline
+# (TLS 1.3 only).
+rabbitmq_server__ssl_versions: '{{ ansible_local.tls.tls_versions | d(["TLSv1.3"]) | lower }}'
 
                                                                    # ]]]
 # .. envvar:: rabbitmq_server__ssl_ciphers [[[
 #
-# A Erlang raw string which contains a list of TLS/SSL ciphers to allow by the
-# server. Contents of this variable are gathered by the Ansible local facts.
-rabbitmq_server__ssl_ciphers: '{{ ansible_local.rabbitmq_server.raw_erlang_ssl_ciphers | d("") }}'
+# The Erlang string list of the cipher suites allowed by the server.
+# The default value is the OpenSSL cipher list of the TLS policy from
+# the :ref:`debops.tls` role, quoted to the Erlang string form, with the
+# TLS 1.3 cipher suites of the policy appended when the policy enables
+# TLS 1.3: the Erlang TLS implementation applies the ``ciphers`` list to
+# all protocol versions, and the TLS 1.3 suites are published separately
+# from the TLSv1.2 cipher list. The combined list is never empty for the
+# published profiles; the ``ciphers`` options are skipped only when the
+# list is empty, which leaves the cipher suites at the library default
+# of the Erlang TLS implementation. The previous default, the Erlang
+# cipher list gathered by the role's local facts, is no longer used.
+rabbitmq_server__ssl_ciphers: >-
+  {{ ((ansible_local.tls.ciphers.openssl | d([])
+       + (ansible_local.tls.ciphersuites | d([])
+          if "TLSv1.3" in (ansible_local.tls.tls_versions | d([]))
+          else []))
+      | map('regex_replace', '^', '"')
+      | map('regex_replace', '$', '"')
+      | join(',')) }}
+
+# ]]]
+# .. envvar:: rabbitmq_server__ssl_honor_cipher_order [[[
+#
+# Whether the server cipher preference order is preferred over the order
+# of the client. The default follows the ``server_preferred_order`` value
+# of the TLS policy from the :ref:`debops.tls` role; without the policy
+# facts the client preference order is used.
+rabbitmq_server__ssl_honor_cipher_order: '{{ ansible_local.tls.server_preferred_order
+                                             | d(False) | bool }}'
 
                                                                    # ]]]
 # .. envvar:: rabbitmq_server__ssl_dhparam [[[
