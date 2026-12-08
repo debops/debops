@@ -95,6 +95,22 @@ def load_fallback_paths(conf_key):
                 return paths
             break
 
+    # 1b. Project configuration drop-ins directory. The projects created
+    # by recent DebOps releases keep their configuration in the
+    # .debops/conf.d/ directory (project.yml, view-*.yml, *.toml
+    # drop-ins) instead of a single flat .debops.<ext> file; the
+    # override_paths are defined in the project.yml drop-in.
+    conf_local = os.path.join(os.getcwd(), '.debops', 'conf.d')
+    if os.path.isdir(conf_local):
+        for filename in sorted(os.listdir(conf_local)):
+            filepath = os.path.join(conf_local, filename)
+            if filename.startswith('.') or not os.path.isfile(filepath):
+                continue
+            parsed = _load_file(filepath)
+            paths = _extract_paths(parsed, conf_key)
+            if paths:
+                return paths
+
     # 2. Global config directories (most → least specific)
     xdg = os.environ.get(
         'XDG_CONFIG_HOME',
