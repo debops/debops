@@ -315,10 +315,23 @@ dovecot__tls_ca_cert_dir: '/etc/ssl/certs/'
 dovecot__ssl_required: True
 
                                                                    # ]]]
+# .. envvar:: dovecot__ssl_prefer_server_ciphers [[[
+#
+# Whether the server cipher preference order is preferred over the order
+# of the client. The default follows the ``server_preferred_order`` value
+# of the TLS policy from the :ref:`debops.tls` role; without the policy
+# facts the client preference order is used.
+dovecot__ssl_prefer_server_ciphers: '{{ "yes" if ansible_local.tls.server_preferred_order
+                                        | d(False) | bool else "no" }}'
+
+                                                                   # ]]]
 # .. envvar:: dovecot__ssl_min_protocol [[[
 #
-# SSL ciphers to use.
-dovecot__ssl_min_protocol: '{{ "TLSv1.2" }}'
+# The minimum TLS protocol version accepted by the server. The default
+# value is the first entry of the protocol list of the TLS policy from
+# the :ref:`debops.tls` role; without the policy facts the default is
+# TLS 1.3, the floor of the ``modern`` profile of the guideline.
+dovecot__ssl_min_protocol: '{{ ansible_local.tls.tls_versions | d(["TLSv1.3"]) | first }}'
 
                                                                    # ]]]
 # .. envvar:: dovecot__ssl_dh_parameters_length [[[
@@ -329,30 +342,15 @@ dovecot__ssl_dh_parameters_length: 4096
                                                                    # ]]]
 # .. envvar:: dovecot__ssl_cipher_list [[[
 #
-# SSL ciphers to use.
-dovecot__ssl_cipher_list: '{{ dovecot__ssl_cipher_list_default }}'
+# The TLSv1.2 and older cipher suites accepted by the server. The
+# default value is the OpenSSL cipher list of the TLS policy from the
+# :ref:`debops.tls` role. The policy list is empty when the policy
+# enables TLS 1.3 only; the option is omitted then (Dovecot applies
+# an empty cipher list literally and fails the TLS server context
+# setup) and the TLS 1.2 cipher suites are the library default of
+# Dovecot.
+dovecot__ssl_cipher_list: '{{ (ansible_local.tls.ciphers.openssl | d([])) | join(":") }}'
 
-                                                                   # ]]]
-# .. envvar:: dovecot__ssl_cipher_list_default [[[
-#
-# Default SSL ciphers.
-dovecot__ssl_cipher_list_default: 'ALL:!kRSA:!SRP:!kDHd:!DSS:!aNULL:!eNULL:!EXPORT:!DES:!3DES:!MD5:!PSK:!RC4:!ADH:!LOW@STRENGTH'
-
-                                                                   # ]]]
-# .. envvar:: dovecot__ssl_cipher_list_better_crypto [[[
-#
-# See the `bettercrypto.org`__ guide.
-#
-# .. __: https://bettercrypto.org/
-dovecot__ssl_cipher_list_better_crypto: 'EDH+CAMELLIA:EDH+aRSA:EECDH+aRSA+AESGCM:EECDH+aRSA+SHA256:EECDH:+CAMELLIA128:+AES128:+SSLv3:!aNULL:!eNULL:!LOW:!3DES:!MD5:!EXP:!PSK:!DSS:!RC4:!SEED:!IDEA:!ECDSA:kEDH:CAMELLIA128-SHA:AES128-SHA'
-
-                                                                   # ]]]
-# .. envvar:: dovecot__ssl_cipher_list_ncsc_nl [[[
-#
-# The 'good' cipher suite from the `NCSC-NL TLS Guidelines v2.1`__.
-#
-# .. __: https://english.ncsc.nl/publications/publications/2021/january/19/it-security-guidelines-for-transport-layer-security-2.1
-dovecot__ssl_cipher_list_ncsc_nl: 'ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-RSA-AES128-GCM-SHA256'
                                                                    # ]]]
 # .. envvar:: dovecot__pki_hook_name [[[
 #
@@ -609,7 +607,7 @@ dovecot__default_configuration:
         value: '{{ "required" if dovecot__ssl_required else "yes" }}'
 
       - name: 'ssl_prefer_server_ciphers'
-        value: 'yes'
+        value: '{{ dovecot__ssl_prefer_server_ciphers }}'
         comment: 'Prefer the server''s order of ciphers over the client''s. (dovecot >= 2.2.6)'
 
       - name: 'ssl_cert'
@@ -637,6 +635,12 @@ dovecot__default_configuration:
 
       - name: 'ssl_cipher_list'
         value: '{{ dovecot__ssl_cipher_list }}'
+        # Dovecot applies an empty cipher list literally and fails the
+        # TLS server context setup with 'no cipher match'; omit the
+        # option instead, so that the TLS 1.3 cipher suites stay the
+        # library default of Dovecot.
+        state: '{{ "present" if dovecot__ssl_cipher_list | length > 0
+                   else "absent" }}'
 
       - name: 'ssl_client_ca_dir'
         value: '/etc/ssl/certs'
