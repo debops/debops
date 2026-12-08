@@ -120,3 +120,12 @@
     sudo zabbix_server -T
     systemctl is-active zabbix-server.service
     curl -fsSL http://localhost/ | grep -qi zabbix
+
+- name: 'tls'
+  playbook: 'service/tls'
+  groups: [ 'debops_service_tls' ]
+  idempotency: 'advisory'
+  post_script: |
+    test -f /etc/debops/data/tls/guidelines.json
+    test -f /etc/ansible/facts.d/tls.fact
+    /etc/ansible/facts.d/tls.fact | grep -q '"profile": "intermediate"'

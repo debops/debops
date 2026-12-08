@@ -335,6 +335,7 @@ Security
 - :ref:`debops.system_groups`
 - :ref:`debops.system_users`
 - :ref:`debops.tcpwrappers`
+- :ref:`debops.tls`
 - ``debops-contrib.firejail``
 
 
