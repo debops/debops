@@ -50,21 +50,48 @@ stunnel_server_addresses: '{{ [ansible_hostname, ansible_fqdn] +
 
 # .. envvar:: stunnel_ssl_ciphers [[[
 #
-# List of SSL ciphers used by stunnel
-stunnel_ssl_ciphers: 'ALL:ECDHE:!SSLv3:!SSLv2:!kEDH:!aNULL:!ADH:!eNULL:!MEDIUM:!LOW:!EXP:!RC4:RSA:HIGH'
+# The TLSv1.2 and older cipher suites accepted by stunnel. The default
+# value is the OpenSSL cipher list of the TLS policy from the
+# :ref:`debops.tls` role. The policy list is empty when the policy
+# enables TLS 1.3 only; the ``ciphers`` option is omitted then and the
+# TLSv1.2 cipher suites are the library default of stunnel.
+stunnel_ssl_ciphers: '{{ (ansible_local.tls.ciphers.openssl | d([])) | join(":") }}'
+
+                                                                   # ]]]
+# .. envvar:: stunnel_ssl_ciphersuites [[[
+#
+# The TLS 1.3 cipher suites accepted by stunnel, supported by stunnel
+# 5.63 and newer. The default value is the TLS 1.3 cipher suites of the
+# TLS policy from the :ref:`debops.tls` role. The option is omitted
+# when the policy list is empty.
+stunnel_ssl_ciphersuites: '{{ (ansible_local.tls.ciphersuites | d([])) | join(":") }}'
+
+                                                                   # ]]]
+# .. envvar:: stunnel_ssl_version_min [[[
+#
+# The minimum TLS protocol version accepted by stunnel. The default
+# value is the first entry of the protocol list of the TLS policy from
+# the :ref:`debops.tls` role; without the policy facts the default is
+# TLS 1.3, the floor of the ``modern`` profile of the guideline.
+stunnel_ssl_version_min: '{{ ansible_local.tls.tls_versions | d(["TLSv1.3"]) | first }}'
 
                                                                    # ]]]
 # .. envvar:: stunnel_ssl_curve [[[
 #
-# Elliptic Curve used by stunnel
-stunnel_ssl_curve: 'prime256v1'
+# Elliptic curve used by stunnel for the ephemeral key exchange. The
+# default does not pin a curve, which lets the TLS library of the host
+# negotiate its own group list; this is required for the post-quantum
+# hybrid key exchange groups to be negotiable on hosts with OpenSSL 3.5
+# and newer. Set to a curve name to pin it.
+stunnel_ssl_curve: ''
 
                                                                    # ]]]
 # .. envvar:: stunnel_ssl_opts [[[
 #
-# List of SSL options passed to the OpenSSL library
+# List of SSL options passed to the OpenSSL library. The protocol floor
+# of the TLS policy supersedes the previous ``NO_SSLv3`` default.
 # See stunnel4(8) for more details.
-stunnel_ssl_opts: [ 'NO_SSLv3' ]
+stunnel_ssl_opts: []
 
                                                                    # ]]]
 # .. envvar:: stunnel_ssl_verify [[[
