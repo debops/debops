@@ -35,7 +35,14 @@ Encrypted client connections
 The role will check if the :ref:`debops.pki` and :ref:`debops.dhparam` Ansible roles
 configured their environment on a host, and will automatically enable or
 disable support for encrypted AMQP connections. Plaintext connections will be
-available if encryption is disabled.
+available if encryption is disabled. The TLS configuration of the broker
+follows the TLS policy published by the :ref:`debops.tls` role.
+
+On Debian Trixie and newer releases, RabbitMQ 4.x ignores the classic
+:file:`rabbitmq.config` format the role generates, and the broker does not
+apply the generated configuration including the TLS options. The
+configuration generation needs to be migrated to the RabbitMQ 4.x format
+before the role can manage TLS on those releases.
 
 
 RabbitMQ clustering
