@@ -17,23 +17,20 @@ Getting started
 Security defaults
 -----------------
 
-Following `Mozilla intermediate level recommendations`_, this role
-configures nginx with only TLSv1.2 and TLSv1.3 enabled. All modern
-browsers are supported with the default cipher suite. If you need
-support for older clients, see ``nginx_default_ssl_ciphers`` and
-``nginx_default_tls_protocols``. To follow modern level
-recommendation, enable only TLSv1.3 in
-``nginx_default_tls_protocols``. Note that there is still limited
-client support for TLSv1.3.
+The role configures nginx with the TLS policy published by the
+:ref:`debops.tls` role: the protocol list, the OpenSSL cipher list and
+the server cipher preference order come from the ``ansible_local.tls``
+facts. Without the policy facts the role falls back to the ``modern``
+profile values of the TLS guideline: TLSv1.3 only, with the
+``ssl_ciphers`` directive omitted so that the TLS 1.3 cipher suites
+stay the library default of nginx.
 
-Only one curve (ECC) is enabled by default: ``secp256r1``. While the
-`NCSC-NL TLS Guidelines`_ recommend three other curves, these are not supported
-by openssl (in Debian Buster, as checked on 2020-08-06).
+The role does not pin the ECDH curve: the TLS library of the host
+negotiates its own group list, which keeps the post-quantum hybrid key
+exchange groups negotiable on hosts with OpenSSL 3.5 and newer.
 
-If TLSv1.3 is the only protocol in use, clients are allowed to choose
-ciphers, because they know best if they have support for
-hardware-accelerated AES. If TLSv1.2 or lower is used, server ciphers
-are preferred, because those protocols allow downgrade attacks.
+Clients are allowed to choose ciphers, because they know best if they
+have support for hardware-accelerated AES.
 
 No dhparam is set if the only protocol is TLSv1.3, because that
 protocol uses `Ephemeral Diffie-Hellman key exchange`_, which employs
@@ -43,7 +40,6 @@ purely cosmetic, resulting in a cleaner configuration file.
 If `HTTP Strict Transport Security`_ (see also: `HSTS Cheat Sheet`_) is enabled,
 the default age is 2 years.
 
-.. _Mozilla intermediate level recommendations: https://ssl-config.mozilla.org/#server=nginx&version=1.17.7&config=intermediate&openssl=1.1.1d&guideline=5.6
 .. _Ephemeral Diffie-Hellman key exchange: https://en.wikipedia.org/wiki/Diffie%E2%80%93Hellman_key_exchange
 .. _HSTS Cheat Sheet: https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html
 
