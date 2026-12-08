@@ -145,7 +145,7 @@ Updating the guideline data
 ---------------------------
 
 The guideline snapshot is vendored in the role at
-:file:`files/guideline-6.0.json`, and its provenance is recorded in
+:file:`files/data/tlsref.org/guidelines-6.0.json`, and its provenance is recorded in
 the :envvar:`tls__guideline_version`, :envvar:`tls__guideline_url` and
 :envvar:`tls__guideline_fetched` variables. When the authority
 publishes a new guideline, replace the vendored file, update the
@@ -167,12 +167,16 @@ the December 2026 post-quantum transition guidance.
 Older guideline versions remain served by the upstream data site; the
 6.0 guideline removed the backward-compatible ``old`` profile that
 the 5.8 guideline still provides. To publish an older guideline,
-vendor its JSON file in the role, set the
-:envvar:`tls__guideline_version` variable accordingly, and extend the
-GnuTLS keyword mappings for the protocol versions and cipher families
-the older profiles contain; the role fails with the unmapped names
-until the mappings are extended. This is a deliberate gate: older
-guidelines encode policy that the authority no longer recommends.
+vendor its JSON file through the project directory override at
+:file:`ansible/overrides/files/data/tlsref.org/guidelines-<version>.json` (the
+role resolves the guideline through the ``debops.debops.file_src``
+lookup, which prefers the project override over the vendored file), set
+the :envvar:`tls__guideline_version` variable accordingly, and extend
+the GnuTLS keyword mappings for the protocol versions and cipher
+families the older profiles contain; the role fails with the unmapped
+names until the mappings are extended. This is a deliberate gate:
+older guidelines encode policy that the authority no longer
+recommends.
 
 
 Example playbook
