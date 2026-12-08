@@ -36,7 +36,7 @@ container_exists () {
     local container
     container="${1}"
 
-    if lxc-ls -1 | grep -q -E "^${container}$" ; then
+    if grep -q -E "^${container}$" < <(lxc-ls -1) ; then
         return 0
     else
         return 1
