@@ -37,7 +37,7 @@ DATA_TEMPLATE = os.path.join(ROLE, 'templates', 'etc', 'debops', 'data',
                              'tls', 'guidelines.json.j2')
 SCRIPT_TEMPLATE = os.path.join(ROLE, 'templates', 'etc', 'ansible',
                                'facts.d', 'tls.fact.j2')
-GUIDELINE = os.path.join(ROLE, 'files', 'guideline-6.0.json')
+GUIDELINE = os.path.join(ROLE, 'files', 'data', 'tlsref.org', 'guidelines-6.0.json')
 
 POLICY = {
     'tls_versions': ['TLSv1.2', 'TLSv1.3'],
