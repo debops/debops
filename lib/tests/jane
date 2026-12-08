@@ -414,8 +414,8 @@ sub__ansible__playbook () {
 
     # Extract all of the Ansible status lines from the output file and check if
     # any of them are not idempotent
-    if grep -E -e 'ok=.*changed=.*unreachable=.*failed=.*' /tmp/ansible_idempotent.txt \
-        | grep -v -qE -e 'changed=0.*unreachable=0.*failed=0' ; then
+    if grep -v -qE -e 'changed=0.*unreachable=0.*failed=0' \
+        < <(grep -E -e 'ok=.*changed=.*unreachable=.*failed=.*' /tmp/ansible_idempotent.txt) ; then
         status_msg error "The playbook is NOT IDEMPOTENT"
         if [ -n "${jane_ignore_idempotency}" ] ; then
             status_msg warning "Idempotency errors ignored: ${jane_ignore_idempotency}"
@@ -562,7 +562,7 @@ require_vagrant_box () {
     local jane_vagrant_box="${JANE_VAGRANT_BOX}"
 
     if [ -n "${jane_vagrant_box}" ] ; then
-        if ! vagrant box list | grep -q "${jane_vagrant_box}" ; then
+        if ! grep -q "${jane_vagrant_box}" < <(vagrant box list) ; then
 
             status_msg warning "Vagrant box '${jane_vagrant_box}' not found"
 
@@ -574,7 +574,7 @@ require_vagrant_box () {
                     sleep 5
                 done
 
-                if ! vagrant box list | grep -q "${jane_vagrant_box}" ; then
+                if ! grep -q "${jane_vagrant_box}" < <(vagrant box list) ; then
                     prepare_vagrant_box
                 else
                     status_msg ok "Found new Vagrant box '${jane_vagrant_box}'"
@@ -638,10 +638,9 @@ prepare_vagrant_box () {
 
 
 vagrant_master_is_libvirt () {
-    if vagrant status master \
+    if grep -q 'running' < <(vagrant status master \
         | grep '^master' \
-        | grep '(libvirt)$' \
-        | grep -q 'running' ; then
+        | grep '(libvirt)$') ; then
         return 0
     else
         return 1
@@ -707,7 +706,7 @@ destroy_vagrant_box () {
     local jane_vagrant_box="${JANE_VAGRANT_BOX}"
 
     if [ -n "${jane_vagrant_box}" ] ; then
-        if vagrant box list | grep -q "${jane_vagrant_box}" ; then
+        if grep -q "${jane_vagrant_box}" < <(vagrant box list) ; then
 
             status_msg info "Vagrant box '${jane_vagrant_box}' found"
 
@@ -719,7 +718,7 @@ destroy_vagrant_box () {
                     sleep 5
                 done
 
-                if vagrant box list | grep -q "${jane_vagrant_box}" ; then
+                if grep -q "${jane_vagrant_box}" < <(vagrant box list) ; then
 
                     status_msg info "Removing Vagrant box '${jane_vagrant_box}'..."
                     vagrant box remove "${jane_vagrant_box}"
