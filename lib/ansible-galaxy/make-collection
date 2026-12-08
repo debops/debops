@@ -289,7 +289,7 @@ See [DebOps documentation](https://docs.debops.org/en/${current_branch}/) instea
 EOF
                         fi
                     fi
-                    cp -r "${role}" "${workdir_map[${collection}]}/roles/${role}"
+                    cp -R "${role}" "${workdir_map[${collection}]}/roles/${role}"
                     if [ "${generated_readme}" == "true" ] ; then
                         rm -f "${role}/README.md"
                     fi
@@ -301,7 +301,7 @@ done
 popd > /dev/null
 
 # Copy DebOps playbooks into the collection
-cp -r ansible/playbooks/* "${workdir_map[${collections[0]}]}/playbooks"
+cp -R ansible/playbooks/* "${workdir_map[${collections[0]}]}/playbooks"
 
 # Copy various Ansible plugins to the directories where collection expects them
 #cp ansible/plugins/callback/*.py "${workdir_map[${collections[0]}]}/plugins/callback"
@@ -319,7 +319,7 @@ for collection in "${collections[@]}" ; do
 
     for directory in "${directory_list[@]}" ; do
         if [ -d "${directory}" ] ; then
-            cp -r "${directory}" "${workdir_map[${collection}]}/"
+            cp -R "${directory}" "${workdir_map[${collection}]}/"
         fi
     done
 
