@@ -51,6 +51,14 @@ GitLab Omnibus, via the use of symlinks in :file:`/etc/gitlab/ssl/` directory
 that provide access to private keys and X.509 certificates in the
 :file:`/etc/pki/realms/` directories.
 
+The TLS configuration of the bundled nginx follows the TLS policy published
+by the :ref:`debops.tls` role: the protocol versions, the cipher suites and
+the cipher preference order of the GitLab and Container Registry vhosts are
+rendered from the ``ansible_local.tls`` facts. Without the policy facts the
+``modern`` profile values of the guideline apply (TLS 1.3 only; the cipher
+suite option is removed and the suites stay the library default of the
+bundled nginx).
+
 If the LDAP environment managed by the :ref:`debops.ldap` Ansible role is
 detected, a suitable user account for GitLab instance will be created by
 default. GitLab will be configured with a single LDAP server in that case.
