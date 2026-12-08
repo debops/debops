@@ -85,6 +85,14 @@ A **pki realm** can be picked with the :envvar:`postgresql_server__pki_realm`
 variable, then remote connections to the server will be automatically
 encrypted over SSL, otherwise dropped by default.
 
+The TLS configuration of the server follows the TLS policy published by
+the :ref:`debops.tls` role. The ``ssl_ecdh_curve`` option keeps a single
+classical curve (the PostgreSQL default, ``prime256v1``): PostgreSQL up to
+version 17 accepts a single curve name there; a colon-separated curve list
+prevents the server from starting, and X25519 is rejected at startup
+(verified on PostgreSQL 15). The policy-relevant key exchange groups arrive
+with the ``ssl_groups`` option of PostgreSQL 18.
+
 Support for pgBadger log analyzer
 ---------------------------------
 

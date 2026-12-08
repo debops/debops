@@ -340,6 +340,7 @@ bind__default_configuration:
 
       - name: 'ciphers'
         value: '"{{ bind__tls_cipher_list }}"'
+        state: '{{ "present" if bind__tls_cipher_list | length > 0 else "absent" }}'
 
       - name: 'dhparam-file'
         value: '"{{ bind__tls_dh_file }}"'
@@ -361,7 +362,8 @@ bind__default_configuration:
         value: 'no'
 
       - name: 'prefer-server-ciphers'
-        value: 'yes'
+        value: '{{ "yes" if ansible_local.tls.server_preferred_order | d(False) | bool
+                   else "no" }}'
 
       - name: 'ca-file'
         state: 'absent'
@@ -1263,16 +1265,21 @@ bind__tls_ca_cert_dir: '/etc/ssl/certs/'
                                                                    # ]]]
 # .. envvar:: bind__tls_protocols [[[
 #
-# List of TLS cipher(s) to support. TLS version 1.2 and higher are
-# supported by BIND. The default assumes that all clients support
-# recent TLS versions since DoH/DoT/etc are quite recent concepts.
-bind__tls_protocols: [ "TLSv1.3" ]
+# List of TLS protocol versions to support in the ``tls`` block. The
+# default value is the protocol list of the TLS policy from the
+# :ref:`debops.tls` role; without the policy facts the default is the
+# ``modern`` profile of the guideline (TLS 1.3 only).
+bind__tls_protocols: '{{ ansible_local.tls.tls_versions | d(["TLSv1.3"]) }}'
 
                                                                    # ]]]
 # .. envvar:: bind__tls_cipher_list [[[
 #
-# SSL ciphers to use.
-bind__tls_cipher_list: 'HIGH:!kRSA:!aNULL:!eNULL:!RC4:!3DES:!MD5:!EXP:!PSK:!SRP:!DSS:!SHA1:!SHA256:!SHA384'
+# The TLSv1.2 and older cipher suites accepted by the server. The
+# default value is the OpenSSL cipher list of the TLS policy from the
+# :ref:`debops.tls` role. The policy list is empty when the policy
+# enables TLS 1.3 only; the ``ciphers`` option is not configured then
+# and the cipher suites are the library default of BIND.
+bind__tls_cipher_list: '{{ (ansible_local.tls.ciphers.openssl | d([])) | join(":") }}'
 
                                                                    # ]]]
 # .. envvar:: bind__pki_hook_name [[[

@@ -37,10 +37,17 @@ setgid		= stunnel4
 pid		= /var/run/stunnel4/{{ item.name }}.pid
 debug		= {{ item.debug | default(stunnel_debug) }}
 
+{% if item.ssl_ciphers | default(stunnel_ssl_ciphers) %}
 ciphers		= {{ item.ssl_ciphers | default(stunnel_ssl_ciphers) }}
+{% endif %}
+{% if item.ssl_curve | default(stunnel_ssl_curve) %}
 curve		= {{ item.ssl_curve   | default(stunnel_ssl_curve) }}
+{% endif %}
 
-sslVersion	= all
+sslVersionMin	= {{ item.ssl_version_min | default(stunnel_ssl_version_min) }}
+{% if item.ssl_ciphersuites | default(stunnel_ssl_ciphersuites) %}
+Ciphersuites	= {{ item.ssl_ciphersuites | default(stunnel_ssl_ciphersuites) }}
+{% endif %}
 {% if item.ssl_opts is defined and item.ssl_opts %}
 {%   for opt in item.ssl_opts %}
 options         = {{ opt }}

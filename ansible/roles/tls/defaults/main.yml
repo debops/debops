@@ -63,10 +63,14 @@ tls__guideline_version: '6.0'
                                                                     # ]]]
 # .. envvar:: tls__guideline_file [[[
 #
-# Path to the vendored guideline JSON file on the Ansible Controller.
-tls__guideline_file: '{{ (role_path, "files",
-                          "guideline-" + tls__guideline_version + ".json")
-                         | path_join }}'
+# Path of the guideline JSON file to load, relative to the ``files/``
+# directory of the role by default. The file resolves through the
+# ``debops.debops.file_src`` lookup: a project directory overrides the
+# vendored snapshot via the
+# :file:`ansible/overrides/files/data/tlsref.org/` directory, and an absolute
+# path can point at any guideline file on the Ansible Controller.
+tls__guideline_file: '{{ ("data/tlsref.org", "guidelines-" + tls__guideline_version + ".json")
+                          | path_join }}'
 
                                                                     # ]]]
 # .. envvar:: tls__guideline_url [[[
@@ -151,11 +155,17 @@ tls__gnutls_priority_keywords:
 #
 # Mapping of protocol version names from the guideline ``tls_versions``
 # list to GnuTLS version keywords. An unmapped protocol version fails
-# the role. Update this mapping together with the guideline data.
+# the role. Update this mapping together with the guideline data. The
+# TLSv1 and TLSv1.1 mappings support the older guideline versions
+# (5.8 and earlier) whose backward-compatible profiles still list
+# those protocol versions; the current guideline profiles never
+# contain them.
 tls__gnutls_version_keywords:
 
   'TLSv1.3': '+VERS-TLS1.3'
   'TLSv1.2': '+VERS-TLS1.2'
+  'TLSv1.1': '+VERS-TLS1.1'
+  'TLSv1': '+VERS-TLS1.0'
 
                                                                     # ]]]
 # .. envvar:: tls__gnutls_group_keywords [[[

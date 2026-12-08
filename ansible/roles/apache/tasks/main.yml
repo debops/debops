@@ -96,6 +96,22 @@
   notify: [ 'Test apache and reload' ]
 
 # Manage Apache virtual hosts [[[1
+- name: Assert that the referenced cipher suite sets are defined
+  ansible.builtin.assert:
+    that:
+      - '((item.tls_cipher_suite_set_name | d(apache__tls_cipher_suite_set_name))
+          in apache__tls_cipher_suite_sets)'
+    msg: 'The apache virtual host references the cipher suite set
+          {{ item.tls_cipher_suite_set_name | d(apache__tls_cipher_suite_set_name) }},
+          which is not defined in the apache__tls_cipher_suite_sets map.
+          The third-party cipher suite sets (Mozilla, Better Crypto,
+          NCSC-NL) were removed from the role; define the set in the
+          apache__tls_cipher_suite_sets map or remove the reference to
+          use the TLS policy cipher list.'
+  run_once: True
+  delegate_to: 'localhost'
+  loop: '{{ q("flattened", apache__combined_vhosts) }}'
+
 - name: Divert sites-available configuration
   debops.debops.dpkg_divert:
     path: '{{ apache__config_path + "/sites-available/"

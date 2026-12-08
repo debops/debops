@@ -424,22 +424,32 @@ imapproxy__default_configuration:
     state: '{{ "present" if imapproxy__pki | d(True) else "comment" }}'
 
   - name: 'tls_ciphers'
-    value: 'ALL:!aNULL:!eNULL'
-    state: '{{ "present" if imapproxy__pki | d(True) else "comment" }}'
+    value: '{{ (ansible_local.tls.ciphers.openssl | d([])) | join(":") }}'
+    state: '{{ ("present"
+                if (ansible_local.tls.ciphers.openssl | d([])) | length > 0
+                else "comment")
+               if imapproxy__pki | d(True) else "comment" }}'
 
   - name: 'tls_no_tlsv1'
     comment: |
       Set any of these to "yes" if the corresponding TLS version is not
-      sufficiently secure for your needs.
-    value: 'yes'
+      sufficiently secure for your needs. The defaults disable the
+      protocol versions outside of the protocol list of the TLS policy
+      published by the :ref:`debops.tls` role; without the policy facts
+      the ``modern`` profile values of the guideline apply (TLS 1.3
+      only).
+    value: '{{ "yes" if "TLSv1" not in (ansible_local.tls.tls_versions | d(["TLSv1.3"]))
+               else "no" }}'
     state: '{{ "present" if imapproxy__pki | d(True) else "comment" }}'
 
   - name: 'tls_no_tlsv1.1'
-    value: 'yes'
+    value: '{{ "yes" if "TLSv1.1" not in (ansible_local.tls.tls_versions | d(["TLSv1.3"]))
+               else "no" }}'
     state: '{{ "present" if imapproxy__pki | d(True) else "comment" }}'
 
   - name: 'tls_no_tlsv1.2'
-    value: 'no'
+    value: '{{ "yes" if "TLSv1.2" not in (ansible_local.tls.tls_versions | d(["TLSv1.3"]))
+               else "no" }}'
     state: '{{ "present" if imapproxy__pki | d(True) else "comment" }}'
 
   - name: 'auth_sasl_plain_username'

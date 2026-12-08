@@ -228,7 +228,6 @@ DirectoryIndex {{ get_yaml_list_for_elem(item.index) | from_yaml | join(" ") }}
 {# Included in server context to provide sane defaults (there might be vhosts
 # not controlled by this template) and in virtual host context to ensure those
 # settings are appliend and to allow per-vhost changes.
-# Refer to Applied-Crypto-Hardening_bettercrypto/src/configuration/Webservers/Apache/default-ssl for details.
 #}
 <FilesMatch "\.(cgi|shtml|phtml|php)$">
     SSLOptions +StdEnvVars
@@ -243,8 +242,10 @@ BrowserMatch "MSIE [2-6]" \
 # MSIE 7 and newer should be able to use keepalive
 BrowserMatch "MSIE [17-9]" ssl-unclean-shutdown
 
+{% if apache__tls_cipher_suite_sets[item.tls_cipher_suite_set_name | d(apache__tls_cipher_suite_set_name)] %}
 # TLS cipher suites set: {{ item.tls_cipher_suite_set_name | d(apache__tls_cipher_suite_set_name) | quote }}
 SSLCipherSuite       {{ apache__tls_cipher_suite_sets[item.tls_cipher_suite_set_name | d(apache__tls_cipher_suite_set_name)] | quote }}
+{% endif %}
 SSLProtocol          {{ item.tls_protocols | d(apache__tls_protocols) | join(" ") }}
 SSLHonorCipherOrder  {{ item.tls_honor_cipher_order | d(apache__tls_honor_cipher_order) | quote }}
 SSLCompression       {{ item.tls_compression | d(apache__tls_compression) | quote }}
