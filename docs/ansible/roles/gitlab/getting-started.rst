@@ -59,6 +59,14 @@ rendered from the ``ansible_local.tls`` facts. Without the policy facts the
 suite option is removed and the suites stay the library default of the
 bundled nginx).
 
+GitLab Omnibus ships its own OpenSSL library, which the bundled nginx links
+instead of the system one. The cipher and protocol lists of the TLS policy
+use standard suite and protocol names that any supported OpenSSL release
+parses, so the system-level facts apply to the bundled library as well; the
+``scope/tls/verify`` playbook checks the lists against the system library,
+and the negotiation-level check for the bundled library happens when the
+services are verified over the network.
+
 If the LDAP environment managed by the :ref:`debops.ldap` Ansible role is
 detected, a suitable user account for GitLab instance will be created by
 default. GitLab will be configured with a single LDAP server in that case.
