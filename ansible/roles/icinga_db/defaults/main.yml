@@ -252,8 +252,18 @@ icinga_db__packages: []
 icinga_db__postgresql__dependent_roles:
   - name: '{{ icinga_db__user }}'
     password: '{{ icinga_db__password }}'
-    db: '{{ icinga_db__database }}'
-    priv: ['ALL']
+
+                                                                   # ]]]
+# .. envvar:: icinga_db__postgresql__dependent_privileges [[[
+#
+# Configuration of PostgreSQL privileges for the :ref:`debops.postgresql`
+# Ansible role.
+icinga_db__postgresql__dependent_privileges:
+
+  - roles:  [ '{{ icinga_db__user }}' ]
+    database: '{{ icinga_db__database }}'
+    type:   'database'
+    privs:  [ 'ALL' ]
 
                                                                    # ]]]
 # .. envvar:: icinga_db__postgresql__dependent_databases [[[
