@@ -26,6 +26,22 @@ You can read information about required changes between releases in the
 Fixed
 ~~~~~
 
+:ref:`debops.icinga_db` role
+''''''''''''''''''''''''''''
+
+- The database privileges of the Icinga database role are granted through the
+  :envvar:`icinga_db__postgresql__dependent_privileges` variable. The role
+  used the ``db`` and ``priv`` parameters of the role entries which the
+  :ref:`debops.postgresql` role does not support anymore.
+
+:ref:`debops.icinga_web` role
+'''''''''''''''''''''''''''''
+
+- The database privileges of the Icinga Web database users are granted through
+  the :envvar:`icinga_web__postgresql__dependent_privileges` variable. The
+  role used the ``db`` and ``priv`` parameters of the role entries which the
+  :ref:`debops.postgresql` role does not support anymore.
+
 :ref:`debops.postgresql` role
 '''''''''''''''''''''''''''''
 
