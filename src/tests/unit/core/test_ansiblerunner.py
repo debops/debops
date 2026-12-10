@@ -15,6 +15,12 @@ from debops.core.ansible.ansiblerunner import AnsibleRunner
 from debops.core.secrets import SecretManager
 
 
+def test_become_password_sets_the_usetty_variable(stub_project):
+    runner = AnsibleRunner(stub_project(), ansible_args=["-kK"])
+
+    assert runner._ansible_env["ANSIBLE_SSH_USETTY"] == "true"
+
+
 @pytest.fixture(autouse=True)
 def stub_project_secrets(monkeypatch):
     """A real SecretManager over stub stores.

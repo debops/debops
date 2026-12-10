@@ -13,6 +13,7 @@ import pytest
 import debops.core.runner as runner_base_module
 import debops.core.ansible.ansibleplaybookrunner as runner_module
 from debops.core.ansible.ansibleplaybookrunner import AnsiblePlaybookRunner
+from debops.core.ansible.projectrunner import become_password_requested
 from debops.core.secrets import SecretManager
 
 
@@ -746,3 +747,60 @@ def test_accept_option_survives_an_unparseable_environment(
     assert value == ("-o StrictHostKeyChecking=accept-new"
                      " -o 'Unclosed"
                      " -o 'UserKnownHostsFile=" + store + "'")
+
+
+def test_become_password_requested_detects_the_short_cluster():
+    assert become_password_requested(["-kK"], False) is True
+
+
+def test_become_password_requested_detects_the_lone_short_flag():
+    assert become_password_requested(["-K"], False) is True
+
+
+def test_become_password_requested_detects_the_long_forms():
+    assert become_password_requested(["--ask-become-pass"], False) is True
+    assert become_password_requested(["--ask-sudo-pass"], False) is True
+
+
+def test_become_password_requested_ignores_the_connection_password():
+    assert become_password_requested(["-k"], False) is False
+
+
+def test_become_password_requested_ignores_become_without_a_password():
+    assert become_password_requested(["-b"], False) is False
+
+
+def test_become_password_requested_honours_the_configuration():
+    assert become_password_requested([], True) is True
+
+
+def test_become_password_requested_defaults_to_false():
+    assert become_password_requested([], False) is False
+
+
+def test_become_password_sets_the_usetty_variable(stub_project):
+    runner = AnsiblePlaybookRunner(stub_project(), ansible_args=["-kK"])
+
+    assert runner._ansible_env["ANSIBLE_SSH_USETTY"] == "true"
+
+
+def test_usetty_variable_is_absent_without_a_become_password(stub_project):
+    runner = AnsiblePlaybookRunner(stub_project(), ansible_args=["-k"])
+
+    assert "ANSIBLE_SSH_USETTY" not in runner._ansible_env
+
+
+def test_usetty_variable_honours_the_configuration(stub_project):
+    project = stub_project(cfg_options={"inventory": "ansible/inventory",
+                                        "collections_path": "",
+                                        "become_ask_pass": "True"})
+    runner = AnsiblePlaybookRunner(project, ansible_args=[])
+
+    assert runner._ansible_env["ANSIBLE_SSH_USETTY"] == "true"
+
+
+def test_operator_environment_wins_over_the_usetty_detection(stub_project):
+    os.environ["ANSIBLE_SSH_USETTY"] = "false"
+    runner = AnsiblePlaybookRunner(stub_project(), ansible_args=["-kK"])
+
+    assert "ANSIBLE_SSH_USETTY" not in runner._ansible_env
