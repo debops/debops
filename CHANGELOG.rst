@@ -441,6 +441,12 @@ General
   role used the ``db`` and ``priv`` parameters of the role entries which the
   :ref:`debops.postgresql` role does not support anymore.
 
+- The default privileges of the Icinga Web database role are granted on
+  ``TABLES``. The entry combined ``objs: 'ALL_DEFAULT'`` with a list of
+  specific privileges, which the ``postgresql_privs`` module rejects;
+  previously the specific privileges were ignored and ``ALL`` was granted
+  instead.
+
 :ref:`debops.nginx` role
 ''''''''''''''''''''''''
 
