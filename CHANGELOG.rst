@@ -332,6 +332,20 @@ General
   marker which PyYAML appends, and the list queries render in the YAML
   list form.
 
+Deprecated
+~~~~~~~~~~
+
+:ref:`debops.postgresql` role
+'''''''''''''''''''''''''''''
+
+- The ``db`` and ``priv`` parameters of the role entries are deprecated and
+  no longer functional. The ``community.postgresql`` 4.0.0 release removed
+  the ``priv`` parameter of the ``postgresql_user`` module which the role
+  used to grant database privileges, so the affected tasks failed at
+  runtime. Grant privileges on a database through the
+  :envvar:`postgresql__privileges` and
+  :envvar:`postgresql__dependent_privileges` variables instead.
+
 Fixed
 ~~~~~
 

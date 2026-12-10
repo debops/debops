@@ -194,22 +194,19 @@
   when: (item.state | d('present') == 'present') and
         item.enabled | d(True) | bool
 
-- name: Grant database privileges to PostgreSQL roles
-  community.postgresql.postgresql_user:
-    name: '{{ item.name | d(item.role) }}'
-    login_port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
-    login_db: '{{ item.db }}'
-    priv: '{{ item.priv | join("/") }}'
-    state: 'present'
+- name: Fail when deprecated role entry parameters are used
+  ansible.builtin.fail:
+    msg: "The 'db' and 'priv' parameters of the PostgreSQL role entries are
+          not supported anymore: the 'community.postgresql' collection removed
+          the 'priv' parameter of the 'postgresql_user' module in the 4.0.0
+          release. Grant privileges on a database through the
+          'postgresql__privileges' or 'postgresql__dependent_privileges'
+          variables instead, see the role documentation for examples."
   loop: '{{ q("flattened", postgresql__roles
                            + postgresql_roles | d([])
                            + postgresql__dependent_roles) }}'
-  become: True
-  become_user: '{{ postgresql__user }}'
-  delegate_to: '{{ postgresql__delegate_to }}'
   when: (item.state | d('present') == 'present') and
-        (item.db is defined and item.db is truthy and item.priv is defined and item.priv is truthy)
-  no_log: '{{ debops__no_log | d(True) }}'
+        (item.db is defined or item.priv is defined)
 
 - name: Grant or revoke extra privileges
   community.postgresql.postgresql_privs:
