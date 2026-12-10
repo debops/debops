@@ -58,6 +58,12 @@ Fixed
   installed ``v2.0.0`` release crashed module loading with the current
   Icinga Web releases.
 
+- The ``incubator`` module is installed from the ``v0.23.0`` release and the
+  ``director`` module from the ``v1.11.9`` release, which support Icinga Web
+  2.12. The previously installed releases used the ``Icinga\Util\Translator``
+  class and other interfaces removed from Icinga Web 2.12, which broke the
+  Director web interface with a fatal error.
+
 :ref:`debops.postgresql` role
 '''''''''''''''''''''''''''''
 
