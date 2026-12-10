@@ -210,7 +210,7 @@ icinga_web__database_map:
     db_user: 'icingaweb2'
     db_host: '{{ ansible_local.postgresql.server | d("localhost") }}'
     db_port: '{{ ansible_local.postgresql.port | d(5432) }}'
-    db_schema: '/usr/share/icingaweb2/etc/schema/pgsql.schema.sql'
+    db_schema: '/usr/share/icingaweb2/schema/pgsql.schema.sql'
     pw_path: '{{ secret + "/postgresql/"
                  + ansible_local.postgresql.delegate_to | d(inventory_hostname)
                  + "/" + ansible_local.postgresql.port | d("5432")
@@ -221,7 +221,7 @@ icinga_web__database_map:
     db_user: 'icingaweb2'
     db_host: '{{ ansible_local.mariadb.server | d("localhost") }}'
     db_port: '{{ ansible_local.mariadb.port | d(3306) }}'
-    db_schema: '/usr/share/icingaweb2/etc/schema/mysql.schema.sql'
+    db_schema: '/usr/share/icingaweb2/schema/mysql.schema.sql'
     pw_path: '{{ secret + "/mariadb/"
                  + ansible_local.mariadb.delegate_to | d(inventory_hostname)
                  + "/credentials/icingaweb2/password" }}'
