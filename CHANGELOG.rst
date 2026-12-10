@@ -98,6 +98,14 @@ Fixed
   the ``community.postgresql`` 5.0.0 release and broke the affected tasks at
   runtime.
 
+:ref:`debops.roundcube` role
+''''''''''''''''''''''''''''
+
+- The service playbook no longer passes the ``db`` parameter in the
+  :envvar:`postgresql__dependent_roles` entry. The parameter was inert and
+  the :ref:`debops.postgresql` role now aborts the play with a deprecation
+  error when role entries use it.
+
 
 `debops v3.3.5`_ - 2026-12-09
 -----------------------------
