@@ -170,6 +170,11 @@ sysctl__default_parameters:
         comment: 'Enable or disable IPv6 traffic forwarding'
         state: 'present'
 
+      - name: 'net.ipv6.conf.default.forwarding'
+        value: '{{ sysctl__system_ip_forwarding_enabled | bool | ternary(1, 0) }}'
+        comment: 'Enable or disable IPv6 traffic forwarding'
+        state: 'present'
+
       - name: 'net.ipv6.conf.all.accept_ra'
         value: 0
         comment: 'Ignore IPv6 RAs.'
