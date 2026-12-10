@@ -48,6 +48,11 @@ Fixed
   previously the specific privileges were ignored and ``ALL`` was granted
   instead.
 
+- The Icinga Web database schema is imported from the :file:`schema/`
+  directory of the ``icingaweb2`` package, the location used by the 2.12
+  release series. The role read the schema from the pre-2.12
+  :file:`etc/schema/` location.
+
 :ref:`debops.postgresql` role
 '''''''''''''''''''''''''''''
 
