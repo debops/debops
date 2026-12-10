@@ -213,7 +213,7 @@
     login_db: '{{ item.database }}'
     login_port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
     grant_option: '{{ item.grant_option | d(omit) }}'
-    objs: '{{ item.objs | join(",") }}'
+    objs: '{{ item.objs | join(",") if item.objs is defined else omit }}'
     privs: '{{ [item.privs | d(item.public_privs | d("ALL"))] | flatten | join(",") }}'
     roles: '{{ item.roles | join(",") }}'
     schema: '{{ item.schema | d(omit) }}'
