@@ -1676,8 +1676,6 @@ icinga_web__postgresql__dependent_roles:
 
   - name: '{{ icinga_web__database_user }}'
     password: '{{ icinga_web__database_password }}'
-    db: '{{ icinga_web__database_name }}'
-    priv: [ 'ALL' ]
 
   - name: '{{ icinga_web__director_database_name }}'
     flags: [ 'NOLOGIN' ]
@@ -1685,8 +1683,6 @@ icinga_web__postgresql__dependent_roles:
 
   - name: '{{ icinga_web__director_database_user }}'
     password: '{{ icinga_web__director_database_password }}'
-    db: '{{ icinga_web__director_database_name }}'
-    priv: [ 'ALL' ]
     state: '{{ "present" if icinga_web__director_enabled | bool else "ignore" }}'
 
                                                                    # ]]]
@@ -1730,6 +1726,17 @@ icinga_web__postgresql__dependent_privileges:
     objs:   [ 'ALL_DEFAULT' ]
     privs:  [ 'SELECT', 'INSERT', 'UPDATE', 'DELETE' ]
     type:     'default_privs'
+
+  - roles:  [ '{{ icinga_web__database_user }}' ]
+    database: '{{ icinga_web__database_name }}'
+    type:   'database'
+    privs:  [ 'ALL' ]
+
+  - roles:  [ '{{ icinga_web__director_database_user }}' ]
+    database: '{{ icinga_web__director_database_name }}'
+    type:   'database'
+    privs:  [ 'ALL' ]
+    state:  '{{ "present" if icinga_web__director_enabled | bool else "ignore" }}'
 
                                                                    # ]]]
 # .. envvar:: icinga_web__postgresql__dependent_extensions [[[
