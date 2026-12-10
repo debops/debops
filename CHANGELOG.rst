@@ -53,6 +53,11 @@ Fixed
   release series. The role read the schema from the pre-2.12
   :file:`etc/schema/` location.
 
+- The ``generictts`` Icinga Web module is installed from the ``v2.1.0``
+  release which supports Icinga Web 2.11 and later. The previously
+  installed ``v2.0.0`` release crashed module loading with the current
+  Icinga Web releases.
+
 :ref:`debops.postgresql` role
 '''''''''''''''''''''''''''''
 
