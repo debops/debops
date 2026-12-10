@@ -7,7 +7,7 @@
 - name: Create PostgreSQL user
   community.postgresql.postgresql_user:
     login_host: '{{ rails_deploy_database_host }}'
-    port: '{{ rails_deploy_database_port }}'
+    login_port: '{{ rails_deploy_database_port }}'
     login_user: '{{ rails_deploy_postgresql_super_username }}'
     login_password: '{{ rails_deploy_database_super_password }}'
     name: '{{ rails_deploy_service }}'
@@ -25,7 +25,7 @@
 - name: Create PostgreSQL database if enabled
   community.postgresql.postgresql_db:
     login_host: '{{ rails_deploy_database_host }}'
-    port: '{{ rails_deploy_database_port }}'
+    login_port: '{{ rails_deploy_database_port }}'
     login_user: '{{ rails_deploy_postgresql_super_username }}'
     login_password: '{{ rails_deploy_database_super_password }}'
     name: '{{ rails_deploy_service }}_{{ rails_deploy_system_env }}'
