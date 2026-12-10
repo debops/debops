@@ -342,7 +342,7 @@ database ``library`` (e.g. tables created by another user).
    postgresql__privileges:
      - roles: [ 'reader' ]
        database: 'library'
-       objs: [ 'ALL_DEFAULT' ]
+       objs: [ 'TABLES' ]
        privs: [ 'SELECT', 'INSERT', 'UPDATE', 'DELETE' ]
        type: 'default_privs'
 
