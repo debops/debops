@@ -61,6 +61,12 @@ Fixed
   and ``port`` parameter names were removed in the ``community.postgresql``
   5.0.0 release and broke the affected tasks at runtime.
 
+- The ``objs`` parameter of the :envvar:`postgresql__privileges` and
+  :envvar:`postgresql__dependent_privileges` entries is optional again for
+  the object types where the ``postgresql_privs`` module provides a default,
+  for example ``type: 'database'`` which grants the privileges on the
+  database the entry refers to.
+
 :ref:`debops.rails_deploy` role
 '''''''''''''''''''''''''''''''
 
