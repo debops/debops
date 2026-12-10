@@ -14,9 +14,18 @@ Getting started
 Example inventory
 -----------------
 
-The ``debops.apt_mark`` role is included by default in the ``common.yml``
-DebOps playbook; you don't need to add hosts to any Ansible groups to enable
-it.
+The ``sys`` layer playbook applies the ``debops.apt_mark`` role to hosts in
+the ``[debops_service_apt_mark]`` inventory group. The role is an opt-in
+wrapper around the :command:`apt-mark` command. Add the hosts which need
+APT package state management to the group, for example in the
+:file:`ansible/inventory/groups` file:
+
+.. code-block:: ini
+
+   [debops_service_apt_mark]
+   hostname
+
+The role does not touch hosts outside of the group.
 
 
 Example playbook

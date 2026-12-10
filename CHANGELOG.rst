@@ -221,6 +221,21 @@ Changed
 General
 '''''''
 
+- The generated :file:`ansible.cfg` of modern DebOps views disables the
+  forced pty allocation of become-wrapped commands (the ``usetty`` option
+  of the ssh connection plugin). The pty merges stderr into stdout, so
+  sudo diagnostics at policy check time corrupt scripts which parse
+  stdout as data. Views which need the pty flip the option in the
+  ``ssh_connection`` section of their view configuration file and run
+  :command:`debops project refresh`.
+
+- The :ref:`debops.apt_mark` role no longer runs from the common playbook.
+  The ``sys`` layer playbook applies the role to hosts in the
+  ``debops_service_apt_mark`` inventory group. That layer runs before the
+  LDAP services deploy and before the common playbook configures the LDAP
+  client stacks. Add the hosts which need APT package state management to
+  the group. The role does not touch the other hosts.
+
 - View names of DebOps projects no longer accept dashes or other
   characters outside of the letters, the digits and the underscores.
   The names are validated when the views are created, by
