@@ -126,6 +126,26 @@
   when: icinga_web__database_init | bool
   no_log: '{{ debops__no_log | d(True) }}'
 
+- name: Detect the location of the Icinga Web database schema
+  ansible.builtin.stat:
+    path: '{{ item }}'
+  register: 'icinga_web__register_schema_location'
+  loop: '{{ [icinga_web__database_schema]
+            + ([icinga_web__database_map[icinga_web__database_type].db_schema_legacy]
+               if icinga_web__database_map[icinga_web__database_type].db_schema_legacy is defined
+               else []) }}'
+  when: icinga_web__database_init | bool
+
+- name: Set the detected Icinga Web database schema location
+  ansible.builtin.set_fact:
+    icinga_web__database_schema_detected: '{{ (icinga_web__register_schema_location.results
+                                               | selectattr("stat.exists", "defined")
+                                               | selectattr("stat.exists")
+                                               | map(attribute="item")
+                                               | list | first)
+                                              | d(icinga_web__database_schema) }}'
+  when: icinga_web__database_init | bool
+
 - name: Create Icinga Web PostgreSQL tables
   community.postgresql.postgresql_db:
     name: '{{ icinga_web__database_name }}'
@@ -136,7 +156,7 @@
     login_password: '{{ icinga_web__database_password }}'
     ssl_mode: '{{ "verify-full" if icinga_web__database_ssl | d(False) | bool else "disable" }}'
   with_items:
-    - '{{ icinga_web__database_schema }}'
+    - '{{ icinga_web__database_schema_detected }}'
     - '/tmp/icingaweb-initial-data.sql'
   no_log: '{{ debops__no_log | d(True) }}'
   when: icinga_web__database_type == 'postgresql' and
@@ -166,7 +186,7 @@
     login_password: '{{ icinga_web__database_password }}'
     check_hostname: '{{ icinga_web__database_ssl | d(False) | bool }}'
   with_items:
-    - '{{ icinga_web__database_schema }}'
+    - '{{ icinga_web__database_schema_detected }}'
     - '/tmp/icingaweb-initial-data.sql'
   no_log: '{{ debops__no_log | d(True) }}'
   when: icinga_web__database_type == 'mariadb' and
