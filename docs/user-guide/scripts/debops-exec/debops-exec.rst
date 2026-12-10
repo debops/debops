@@ -18,6 +18,11 @@ module access to secrets.
 This command executes :ref:`hook scripts <debops_hooks>` (``pre-exec`` and
 ``post-exec``) before and after the Ansible module execution.
 
+Like the :command:`debops run` command, the command sets the
+``ANSIBLE_SSH_USETTY`` environment variable to ``true`` when the Ansible
+arguments ask for a become password, so that password-based sudo escalation
+works on hosts which need a terminal for it.
+
 Options
 ~~~~~~~
 

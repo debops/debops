@@ -35,6 +35,8 @@ class AnsiblePlaybookRunner(AnsibleProjectRunner):
         self._ansible_env = {'ANSIBLE_CONFIG': project.ansible_cfg.path}
         if accept:
             self._enable_accept_new(self._ansible_env)
+        self._enable_usetty_for_become_password(self._ansible_env,
+                                                ansible_args)
         self._ansible_command = [
                 project.config.raw['binaries']['ansible-playbook']
         ]
