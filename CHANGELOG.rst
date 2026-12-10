@@ -23,6 +23,23 @@ You can read information about required changes between releases in the
 
 .. _debops stable-3.4: https://github.com/debops/debops/compare/v3.4.0...stable-3.4
 
+Added
+~~~~~
+
+General
+'''''''
+
+- The :command:`debops run`, :command:`debops check` and
+  :command:`debops exec` commands set the ``ANSIBLE_SSH_USETTY``
+  environment variable to ``true`` when the Ansible arguments ask for
+  a become password (``-K``, ``--ask-become-pass``, ``--ask-sudo-pass``)
+  or when the project configuration enables the ``become_ask_pass``
+  option. Password-based sudo escalation needs the pseudo-terminal
+  which the generated Ansible configuration of DebOps views disables;
+  the environment variable takes precedence over the configuration
+  file, and an ``ANSIBLE_SSH_USETTY`` variable set by the operator
+  wins over the automatic one.
+
 Changed
 ~~~~~~~
 

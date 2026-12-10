@@ -23,6 +23,27 @@ from ..ssh.store import (USER_KNOWN_HOSTS_STORE, declared_known_hosts_store,
 logger = logging.getLogger(__name__)
 
 
+def become_password_requested(ansible_args, ask_pass_enabled):
+    """Return :const:`True` when the Ansible arguments or the
+    configuration ask for a become (escalation) password.
+
+    The short option clusters are checked letter by letter, so that
+    combined forms like ``-kK`` are caught; the long forms
+    ``--ask-become-pass`` and ``--ask-sudo-pass`` are matched whole.
+    The *ask_pass_enabled* value comes from the ``become_ask_pass``
+    option of the generated ``ansible.cfg``.
+    """
+    if ask_pass_enabled:
+        return True
+    for argument in ansible_args:
+        if argument.startswith('--'):
+            if argument in ('--ask-become-pass', '--ask-sudo-pass'):
+                return True
+        elif argument.startswith('-') and 'K' in argument[1:]:
+            return True
+    return False
+
+
 class AnsibleProjectRunner(Runner):
 
     def __init__(self, project, bell=False):
@@ -129,6 +150,36 @@ class AnsibleProjectRunner(Runner):
         self._accept_armed = True
         logger.notice('Ansible will auto-accept new SSH host keys',
                       extra={'allow': ['stderr', 'syslog']})
+
+    def _enable_usetty_for_become_password(self, env, ansible_args):
+        """Compose the 'ANSIBLE_SSH_USETTY' environment variable which
+        re-enables the forced pty of the ssh connection plugin for runs
+        which ask for a become (escalation) password.
+
+        The generated 'ansible.cfg' of the view disables the forced pty
+        ('usetty = false'), because the DebOps profile of passwordless
+        sudo escalation does not need it. Password-based sudo
+        escalation does: sudo prompts for the password on the terminal
+        the pty provides. Runs which request the become password get
+        the pty back through the environment variable, which takes
+        precedence over the configuration file in Ansible.
+
+        An 'ANSIBLE_SSH_USETTY' variable of the operator's environment
+        takes precedence over the composed one: the operator who set it
+        stated their intent for the run explicitly.
+        """
+        if 'ANSIBLE_SSH_USETTY' in os.environ:
+            return
+        try:
+            raw = self.project.ansible_cfg.get_option(
+                'become_ask_pass', section='privilege_escalation')
+        except (configparser.NoOptionError, configparser.NoSectionError):
+            raw = None
+        ask_pass = False
+        if raw is not None:
+            ask_pass = str(raw).strip().lower() in ('true', 'yes', 'on', '1')
+        if become_password_requested(ansible_args, ask_pass):
+            env['ANSIBLE_SSH_USETTY'] = 'true'
 
     def _accept_store(self):
         """Return the known_hosts file the connections accept new keys

@@ -164,3 +164,19 @@ mode. This command behaves the same as the :command:`debops run` command, but
 automatically adds the ``--diff`` and ``--check`` :command:`ansible-playbook`
 options to enable the "check mode". In this mode, Ansible will execute the
 playbook without making any actual changes to the host.
+
+
+Password-based sudo escalation
+------------------------------
+
+The generated :file:`ansible.cfg` of DebOps views disables the forced
+pseudo-terminal of the ssh connection (the ``usetty`` option), because
+passwordless sudo escalation does not need it. The :command:`debops run`,
+:command:`debops check` and :command:`debops exec` commands set the
+``ANSIBLE_SSH_USETTY`` environment variable to ``true`` when the Ansible
+arguments ask for a become password (``-K``, ``--ask-become-pass``,
+``--ask-sudo-pass``) or when the project configuration enables the
+``become_ask_pass`` option. Password-based sudo escalation needs the
+terminal, and the environment variable takes precedence over the
+configuration file. Set the ``ANSIBLE_SSH_USETTY`` environment variable
+yourself to override this behaviour.
