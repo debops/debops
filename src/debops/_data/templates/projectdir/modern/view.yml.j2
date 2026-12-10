@@ -85,3 +85,17 @@ views:
         # useful in environments where "sudo" password is required on each
         # execution.
         become_ask_pass: {{ env["ANSIBLE_BECOME_ASK_PASS"] | d("false") }}
+
+      ssh_connection:
+
+        # Disable the forced pty allocation of become-wrapped commands (the
+        # '-tt' option of the ssh command, added by Ansible by default). The
+        # forced pty merges the remote command's stderr into its stdout.
+        # Where sudo prints diagnostics at policy check time (for example
+        # 'sudo-ldap' with an unreachable LDAP directory), the diagnostics
+        # corrupt the registered output of scripts which parse stdout as
+        # data. The DebOps profile (NOPASSWD sudo escalation, 'requiretty'
+        # disabled) does not need the pty. Flip this to 'true' on hosts
+        # where sudo needs a pty to escalate: password-based sudo
+        # escalation, or 'requiretty' enabled in sudoers.
+        usetty: {{ env["ANSIBLE_SSH_USETTY"] | d('false') }}
