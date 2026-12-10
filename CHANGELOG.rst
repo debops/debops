@@ -437,6 +437,19 @@ General
   ``UPDATE`` and ``DELETE``. The ``public_privs`` parameter is still used when
   ``privs`` is not set.
 
+- The role's ``community.postgresql`` module calls use the current
+  ``login_db`` and ``login_port`` parameter names. The ``db``, ``database``
+  and ``port`` parameter names were removed in the ``community.postgresql``
+  5.0.0 release and broke the affected tasks at runtime.
+
+:ref:`debops.rails_deploy` role
+'''''''''''''''''''''''''''''''
+
+- The role's ``community.postgresql`` module calls use the current
+  ``login_port`` parameter name. The ``port`` parameter name was removed in
+  the ``community.postgresql`` 5.0.0 release and broke the affected tasks at
+  runtime.
+
 :ref:`debops.reprepro` role
 '''''''''''''''''''''''''''
 
