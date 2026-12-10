@@ -33,6 +33,16 @@
 - name: Configure gitusers environment
   import_playbook: '../service/gitusers.yml'
 
+- name: Manage APT package state
+  # The 'debops.apt_mark' role manages APT package states through
+  # a fact script. It runs from this layer instead of the common
+  # playbook. On hosts where sudo prints diagnostics at policy check
+  # time (for example 'sudo-ldap' with an unreachable LDAP directory),
+  # the diagnostics corrupt the script output and abort the play. This
+  # layer runs before the LDAP services deploy and before the common
+  # playbook configures the client stacks.
+  import_playbook: '../service/apt_mark.yml'
+
 - name: Configure OpenLDAP service
   import_playbook: '../service/slapd.yml'
 
