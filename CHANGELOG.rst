@@ -23,6 +23,28 @@ You can read information about required changes between releases in the
 
 .. _debops stable-3.4: https://github.com/debops/debops/compare/v3.4.0...stable-3.4
 
+Changed
+~~~~~~~
+
+General
+'''''''
+
+- The generated :file:`ansible.cfg` of modern DebOps views disables the
+  forced pty allocation of become-wrapped commands (the ``usetty`` option
+  of the ssh connection plugin), which merges stderr into stdout and lets
+  sudo diagnostics at policy check time corrupt scripts which parse stdout
+  as data. Views which need the pty flip the option in the
+  ``ssh_connection`` section of their view configuration file and run
+  :command:`debops project refresh`.
+
+- The :ref:`debops.apt_mark` role no longer runs from the common playbook;
+  it is applied by the ``sys`` layer playbook to the hosts which are
+  members of the ``debops_service_apt_mark`` inventory group, before the
+  LDAP services deploy and before the common playbook configures the LDAP
+  client stacks. Hosts which need APT package state management add
+  themselves to the group; the rest of the fleet is not touched by the
+  role.
+
 Fixed
 ~~~~~
 
