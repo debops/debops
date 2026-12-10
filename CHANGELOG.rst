@@ -106,6 +106,10 @@ Fixed
   the :ref:`debops.postgresql` role now aborts the play with a deprecation
   error when role entries use it.
 
+- The ``show_folder_size`` plugin is not installed by default anymore. The
+  upstream repository is gone and its releases require PHP 7, which cannot
+  be satisfied on the supported releases.
+
 
 `debops v3.4.2`_ - 2026-12-09
 -----------------------------
