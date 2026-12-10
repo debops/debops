@@ -449,8 +449,9 @@ General
 
 - The Icinga Web database schema is imported from the :file:`schema/`
   directory of the ``icingaweb2`` package, the location used by the 2.12
-  release series. The role read the schema from the pre-2.12
-  :file:`etc/schema/` location.
+  release series in Debian 13. The role falls back to the pre-2.12
+  :file:`etc/schema/` location on older releases like Debian 12. The role
+  read the schema from the pre-2.12 location only.
 
 - The ``generictts`` Icinga Web module is installed from the ``v2.1.0``
   release which supports Icinga Web 2.11 and later. The previously
