@@ -14,5 +14,10 @@
 - name: Import xinetd handlers
   ansible.builtin.import_tasks: 'xinetd.yml'
 
+# The icinga2 handlers stay in global_handlers, since the debops.icinga_db
+# role notifies them across the role boundary.
+- name: Import icinga handlers
+  ansible.builtin.import_tasks: 'icinga.yml'
+
 # Handlers from the debops.etckeeper role are loaded last
 # (when the role itself runs) to commit changes at the end of playbooks.
