@@ -143,16 +143,11 @@ Each role is defined as a YAML dictionary.
   ``[NO]CREATEUSER``, ``[NO]CREATEDB``, ``[NO]INHERIT``, ``[NO]LOGIN``,
   ``[NO]REPLICATION``.
 
-If a given role should manage a particular database, you can specify additional
-parameters:
-
-``db``
-  Name of the database to manage. Only one database can be configured in a role
-  entry at a time.
-
-``priv``
-  YAML list of privileges to grant for a given role to specified database. List
-  will be joined using ``/`` character into one privilege string.
+The ``db`` and ``priv`` role parameters are deprecated and not supported
+anymore. The ``community.postgresql`` collection removed the ``priv``
+parameter of the ``postgresql_user`` module in its 4.0.0 release. To grant
+privileges on a database to a specific role, use the
+:ref:`postgresql__ref_privileges` variables instead.
 
 Examples
 ~~~~~~~~
@@ -178,8 +173,17 @@ Create a role and grant privileges to a particular database:
 
    postgresql__roles:
      - name: 'gamma'
-       db: 'gamma'
-       priv: [ 'CONNECT', 'table1:ALL' ]
+
+   postgresql__privileges:
+     - database: 'gamma'
+       roles:    [ 'gamma' ]
+       type:     'database'
+       privs:    [ 'CONNECT' ]
+     - database: 'gamma'
+       roles:    [ 'gamma' ]
+       type:     'table'
+       objs:     [ 'table1' ]
+       privs:    [ 'ALL' ]
 
 .. _postgresql__ref_groups:
 
@@ -342,7 +346,7 @@ database ``library`` (e.g. tables created by another user).
    postgresql__privileges:
      - roles: [ 'reader' ]
        database: 'library'
-       objs: [ 'ALL_DEFAULT' ]
+       objs: [ 'TABLES' ]
        privs: [ 'SELECT', 'INSERT', 'UPDATE', 'DELETE' ]
        type: 'default_privs'
 

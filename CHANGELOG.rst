@@ -332,6 +332,20 @@ General
   marker which PyYAML appends, and the list queries render in the YAML
   list form.
 
+Deprecated
+~~~~~~~~~~
+
+:ref:`debops.postgresql` role
+'''''''''''''''''''''''''''''
+
+- The ``db`` and ``priv`` parameters of the role entries are deprecated and
+  no longer functional. The ``community.postgresql`` 4.0.0 release removed
+  the ``priv`` parameter of the ``postgresql_user`` module which the role
+  used to grant database privileges, so the affected tasks failed at
+  runtime. Grant privileges on a database through the
+  :envvar:`postgresql__privileges` and
+  :envvar:`postgresql__dependent_privileges` variables instead.
+
 Fixed
 ~~~~~
 
@@ -411,6 +425,45 @@ General
 
 - Corrected options which configure Docker containers used by the runner.
 
+:ref:`debops.icinga_db` role
+''''''''''''''''''''''''''''
+
+- The database privileges of the Icinga database role are granted through the
+  :envvar:`icinga_db__postgresql__dependent_privileges` variable. The role
+  used the ``db`` and ``priv`` parameters of the role entries which the
+  :ref:`debops.postgresql` role does not support anymore.
+
+:ref:`debops.icinga_web` role
+'''''''''''''''''''''''''''''
+
+- The database privileges of the Icinga Web database users are granted through
+  the :envvar:`icinga_web__postgresql__dependent_privileges` variable. The
+  role used the ``db`` and ``priv`` parameters of the role entries which the
+  :ref:`debops.postgresql` role does not support anymore.
+
+- The default privileges of the Icinga Web database role are granted on
+  ``TABLES``. The entry combined ``objs: 'ALL_DEFAULT'`` with a list of
+  specific privileges, which the ``postgresql_privs`` module rejects;
+  previously the specific privileges were ignored and ``ALL`` was granted
+  instead.
+
+- The Icinga Web database schema is imported from the :file:`schema/`
+  directory of the ``icingaweb2`` package, the location used by the 2.12
+  release series in Debian 13. The role falls back to the pre-2.12
+  :file:`etc/schema/` location on older releases like Debian 12. The role
+  read the schema from the pre-2.12 location only.
+
+- The ``generictts`` Icinga Web module is installed from the ``v2.1.0``
+  release which supports Icinga Web 2.11 and later. The previously
+  installed ``v2.0.0`` release crashed module loading with the current
+  Icinga Web releases.
+
+- The ``incubator`` module is installed from the ``v0.23.0`` release and the
+  ``director`` module from the ``v1.11.9`` release, which support Icinga Web
+  2.12. The previously installed releases used the ``Icinga\Util\Translator``
+  class and other interfaces removed from Icinga Web 2.12, which broke the
+  Director web interface with a fatal error.
+
 :ref:`debops.nginx` role
 ''''''''''''''''''''''''
 
@@ -436,6 +489,37 @@ General
   database user all default privileges instead of ``SELECT``, ``INSERT``,
   ``UPDATE`` and ``DELETE``. The ``public_privs`` parameter is still used when
   ``privs`` is not set.
+
+- The role's ``community.postgresql`` module calls use the current
+  ``login_db`` and ``login_port`` parameter names. The ``db``, ``database``
+  and ``port`` parameter names were removed in the ``community.postgresql``
+  5.0.0 release and broke the affected tasks at runtime.
+
+- The ``objs`` parameter of the :envvar:`postgresql__privileges` and
+  :envvar:`postgresql__dependent_privileges` entries is optional again for
+  the object types where the ``postgresql_privs`` module provides a default,
+  for example ``type: 'database'`` which grants the privileges on the
+  database the entry refers to.
+
+:ref:`debops.rails_deploy` role
+'''''''''''''''''''''''''''''''
+
+- The role's ``community.postgresql`` module calls use the current
+  ``login_port`` parameter name. The ``port`` parameter name was removed in
+  the ``community.postgresql`` 5.0.0 release and broke the affected tasks at
+  runtime.
+
+:ref:`debops.roundcube` role
+''''''''''''''''''''''''''''
+
+- The service playbook no longer passes the ``db`` parameter in the
+  :envvar:`postgresql__dependent_roles` entry. The parameter was inert and
+  the :ref:`debops.postgresql` role now aborts the play with a deprecation
+  error when role entries use it.
+
+- The ``show_folder_size`` plugin is not installed by default anymore. The
+  upstream repository is gone and its releases require PHP 7, which cannot
+  be satisfied on the supported releases.
 
 :ref:`debops.reprepro` role
 '''''''''''''''''''''''''''

@@ -116,12 +116,12 @@ icinga_web__default_modules:
 
   - name: 'director'
     git_repo: 'https://github.com/Icinga/icingaweb2-module-director'
-    git_version: 'v1.8.1'
+    git_version: 'v1.11.9'
     state: '{{ "present" if icinga_web__director_enabled | bool else "ignore" }}'
 
   - name: 'generictts'
     git_repo: 'https://github.com/Icinga/icingaweb2-module-generictts'
-    git_version: 'v2.0.0'
+    git_version: 'v2.1.0'
     state: 'present'
 
   - name: 'grafana'
@@ -170,7 +170,7 @@ icinga_web__default_modules:
 
   - name: 'incubator'
     git_repo: 'https://github.com/Icinga/icingaweb2-module-incubator'
-    git_version: 'v0.6.0'
+    git_version: 'v0.23.0'
     state: 'present'
 
   - name: 'x509'
@@ -210,7 +210,8 @@ icinga_web__database_map:
     db_user: 'icingaweb2'
     db_host: '{{ ansible_local.postgresql.server | d("localhost") }}'
     db_port: '{{ ansible_local.postgresql.port | d(5432) }}'
-    db_schema: '/usr/share/icingaweb2/etc/schema/pgsql.schema.sql'
+    db_schema: '/usr/share/icingaweb2/schema/pgsql.schema.sql'
+    db_schema_legacy: '/usr/share/icingaweb2/etc/schema/pgsql.schema.sql'
     pw_path: '{{ secret + "/postgresql/"
                  + ansible_local.postgresql.delegate_to | d(inventory_hostname)
                  + "/" + ansible_local.postgresql.port | d("5432")
@@ -221,7 +222,8 @@ icinga_web__database_map:
     db_user: 'icingaweb2'
     db_host: '{{ ansible_local.mariadb.server | d("localhost") }}'
     db_port: '{{ ansible_local.mariadb.port | d(3306) }}'
-    db_schema: '/usr/share/icingaweb2/etc/schema/mysql.schema.sql'
+    db_schema: '/usr/share/icingaweb2/schema/mysql.schema.sql'
+    db_schema_legacy: '/usr/share/icingaweb2/etc/schema/mysql.schema.sql'
     pw_path: '{{ secret + "/mariadb/"
                  + ansible_local.mariadb.delegate_to | d(inventory_hostname)
                  + "/credentials/icingaweb2/password" }}'
@@ -276,7 +278,11 @@ icinga_web__database_ssl: '{{ False if icinga_web__database_host == "localhost"
 #
 # Absolute path to the Icinga 2 Web database schema which will be imported
 # during initialization. The schema needs to be located on the remote host
-# where Icinga 2 Web is being configured.
+# where Icinga 2 Web is being configured. The role detects the location of
+# the schema file at runtime and falls back to the ``db_schema_legacy``
+# location when the ``db_schema`` file is not present, to support the
+# :command:`icingaweb2` releases before 2.12 which shipped the schema in the
+# :file:`etc/schema/` directory.
 icinga_web__database_schema: '{{ icinga_web__database_map[icinga_web__database_type].db_schema }}'
 
                                                                    # ]]]
@@ -1676,8 +1682,6 @@ icinga_web__postgresql__dependent_roles:
 
   - name: '{{ icinga_web__database_user }}'
     password: '{{ icinga_web__database_password }}'
-    db: '{{ icinga_web__database_name }}'
-    priv: [ 'ALL' ]
 
   - name: '{{ icinga_web__director_database_name }}'
     flags: [ 'NOLOGIN' ]
@@ -1685,8 +1689,6 @@ icinga_web__postgresql__dependent_roles:
 
   - name: '{{ icinga_web__director_database_user }}'
     password: '{{ icinga_web__director_database_password }}'
-    db: '{{ icinga_web__director_database_name }}'
-    priv: [ 'ALL' ]
     state: '{{ "present" if icinga_web__director_enabled | bool else "ignore" }}'
 
                                                                    # ]]]
@@ -1727,9 +1729,20 @@ icinga_web__postgresql__dependent_privileges:
 
   - roles:  [ '{{ icinga_web__database_user }}' ]
     database: '{{ icinga_web__database_name }}'
-    objs:   [ 'ALL_DEFAULT' ]
+    objs:   [ 'TABLES' ]
     privs:  [ 'SELECT', 'INSERT', 'UPDATE', 'DELETE' ]
     type:     'default_privs'
+
+  - roles:  [ '{{ icinga_web__database_user }}' ]
+    database: '{{ icinga_web__database_name }}'
+    type:   'database'
+    privs:  [ 'ALL' ]
+
+  - roles:  [ '{{ icinga_web__director_database_user }}' ]
+    database: '{{ icinga_web__director_database_name }}'
+    type:   'database'
+    privs:  [ 'ALL' ]
+    state:  '{{ "present" if icinga_web__director_enabled | bool else "ignore" }}'
 
                                                                    # ]]]
 # .. envvar:: icinga_web__postgresql__dependent_extensions [[[

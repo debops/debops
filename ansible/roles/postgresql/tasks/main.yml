@@ -79,7 +79,7 @@
 - name: Drop PostgreSQL roles if requested
   community.postgresql.postgresql_user:
     name: '{{ item.name | d(item.role) }}'
-    port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
+    login_port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
     state: 'absent'
   loop: '{{ q("flattened", postgresql__roles
                            + postgresql_roles | d([])
@@ -93,7 +93,7 @@
 - name: Create PostgreSQL roles
   community.postgresql.postgresql_user:
     name: '{{ item.name | d(item.role) }}'
-    port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
+    login_port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
     password: '{{ item.password if item.password is defined else lookup("password",
                   secret + "/postgresql/" + postgresql__password_hostname +
                   "/" + (item.port | d(postgresql__port)) +
@@ -115,7 +115,7 @@
 - name: Drop PostgreSQL databases if requested
   community.postgresql.postgresql_db:
     name: '{{ item.name | d(item.database) }}'
-    port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
+    login_port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
     state: 'absent'
   loop: '{{ q("flattened", postgresql__databases
                            + postgresql_databases | d([])
@@ -128,7 +128,7 @@
 - name: Create PostgreSQL databases
   community.postgresql.postgresql_db:
     name: '{{ item.name | d(item.database) }}'
-    port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
+    login_port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
     owner: '{{ item.owner | d(omit) }}'
     template: '{{ item.template | d(omit) }}'
     encoding: '{{ item.encoding | d(omit) }}'
@@ -146,9 +146,9 @@
 
 - name: Enable or disable specified database extensions
   community.postgresql.postgresql_ext:
-    db: '{{ item.database }}'
+    login_db: '{{ item.database }}'
     name: '{{ item.extension }}'
-    port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
+    login_port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
     state: '{{ item.state | d("present") }}'
   loop: '{{ q("flattened", postgresql__extensions
                            + postgresql__dependent_extensions) }}'
@@ -160,9 +160,9 @@
 - name: Grant public schema permissions
   community.postgresql.postgresql_privs:
     roles: '{{ item.owner }}'
-    port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
+    login_port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
     type: '{{ item.type | d("schema") }}'
-    database: '{{ item.name | d(item.database) }}'
+    login_db: '{{ item.name | d(item.database) }}'
     objs: '{{ item.objs | d("public") }}'
     privs: '{{ item.public_privs | d(["ALL"]) | join(",") }}'
     grant_option: '{{ item.grant_option | d("yes") }}'
@@ -179,9 +179,9 @@
 - name: Grant PostgreSQL groups
   community.postgresql.postgresql_privs:
     roles: '{{ item.roles | join(",") }}'
-    port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
+    login_port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
     type: 'group'
-    database: '{{ item.database }}'
+    login_db: '{{ item.database }}'
     objs: '{{ item.groups | join(",") }}'
     grant_option: '{{ item.grant_option | d(omit) }}'
     state: 'present'
@@ -194,29 +194,26 @@
   when: (item.state | d('present') == 'present') and
         item.enabled | d(True) | bool
 
-- name: Grant database privileges to PostgreSQL roles
-  community.postgresql.postgresql_user:
-    name: '{{ item.name | d(item.role) }}'
-    port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
-    db: '{{ item.db }}'
-    priv: '{{ item.priv | join("/") }}'
-    state: 'present'
+- name: Fail when deprecated role entry parameters are used
+  ansible.builtin.fail:
+    msg: "The 'db' and 'priv' parameters of the PostgreSQL role entries are
+          not supported anymore: the 'community.postgresql' collection removed
+          the 'priv' parameter of the 'postgresql_user' module in the 4.0.0
+          release. Grant privileges on a database through the
+          'postgresql__privileges' or 'postgresql__dependent_privileges'
+          variables instead, see the role documentation for examples."
   loop: '{{ q("flattened", postgresql__roles
                            + postgresql_roles | d([])
                            + postgresql__dependent_roles) }}'
-  become: True
-  become_user: '{{ postgresql__user }}'
-  delegate_to: '{{ postgresql__delegate_to }}'
   when: (item.state | d('present') == 'present') and
-        (item.db is defined and item.db is truthy and item.priv is defined and item.priv is truthy)
-  no_log: '{{ debops__no_log | d(True) }}'
+        (item.db is defined or item.priv is defined)
 
 - name: Grant or revoke extra privileges
   community.postgresql.postgresql_privs:
-    database: '{{ item.database }}'
-    port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
+    login_db: '{{ item.database }}'
+    login_port: '{{ item.port | d(postgresql__port if postgresql__port else omit) }}'
     grant_option: '{{ item.grant_option | d(omit) }}'
-    objs: '{{ item.objs | join(",") }}'
+    objs: '{{ item.objs | join(",") if item.objs is defined else omit }}'
     privs: '{{ [item.privs | d(item.public_privs | d("ALL"))] | flatten | join(",") }}'
     roles: '{{ item.roles | join(",") }}'
     schema: '{{ item.schema | d(omit) }}'
