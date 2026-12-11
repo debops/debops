@@ -40,6 +40,18 @@ General
   file, and an ``ANSIBLE_SSH_USETTY`` variable set by the operator
   wins over the automatic one.
 
+:ref:`debops.postgresql_server` role
+''''''''''''''''''''''''''''''''''''
+
+- The :envvar:`postgresql_server__autopostgresqlbackup` snapshots can run
+  through a systemd timer. When the installed ``autopostgresqlbackup``
+  package ships its own global timer (Debian 13 and newer), the role
+  disables it and renders instanced :file:`autopostgresqlbackup@.service` and
+  :file:`autopostgresqlbackup@.timer` units with one enabled timer instance
+  per cluster, named after the per-cluster backup script. The per-cluster
+  cron scripts are managed only when the installed package does not ship the
+  timer, and removed when it does.
+
 Changed
 ~~~~~~~
 
