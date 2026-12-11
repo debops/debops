@@ -122,6 +122,30 @@ the amount of traffic in the database. Ensure that a sufficient amount of disk
 space is available for log files and check the configuration of log rotation.
 
 
+Automatic daily backups
+-----------------------
+
+The role can configure the ``autopostgresqlbackup`` script to make daily
+snapshots of the clusters. The :envvar:`postgresql_server__autopostgresqlbackup`
+variable enables the feature, and the :envvar:`postgresql_server__auto_backup`
+variable controls which clusters make the snapshots. Set the ``auto_backup``
+parameter of a cluster entry to ``False`` to stop the snapshots of that cluster.
+The snapshots are stored in the
+:envvar:`postgresql_server__auto_backup_dir` directory.
+
+When the installed ``autopostgresqlbackup`` package ships its own systemd
+timer (Debian 13 and newer), the role disables that global timer and schedules
+each cluster through an instanced :file:`autopostgresqlbackup@.timer` unit
+instead. The timer instances are named after the per-cluster backup scripts,
+for example ``autopostgresqlbackup@17-main.timer``. In this mode the role does
+not install the per-cluster cron scripts.
+
+On Debian releases where the package does not ship the timer, the snapshots
+run from the per-cluster cron scripts in :file:`/etc/cron.daily/`. The role
+removes the cron scripts again when the installed package starts to ship the
+timer.
+
+
 Example inventory
 -----------------
 
