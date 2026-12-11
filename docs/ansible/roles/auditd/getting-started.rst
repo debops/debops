@@ -82,6 +82,22 @@ You can refer to the current ``service/auditd.yml`` playbook:
    :lines: 1,4-
 
 
+Role entry points
+-----------------
+
+The ``debops.auditd`` role supports multiple entry points, utilized by the
+playbooks provided with the role:
+
+``service/auditd`` | ``scope/auditd``
+  The main playbook which configures a complete auditd service. Tags can be used
+  to apply specific roles or exclude roles that are not needed in a given
+  Ansible playbook run.
+
+``scope/auditd/check_rules``
+  This playbook can be used to scan the changes requested by the role in
+  the auditd rules and will provide a diff.
+
+
 Ansible tags
 ------------
 
