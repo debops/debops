@@ -3,6 +3,17 @@
 # Copyright (C) 2015-2017 DebOps <https://debops.org/>
 # SPDX-License-Identifier: GPL-3.0-only
 
+- name: Check if the autopostgresqlbackup package ships a systemd timer
+  ansible.builtin.stat:
+    path: '/lib/systemd/system/autopostgresqlbackup.timer'
+  register: postgresql_server__register_autopostgresqlbackup_timer
+
+- name: Set the autopostgresqlbackup systemd timer fact
+  ansible.builtin.set_fact:
+    postgresql_server__fact_autopostgresqlbackup_timer: '{{ (postgresql_server__register_autopostgresqlbackup_timer
+                                                             .stat.exists | d(False) | bool)
+                                                             and (ansible_service_mgr == "systemd") }}'
+
 - name: Divert the original autopostgresqlbackup script
   debops.debops.dpkg_divert:
     path: '/usr/sbin/autopostgresqlbackup'
@@ -36,8 +47,9 @@
     path: '/etc/cron.daily/autopostgresqlbackup-{{ (item.version | d(postgresql_server__version))
                                                    | replace(".", "_") }}-{{ item.name }}'
     state: 'absent'
-  when: ((item.auto_backup is defined and not item.auto_backup | bool)
-         or not postgresql_server__auto_backup | bool)
+  when: (((item.auto_backup is defined and not item.auto_backup | bool)
+          or not postgresql_server__auto_backup | bool)
+         or postgresql_server__fact_autopostgresqlbackup_timer | bool)
   loop: '{{ q("flattened", postgresql_server__clusters) }}'
 
 - name: Enable autopostgresqlbackup to run daily
@@ -48,5 +60,61 @@
     owner: 'root'
     group: 'root'
     mode: '0755'
-  when: ((item.auto_backup is undefined or item.auto_backup | bool) and postgresql_server__auto_backup | bool)
+  when: (not postgresql_server__fact_autopostgresqlbackup_timer | bool and
+        (item.auto_backup is undefined or item.auto_backup | bool) and
+        postgresql_server__auto_backup | bool)
   loop: '{{ q("flattened", postgresql_server__clusters) }}'
+
+- name: Disable the systemd timer shipped by the autopostgresqlbackup package
+  ansible.builtin.systemd:
+    name: 'autopostgresqlbackup.timer'
+    enabled: False
+    state: 'stopped'
+  when: postgresql_server__fact_autopostgresqlbackup_timer | bool
+
+- name: Generate the instanced autopostgresqlbackup systemd service unit
+  ansible.builtin.template:
+    src: 'etc/systemd/system/autopostgresqlbackup@.service.j2'
+    dest: '/etc/systemd/system/autopostgresqlbackup@.service'
+    owner: 'root'
+    group: 'root'
+    mode: '0644'
+  when: postgresql_server__fact_autopostgresqlbackup_timer | bool
+
+- name: Generate the instanced autopostgresqlbackup systemd timer unit
+  ansible.builtin.template:
+    src: 'etc/systemd/system/autopostgresqlbackup@.timer.j2'
+    dest: '/etc/systemd/system/autopostgresqlbackup@.timer'
+    owner: 'root'
+    group: 'root'
+    mode: '0644'
+  when: postgresql_server__fact_autopostgresqlbackup_timer | bool
+
+- name: Enable systemd timers for the autopostgresqlbackup clusters
+  ansible.builtin.systemd:
+    name: 'autopostgresqlbackup@{{ item.version | d(postgresql_server__version) }}-{{ item.name }}.timer'
+    enabled: True
+    state: 'started'
+    daemon_reload: True
+  when: (postgresql_server__fact_autopostgresqlbackup_timer | bool and
+        (item.auto_backup is undefined or item.auto_backup | bool) and
+        postgresql_server__auto_backup | bool)
+  loop: '{{ q("flattened", postgresql_server__clusters) }}'
+
+- name: Disable systemd timers for the autopostgresqlbackup clusters
+  ansible.builtin.systemd:
+    name: 'autopostgresqlbackup@{{ item.version | d(postgresql_server__version) }}-{{ item.name }}.timer'
+    enabled: False
+    state: 'stopped'
+  when: (postgresql_server__fact_autopostgresqlbackup_timer | bool and
+        ((item.auto_backup is defined and not item.auto_backup | bool) or
+         not postgresql_server__auto_backup | bool))
+  loop: '{{ q("flattened", postgresql_server__clusters) }}'
+
+- name: Remove the instanced autopostgresqlbackup systemd units
+  ansible.builtin.file:
+    path: '/etc/systemd/system/autopostgresqlbackup@.{{ item }}'
+    state: 'absent'
+  when: not postgresql_server__fact_autopostgresqlbackup_timer | bool
+  notify: [ 'Reload systemd daemon' ]
+  loop: [ 'service', 'timer' ]
