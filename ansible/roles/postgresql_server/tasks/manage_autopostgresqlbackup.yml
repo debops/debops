@@ -72,6 +72,12 @@
     state: 'stopped'
   when: postgresql_server__fact_autopostgresqlbackup_timer | bool
 
+- name: Clear the failed state of the diverted autopostgresqlbackup service
+  ansible.builtin.command: systemctl reset-failed autopostgresqlbackup.service
+  changed_when: False
+  failed_when: False
+  when: postgresql_server__fact_autopostgresqlbackup_timer | bool
+
 - name: Generate the instanced autopostgresqlbackup systemd service unit
   ansible.builtin.template:
     src: 'etc/systemd/system/autopostgresqlbackup@.service.j2'
