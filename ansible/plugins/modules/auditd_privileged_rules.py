@@ -123,14 +123,14 @@ added_rules:
   type: list
   elements: str
   sample:
-    - "-a always,exit -F path=/usr/bin/passwd -F perm=x -F auid>=1000 -F auid!=unset -k privileged"
+    - "-a always,exit -F path=/usr/bin/passwd -F perm=x -F auid>=1000 -F auid!=unset -k privileged"  # noqa: E501
 removed_rules:
   description: Rules present in the rules file but not recommended.
   returned: always
   type: list
   elements: str
   sample:
-    - "-a always,exit -F path=/usr/bin/old-binary -F perm=x -F auid>=1000 -F auid!=unset -k privileged"
+    - "-a always,exit -F path=/usr/bin/old-binary -F perm=x -F auid>=1000 -F auid!=unset -k privileged"  # noqa: E501
 '''
 
 
@@ -408,7 +408,7 @@ def main():
         skipped_paths = list(dict.fromkeys(skipped_paths))
         if skipped_paths:
             module.warn(
-                "Skipped {} privileged file(s) that cannot appear in an audit"                 " rule (invalid UTF-8 or control characters): {}".format(
+                "Skipped {} privileged file(s) that cannot be audited: {}".format(
                     len(skipped_paths),
                     ", ".join(ascii(path) for path in skipped_paths),
                 )
