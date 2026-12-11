@@ -527,6 +527,14 @@ General
   for example ``type: 'database'`` which grants the privileges on the
   database the entry refers to.
 
+:ref:`debops.postgresql_server` role
+''''''''''''''''''''''''''''''''''''
+
+- A cluster with the ``auto_backup`` parameter set to ``False`` has its stale
+  AutoPostgreSQLBackup cron script removed again. The disable condition of the
+  script removal task could never match, so the script rendered by an earlier
+  run kept running daily backups for the cluster.
+
 :ref:`debops.rails_deploy` role
 '''''''''''''''''''''''''''''''
 
