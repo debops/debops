@@ -1,0 +1,23 @@
+---
+# Copyright (C) 2026-2027 seven-beep <github@soulintheshell.com>
+# Copyright (C) 2026-2027 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+- name: Detect SUID/GUID auditd rules to implement
+  collections: [ 'debops.debops' ]
+  hosts: [ 'debops_all_services', 'debops_service_auditd' ]
+  become: true
+
+  environment: '{{ inventory__environment | d({})
+                   | combine(inventory__group_environment | d({}))
+                   | combine(inventory__host_environment  | d({})) }}'
+
+  vars:
+    auditd__privileged_discovery_policy: "scan"
+
+  tasks:
+
+    - name: Import auditd role
+      ansible.builtin.import_role:
+        name: 'debops.debops.auditd'
+        tasks_from: 'main_check_rules.yml'
+      tags: [ 'role::auditd', 'skip::auditd' ]
