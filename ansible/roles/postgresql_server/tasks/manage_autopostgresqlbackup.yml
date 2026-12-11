@@ -10,9 +10,8 @@
 
 - name: Set the autopostgresqlbackup systemd timer fact
   ansible.builtin.set_fact:
-    postgresql_server__fact_autopostgresqlbackup_timer: '{{ (postgresql_server__register_autopostgresqlbackup_timer
-                                                             .stat.exists | d(False) | bool)
-                                                             and (ansible_service_mgr == "systemd") }}'
+    postgresql_server__fact_autopostgresqlbackup_timer: "{{ ansible_service_mgr == 'systemd'
+                                                             and postgresql_server__register_autopostgresqlbackup_timer.stat.exists | bool }}"
 
 - name: Divert the original autopostgresqlbackup script
   debops.debops.dpkg_divert:
@@ -47,9 +46,9 @@
     path: '/etc/cron.daily/autopostgresqlbackup-{{ (item.version | d(postgresql_server__version))
                                                    | replace(".", "_") }}-{{ item.name }}'
     state: 'absent'
-  when: (((item.auto_backup is defined and not item.auto_backup | bool)
-          or not postgresql_server__auto_backup | bool)
-         or postgresql_server__fact_autopostgresqlbackup_timer | bool)
+  when: ((item.auto_backup is defined and not item.auto_backup | bool) or
+         not postgresql_server__auto_backup | bool or
+         postgresql_server__fact_autopostgresqlbackup_timer | bool)
   loop: '{{ q("flattened", postgresql_server__clusters) }}'
 
 - name: Enable autopostgresqlbackup to run daily
@@ -61,8 +60,8 @@
     group: 'root'
     mode: '0755'
   when: (not postgresql_server__fact_autopostgresqlbackup_timer | bool and
-        (item.auto_backup is undefined or item.auto_backup | bool) and
-        postgresql_server__auto_backup | bool)
+         (item.auto_backup is undefined or item.auto_backup | bool) and
+         postgresql_server__auto_backup | bool)
   loop: '{{ q("flattened", postgresql_server__clusters) }}'
 
 - name: Disable the systemd timer shipped by the autopostgresqlbackup package
@@ -103,8 +102,8 @@
     state: 'started'
     daemon_reload: True
   when: (postgresql_server__fact_autopostgresqlbackup_timer | bool and
-        (item.auto_backup is undefined or item.auto_backup | bool) and
-        postgresql_server__auto_backup | bool)
+         (item.auto_backup is undefined or item.auto_backup | bool) and
+         postgresql_server__auto_backup | bool)
   loop: '{{ q("flattened", postgresql_server__clusters) }}'
 
 - name: Disable systemd timers for the autopostgresqlbackup clusters
@@ -113,8 +112,8 @@
     enabled: False
     state: 'stopped'
   when: (postgresql_server__fact_autopostgresqlbackup_timer | bool and
-        ((item.auto_backup is defined and not item.auto_backup | bool) or
-         not postgresql_server__auto_backup | bool))
+         ((item.auto_backup is defined and not item.auto_backup | bool) or
+          not postgresql_server__auto_backup | bool))
   loop: '{{ q("flattened", postgresql_server__clusters) }}'
 
 - name: Remove the instanced autopostgresqlbackup systemd units
