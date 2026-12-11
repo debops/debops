@@ -107,11 +107,10 @@
   when:
     - auditd__enabled is falsy
 
-- name: 'Scan the filesystem for privileged files'
+- name: 'Scan the filesystem and make the privileged rules'
   debops.debops.auditd_privileged_rules:
     uid_min: '{{ ansible_local["auditd"]["uid_min"] | d(1000) | string }}'
     max_scan_size: '{{ auditd__privileged_discovery_max_size | int }}'
-  register: auditd__discovered_privileged_rules
   when:
     - auditd__enabled is truthy
     - auditd__privileged_discovery_policy == "scan"
@@ -119,8 +118,9 @@
 - name: 'Register the parsed rules'
   ansible.builtin.set_fact:
     auditd__parsed_rules: >-
-      {{ (auditd__combined_rules + auditd__discovered_privileged_rules.data | d([]))
-      | debops.debops.parse_kv_items(merge_keys=["rules"], defaults={'check_dir': True}) }}
+      {{ auditd__combined_rules
+         | debops.debops.parse_kv_items(merge_keys=["rules"],
+                                        defaults={'check_dir': True}) }}
 
 - name: 'Register the directories to check for existence'
   ansible.builtin.set_fact:
