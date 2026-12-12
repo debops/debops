@@ -531,6 +531,13 @@ General
   ``2775`` mode of the :file:`/var/run/postgresql` directory mounted to
   reach the PostgreSQL socket.
 
+:ref:`debops.fail2ban` role
+'''''''''''''''''''''''''''
+
+- Fixed an error in the :file:`default.local` template when a value in the
+  :envvar:`fail2ban_default_actions` or :envvar:`fail2ban_custom_actions`
+  variables is a number.
+
 :ref:`debops.gitlab_runner` role
 ''''''''''''''''''''''''''''''''
 
