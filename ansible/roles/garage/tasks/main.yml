@@ -3,6 +3,14 @@
 # Copyright (C) 2026 DebOps <https://debops.org/>
 # SPDX-License-Identifier: GPL-3.0-only
 
+- name: Import custom Ansible plugins
+  ansible.builtin.import_role:
+    name: 'ansible_plugins'
+
+- name: Import DebOps secret role
+  ansible.builtin.import_role:
+    name: 'secret'
+
 - name: Gather local facts of the Garage server
   ansible.builtin.setup:
     gather_subset: '!all'
@@ -44,3 +52,23 @@
 
 - name: Re-read local facts if they have been modified
   ansible.builtin.meta: 'flush_handlers'
+
+- name: Manage Garage cluster contents
+  when: garage__server | d('') | length > 0
+  block:
+
+    - name: Read the Garage admin API token
+      ansible.builtin.slurp:
+        src: '{{ garage__admin_token_file }}'
+      register: garage__register_admin_token
+      delegate_to: '{{ garage__delegate_to }}'
+      no_log: '{{ debops__no_log | d(True) }}'
+
+    - name: Set the Garage admin API token
+      ansible.builtin.set_fact:
+        garage__admin_token: '{{ garage__register_admin_token.content | b64decode | trim }}'
+      no_log: '{{ debops__no_log | d(True) }}'
+
+    - name: Manage Garage access keys
+      ansible.builtin.import_tasks: 'manage_keys.yml'
+      tags: [ 'role::garage:keys' ]

@@ -83,5 +83,69 @@ garage__s3_region: '{{ garage__server_facts.s3_region
 # URL of the admin API on the :envvar:`garage__delegate_to` host, read from
 # the Garage node.
 garage__admin_api: '{{ garage__server_facts.admin_api | d("http://127.0.0.1:3903") }}'
+
+                                                                   # ]]]
+# .. envvar:: garage__admin_token_file [[[
+#
+# Path of the admin API token on the :envvar:`garage__delegate_to` host. The
+# role reads the token there instead of on the Ansible Controller, so that
+# a wrong cluster name fails instead of creating a new token.
+garage__admin_token_file: '/etc/garage/admin_token'
+                                                                   # ]]]
+                                                                   # ]]]
+# Access keys [[[
+# ---------------
+
+# .. envvar:: garage__secret_path [[[
+#
+# Directory on the Ansible Controller which holds the secrets of the
+# cluster. The role saves the key pairs in the :file:`keys/<name>/`
+# subdirectory. See :ref:`debops.secret` for more details.
+garage__secret_path: '{{ secret + "/garage/clusters/" + garage__cluster_name }}'
+
+                                                                   # ]]]
+# .. envvar:: garage__default_keys [[[
+#
+# List of Garage access keys defined by the role. See :ref:`garage__ref_keys`
+# for more details.
+garage__default_keys: []
+
+                                                                   # ]]]
+# .. envvar:: garage__keys [[[
+#
+# List of Garage access keys defined on all hosts in the Ansible inventory.
+# See :ref:`garage__ref_keys` for more details.
+garage__keys: []
+
+                                                                   # ]]]
+# .. envvar:: garage__group_keys [[[
+#
+# List of Garage access keys defined on hosts in a specific Ansible inventory
+# group. See :ref:`garage__ref_keys` for more details.
+garage__group_keys: []
+
+                                                                   # ]]]
+# .. envvar:: garage__host_keys [[[
+#
+# List of Garage access keys defined on specific hosts in the Ansible
+# inventory. See :ref:`garage__ref_keys` for more details.
+garage__host_keys: []
+
+                                                                   # ]]]
+# .. envvar:: garage__dependent_keys [[[
+#
+# List of Garage access keys defined by other Ansible roles through the role
+# dependent variables. See :ref:`garage__ref_keys` for more details.
+garage__dependent_keys: []
+
+                                                                   # ]]]
+# .. envvar:: garage__combined_keys [[[
+#
+# Variable which combines all access key lists and is used in role tasks.
+garage__combined_keys: '{{ garage__default_keys
+                           + garage__dependent_keys
+                           + garage__keys
+                           + garage__group_keys
+                           + garage__host_keys }}'
                                                                    # ]]]
                                                                    # ]]]
