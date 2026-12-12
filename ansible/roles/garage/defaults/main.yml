@@ -1,0 +1,87 @@
+---
+# .. vim: foldmarker=[[[,]]]:foldmethod=marker
+
+# .. Copyright (C) 2026 Thomas Blein <tblein-github@tblein.eu>
+# .. Copyright (C) 2026 DebOps <https://debops.org/>
+# .. SPDX-License-Identifier: GPL-3.0-only
+
+# .. _garage__ref_defaults:
+
+# debops.garage default variables [[[
+# ===================================
+
+# .. contents:: Sections
+#    :local:
+#
+# .. include:: ../../../../includes/global.rst
+
+
+# Garage server [[[
+# -----------------
+
+# .. envvar:: garage__server [[[
+#
+# Inventory name of a Garage node managed by the :ref:`debops.garage_server`
+# role. The role delegates its admin API calls to this host, because the
+# admin API listens only on the loopback address of the node. When the
+# Garage server is installed on the current host, the role uses the current
+# host automatically. The value is saved in the local facts, so the
+# inventory variable is needed only on the first run. Without a server, the
+# role saves its local facts and does not manage keys and buckets.
+garage__server: '{{ inventory_hostname
+                    if (ansible_local.garage_server.installed | d(False) | bool)
+                    else (ansible_local.garage.server | d("")) }}'
+
+                                                                   # ]]]
+# .. envvar:: garage__delegate_to [[[
+#
+# Inventory name of the host which runs the admin API calls. It must point
+# to an inventory host, not ``localhost``, which would delegate the tasks to
+# the Ansible Controller.
+garage__delegate_to: '{{ garage__server
+                         if (garage__server | d() and garage__server != "localhost")
+                         else inventory_hostname }}'
+
+                                                                   # ]]]
+# .. envvar:: garage__server_facts [[[
+#
+# The ``ansible_local.garage_server`` local facts of the
+# :envvar:`garage__delegate_to` host. The role gathers them before it uses
+# them, so the Garage node does not need to be in the play.
+garage__server_facts: '{{ hostvars[garage__delegate_to].ansible_local.garage_server
+                          | d({}) }}'
+
+                                                                   # ]]]
+# .. envvar:: garage__cluster_name [[[
+#
+# Name of the Garage cluster, read from the Garage node. It selects the
+# :file:`secret/garage/clusters/<name>/` directory which holds the cluster
+# secrets, shared with the :ref:`debops.garage_server` role.
+garage__cluster_name: '{{ garage__server_facts.cluster_name
+                          | d(ansible_local.garage.cluster_name | d("")) }}'
+
+                                                                   # ]]]
+# .. envvar:: garage__s3_endpoint [[[
+#
+# URL of the S3 API used by the applications, read from the Garage node
+# (:envvar:`garage_server__s3_endpoint`). It is saved in the
+# ``ansible_local.garage.s3_endpoint`` local fact for other roles.
+garage__s3_endpoint: '{{ garage__server_facts.s3_endpoint
+                         | d(ansible_local.garage.s3_endpoint | d("")) }}'
+
+                                                                   # ]]]
+# .. envvar:: garage__s3_region [[[
+#
+# S3 region name used by the applications, read from the Garage node. It is
+# saved in the ``ansible_local.garage.s3_region`` local fact for other roles.
+garage__s3_region: '{{ garage__server_facts.s3_region
+                       | d(ansible_local.garage.s3_region | d("")) }}'
+
+                                                                   # ]]]
+# .. envvar:: garage__admin_api [[[
+#
+# URL of the admin API on the :envvar:`garage__delegate_to` host, read from
+# the Garage node.
+garage__admin_api: '{{ garage__server_facts.admin_api | d("http://127.0.0.1:3903") }}'
+                                                                   # ]]]
+                                                                   # ]]]

@@ -1,0 +1,46 @@
+---
+# Copyright (C) 2026 Thomas Blein <tblein-github@tblein.eu>
+# Copyright (C) 2026 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-only
+
+- name: Gather local facts of the Garage server
+  ansible.builtin.setup:
+    gather_subset: '!all'
+    filter: 'ansible_local'
+  delegate_to: '{{ garage__delegate_to }}'
+  delegate_facts: True
+  when: garage__server | d('') | length > 0
+
+- name: Assert that the Garage server exports the cluster facts
+  ansible.builtin.assert:
+    that:
+      - garage__server_facts.cluster_name | d('') | length > 0
+      - garage__server_facts.admin_api | d('') | length > 0
+    quiet: True
+    fail_msg: >-
+      Host {{ garage__delegate_to }} does not report the Garage cluster in
+      its ansible_local.garage_server facts. Run the
+      'service/garage_server' playbook on this host first, or set
+      garage__server to the inventory name of a Garage node.
+  when: garage__server | d('') | length > 0
+
+- name: Make sure that Ansible local fact directory exists
+  ansible.builtin.file:
+    path: '/etc/ansible/facts.d'
+    state: 'directory'
+    owner: 'root'
+    group: 'root'
+    mode: '0755'
+
+- name: Save Garage local facts
+  ansible.builtin.template:
+    src: 'etc/ansible/facts.d/garage.fact.j2'
+    dest: '/etc/ansible/facts.d/garage.fact'
+    owner: 'root'
+    group: 'root'
+    mode: '0644'
+  notify: [ 'Refresh host facts' ]
+  tags: [ 'meta::facts' ]
+
+- name: Re-read local facts if they have been modified
+  ansible.builtin.meta: 'flush_handlers'
