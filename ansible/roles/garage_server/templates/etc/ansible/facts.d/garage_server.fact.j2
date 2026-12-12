@@ -15,6 +15,16 @@ import subprocess
 
 BIN_PATH = '{{ garage_server__bin_path }}'
 CONFIG_FILE = '{{ garage_server__config_file }}'
+# A workaround for Jinja templates in Python scripts
+"""
+{% set garage_server__tpl_config = garage_server__effective_configuration %}
+{% set garage_server__tpl_admin_addr = garage_server__tpl_config.admin.api_bind_addr
+     | d("127.0.0.1:" + garage_server__admin_port | string) %}
+"""
+CLUSTER_NAME = '{{ garage_server__cluster_name }}'
+S3_ENDPOINT = '{{ garage_server__s3_endpoint }}'
+S3_REGION = '{{ garage_server__tpl_config.s3_api.s3_region | d("garage") }}'
+ADMIN_API = 'http://{{ garage_server__tpl_admin_addr }}'
 
 
 def run_cmd(args):
@@ -55,6 +65,10 @@ def main():
     output = {
         "installed": installed,
         "bin_path": BIN_PATH,
+        "cluster_name": CLUSTER_NAME,
+        "s3_endpoint": S3_ENDPOINT,
+        "s3_region": S3_REGION,
+        "admin_api": ADMIN_API,
     }
     if installed:
         version = read_version()
