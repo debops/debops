@@ -36,11 +36,15 @@ New DebOps roles
   defined in the Ansible inventory, using credentials stored by the
   :ref:`debops.secret` role.
 
-- The :ref:`debops.garage` role installs the `Garage`__ S3-compatible
+- The :ref:`debops.garage_server` role installs the `Garage`__ S3-compatible
   object store. A single-node inventory produces a working S3 endpoint in
   one play via the daemon's ``--single-node`` bootstrap, with TLS
   terminated on :ref:`debops.nginx`. Binary upgrades are gated, so that
   a change of the pinned version cannot silently become a major upgrade.
+  On the ``master`` branch the role was first named ``debops.garage``;
+  existing inventories need to rename the ``[debops_service_garage]`` group
+  to ``[debops_service_garage_server]`` and the ``garage__*`` variables to
+  ``garage_server__*``. The ``garage`` name is reserved for a client role.
 
   .. __: https://garagehq.deuxfleurs.fr/
 
