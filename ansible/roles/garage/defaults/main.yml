@@ -149,3 +149,51 @@ garage__combined_keys: '{{ garage__default_keys
                            + garage__host_keys }}'
                                                                    # ]]]
                                                                    # ]]]
+# Buckets [[[
+# -----------
+
+# .. envvar:: garage__default_buckets [[[
+#
+# List of Garage buckets defined by the role. See :ref:`garage__ref_buckets`
+# for more details.
+garage__default_buckets: []
+
+                                                                   # ]]]
+# .. envvar:: garage__buckets [[[
+#
+# List of Garage buckets defined on all hosts in the Ansible inventory. See
+# :ref:`garage__ref_buckets` for more details.
+garage__buckets: []
+
+                                                                   # ]]]
+# .. envvar:: garage__group_buckets [[[
+#
+# List of Garage buckets defined on hosts in a specific Ansible inventory
+# group. See :ref:`garage__ref_buckets` for more details.
+garage__group_buckets: []
+
+                                                                   # ]]]
+# .. envvar:: garage__host_buckets [[[
+#
+# List of Garage buckets defined on specific hosts in the Ansible inventory.
+# See :ref:`garage__ref_buckets` for more details.
+garage__host_buckets: []
+
+                                                                   # ]]]
+# .. envvar:: garage__dependent_buckets [[[
+#
+# List of Garage buckets defined by other Ansible roles through the role
+# dependent variables. See :ref:`garage__ref_buckets` for more details.
+garage__dependent_buckets: []
+
+                                                                   # ]]]
+# .. envvar:: garage__combined_buckets [[[
+#
+# Variable which combines all bucket lists and is used in role tasks.
+garage__combined_buckets: '{{ garage__default_buckets
+                              + garage__dependent_buckets
+                              + garage__buckets
+                              + garage__group_buckets
+                              + garage__host_buckets }}'
+                                                                   # ]]]
+                                                                   # ]]]
