@@ -95,6 +95,7 @@ are not accessed directly by end users.
 - :ref:`debops.gitlab_runner`
 - :ref:`debops.fcgiwrap`
 - :ref:`debops.freeradius`
+- :ref:`debops.garage`
 - :ref:`debops.garage_server`
 - :ref:`debops.gunicorn`
 - :ref:`debops.keepalived`
@@ -183,6 +184,7 @@ Ansible roles that manage filesystem-level services, or export filesystems to
 other hosts.
 
 - :ref:`debops.fhs`
+- :ref:`debops.garage`
 - :ref:`debops.garage_server`
 - :ref:`debops.iscsi`
 - :ref:`debops.lvm`
