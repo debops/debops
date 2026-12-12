@@ -253,12 +253,6 @@
     - (garage_server__register_unit_stat.stat.exists | d(False) | bool) or
       not (ansible_check_mode | bool)
 
-- name: Remove local facts saved before the role rename
-  ansible.builtin.file:
-    path: '/etc/ansible/facts.d/garage.fact'
-    state: 'absent'
-  tags: [ 'meta::facts' ]
-
 - name: Save garage local facts
   ansible.builtin.template:
     src: 'etc/ansible/facts.d/garage_server.fact.j2'
