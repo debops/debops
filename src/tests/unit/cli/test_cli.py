@@ -2802,13 +2802,13 @@ def test_config_get_prints_the_requested_keys(monkeypatch):
     interpreter = make_interpreter()
     args = make_args(project_dir=".", key=["project.name", "project.type"],
                      format="json", keys=True, root=False,
-                     show_origin=False, show_scope=False)
+                     show_origin=False, show_scope=False, raw=False)
 
     interpreter.do_config_get(args)
 
     interpreter.config.config_get_tree.assert_called_once_with(
         ["project.name", "project.type"], format="json", keys=True,
-        root=False, show_origin=False, show_scope=False)
+        root=False, show_origin=False, show_scope=False, raw=False)
 
 
 def test_config_get_routes_the_negations_to_the_tree(monkeypatch):
@@ -2818,13 +2818,13 @@ def test_config_get_routes_the_negations_to_the_tree(monkeypatch):
     interpreter = make_interpreter()
     args = make_args(project_dir=".", key=["views", "!views.system"],
                      format=None, keys=False, root=False,
-                     show_origin=False, show_scope=False)
+                     show_origin=False, show_scope=False, raw=False)
 
     interpreter.do_config_get(args)
 
     interpreter.config.config_get_tree.assert_called_once_with(
         ["views", "!views.system"], format=None, keys=False, root=False,
-        show_origin=False, show_scope=False)
+        show_origin=False, show_scope=False, raw=False)
 
 
 def test_config_get_single_key_does_not_reach_the_tree(monkeypatch):
@@ -2834,14 +2834,14 @@ def test_config_get_single_key_does_not_reach_the_tree(monkeypatch):
     interpreter = make_interpreter()
     args = make_args(project_dir=".", key=["syslog.level"],
                      format=None, keys=False, root=False,
-                     show_origin=False, show_scope=False)
+                     show_origin=False, show_scope=False, raw=False)
 
     interpreter.do_config_get(args)
 
     interpreter.config.config_get_tree.assert_not_called()
     interpreter.config.config_get.assert_called_once_with(
         "syslog.level", format=None, keys=False, root=False,
-        show_origin=False, show_scope=False)
+        show_origin=False, show_scope=False, raw=False)
 
 
 def test_config_get_tree_names_the_undefined_option(monkeypatch, capsys):
@@ -2858,7 +2858,7 @@ def test_config_get_tree_names_the_undefined_option(monkeypatch, capsys):
 
     args = make_args(project_dir=".", key=["tofu.mistyped", "ssh"],
                      format=None, keys=False, root=False,
-                     show_origin=False, show_scope=False)
+                     show_origin=False, show_scope=False, raw=False)
     with pytest.raises(SystemExit):
         interpreter.do_config_get(args)
 
@@ -2874,11 +2874,11 @@ def test_config_get_prints_the_whole_configuration(monkeypatch):
     interpreter.do_config_get(make_args(project_dir=".", key=None,
                                         format="unix", keys=False,
                                         root=False, show_origin=False,
-                                        show_scope=False))
+                                        show_scope=False, raw=False))
 
     interpreter.config.config_get.assert_called_once_with(
         ".", format="unix", keys=False, root=False, show_origin=False,
-        show_scope=False)
+        show_scope=False, raw=False)
 
 
 def test_config_get_show_origin_flags(monkeypatch):
@@ -2888,13 +2888,13 @@ def test_config_get_show_origin_flags(monkeypatch):
     interpreter = make_interpreter()
     args = make_args(project_dir=".", key=["syslog.level"],
                      format="unix", keys=False, root=False,
-                     show_origin=True, show_scope=True)
+                     show_origin=True, show_scope=True, raw=False)
 
     interpreter.do_config_get(args)
 
     interpreter.config.config_get.assert_called_once_with(
         "syslog.level", format="unix", keys=False, root=False,
-        show_origin=True, show_scope=True)
+        show_origin=True, show_scope=True, raw=False)
 
 
 def test_config_set_writes_to_the_project_configuration(
@@ -3251,7 +3251,7 @@ def test_config_get_names_the_undefined_option(monkeypatch, capsys):
 
     args = make_args(project_dir=".", key=["tofu.mistyped"],
                      format=None, keys=False, root=False,
-                     show_origin=False, show_scope=False)
+                     show_origin=False, show_scope=False, raw=False)
     with pytest.raises(SystemExit):
         interpreter.do_config_get(args)
 
@@ -3274,7 +3274,7 @@ def test_config_get_undefined_option_prints_empty_json(monkeypatch,
 
     args = make_args(project_dir=".", key=["tofu.mistyped"],
                      format="json", keys=False, root=False,
-                     show_origin=False, show_scope=False)
+                     show_origin=False, show_scope=False, raw=False)
     with pytest.raises(SystemExit):
         interpreter.do_config_get(args)
 

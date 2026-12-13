@@ -1016,6 +1016,10 @@ Commands:
                             help='show the configuration layer which '
                                  'last set each option',
                             action='store_true')
+        parser.add_argument('--raw', default=False,
+                            help="render the configuration as written, "
+                                 "with the '*' pattern keys unexpanded",
+                            action='store_true')
         parser.add_argument('key', type=str,
                             nargs='*',
                             help="name of the configuration option; a "
