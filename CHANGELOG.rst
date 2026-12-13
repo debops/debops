@@ -49,6 +49,13 @@ General
   !views.system`` renders the ``views`` subtree without the
   ``system`` view.
 
+- Configuration files can define a shared subtree once: a key named
+  ``*`` is a wildcard which expands into every sibling at its level,
+  at the position where the file defines it. Wildcards are allowed
+  at every level of the configuration tree except the root. The
+  :command:`debops config get` output shows the effective
+  configuration, the ``--raw`` option the written one.
+
 :ref:`debops.postgresql_server` role
 ''''''''''''''''''''''''''''''''''''
 
