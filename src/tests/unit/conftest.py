@@ -491,6 +491,7 @@ def configuration():
     """
     config = Configuration.__new__(Configuration)
     config._config = {}
+    config._resolved_tree = None
     config._config_files = []
     config._env_files = []
     config._env_overrides = []
