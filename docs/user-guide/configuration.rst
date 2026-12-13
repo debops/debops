@@ -117,19 +117,25 @@ different levels do not mangle together::
 
   alice@controller:~$ debops config get views.system ssh
 
+A document which holds one subtree renders directly, without the full
+path, the way the single-key output does.
+
 A key prefixed with ``!`` removes its subtree from the rendered
 document. The keys are processed left to right: each key adds its
-subtree, the negated keys remove theirs. Negating a subtree which the
-document does not hold changes nothing, and an unknown negated key is
-not an error. An unknown key is an error, so a mistyped name stops
-the command::
+subtree, the negated keys remove theirs. The interactive shells
+expand an unquoted exclamation mark as history substitution, and the
+command stops with ``event not found`` before DebOps runs. Quote the
+negated key, as the example shows::
 
-  alice@controller:~$ debops config get views !views.system
+  alice@controller:~$ debops config get views '!views.system'
 
-The negation operates on the effective configuration: an option which
-only a wildcard key provides (see below) is removed by its path like
-any other. The ``--raw`` option prints the configuration as written
-instead, with the wildcard keys unexpanded.
+Negating a subtree which the document does not hold changes nothing,
+and an unknown negated key is not an error. An unknown key is an
+error, so a mistyped name stops the command. The negation operates on
+the effective configuration: an option which only a wildcard key
+provides (see below) is removed by its path like any other. The
+``--raw`` option prints the configuration as written instead, with
+the wildcard keys unexpanded.
 
 
 Changing the configuration
@@ -231,8 +237,8 @@ The expansion follows the merge order of the files:
   :file:`/etc/debops/conf.d/`, fills the views which the project
   configuration defines later. The view's own options win over it.
 
-The contents of a wildcard are data, not options: the schema validates
-them structurally only. A wildcard must define a section, and
+The contents of a wildcard are data, not options: the schema never
+sees them. A wildcard must define a section, and
 :command:`debops config check` drops one which does not.
 
 The commands which enumerate the views skip the wildcard: a ``*`` key
@@ -277,10 +283,10 @@ option of every sibling, for example every infrastructure view::
 
   alice@controller:~$ env 'DEBOPS_CONFIG__VIEWS__*__ANSIBLE__DEFAULTS__CALLBACKS_ENABLED=timer' debops run site.yml
 
-The shell expands an unquoted asterisk, and an assignment with one is
-not a valid identifier. Quote the whole argument, as the example
-shows. The environment files carry no such quoting problem: the
-:ref:`cmd_debops-env` command parses them, and the asterisk survives.
+The shell treats an unquoted asterisk as a glob: it may expand into a
+file name, or fail the command when nothing matches. An assignment
+whose name carries one is not a valid identifier. Quote the whole
+argument, as the example shows.
 
 
 Custom options

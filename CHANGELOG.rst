@@ -161,7 +161,7 @@ General
   subtree from it. Several keys render as one document, with every
   subtree nested under its full path from the root of the
   configuration tree; for example, ``debops config get views
-  !views.system`` renders the ``views`` subtree without the
+  '!views.system'`` renders the ``views`` subtree without the
   ``system`` view.
 
 - Configuration files can define a shared subtree once: a key named
