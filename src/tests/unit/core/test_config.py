@@ -4,6 +4,7 @@
 
 """Tests for ``debops.core.config``."""
 
+import copy
 import json
 import logging
 import os
@@ -2727,3 +2728,104 @@ def test_config_get_tree_filters_the_resolved_tree(configuration):
         ["views.system", "!views.system.b"])
 
     assert yaml.safe_load(out) == {"a": 1}
+
+
+def test_the_schema_accepts_a_pattern_under_a_closed_subtree(
+        configuration, caplog):
+    configuration._config = {"binaries": {"ansible": "ansible",
+                                          "*": {"binary": "x"}}}
+    configuration._layers = [
+        ("project", "10-x.yml",
+         {"binaries": {"ansible": "ansible", "*": {"binary": "x"}}}),
+    ]
+
+    with caplog.at_level(logging.WARNING):
+        configuration._validated("10-x.yml", configuration._config)
+
+    assert caplog.text == ""
+
+
+def test_the_schema_reports_a_root_level_pattern(configuration, caplog):
+    configuration._config = {"*": {"views": {}}}
+    configuration._layers = [
+        ("project", "10-x.yml", {"*": {"views": {}}}),
+    ]
+
+    with caplog.at_level(logging.WARNING):
+        configuration._validated("10-x.yml", configuration._config)
+
+    assert "unknown option '*'" in caplog.text
+
+
+def test_the_schema_drops_a_pattern_which_is_not_a_section(
+        configuration, caplog):
+    data = {"views": {"system": {}, "*": "pattern"}}
+
+    with caplog.at_level(logging.WARNING):
+        configuration._validated("10-x.yml", data)
+
+    assert "'*' pattern 'views.*' must define a section" in caplog.text
+    assert data == {"views": {"system": {}}}
+
+
+def test_an_environment_wildcard_reaches_the_resolved_tree(
+        configuration, monkeypatch):
+    configuration._layers = [
+        ("defaults", "defaults",
+         {"views": {"system": {"ansible": {
+             "defaults": {"inventory": "hosts"}}}}}),
+    ]
+    monkeypatch.setitem(
+        os.environ, "DEBOPS_CONFIG__VIEWS__*__ANSIBLE__DEFAULTS__"
+                    "CALLBACKS_ENABLED", "timer")
+
+    configuration.apply_env_overrides()
+
+    assert configuration.view("system") == {
+        "ansible": {"defaults": {"inventory": "hosts",
+                                 "callbacks_enabled": "timer"}}}
+
+
+def test_an_environment_wildcard_folds_last(configuration):
+    configuration._layers = [
+        ("defaults", "defaults",
+         {"views": {"system": {"a": 1}}}),
+        ("project", "20-view.yml", {"views": {"system": {"a": 2}}}),
+        ("override", "DEBOPS_CONFIG__VIEWS__*__A",
+         {"views": {"*": {"a": 3}}}),
+    ]
+
+    assert configuration.view("system") == {"a": 3}
+
+
+def test_the_env_reapplication_folds_the_wildcard_idempotently(
+        configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {"a": 1}}}),
+        ("override", "DEBOPS_CONFIG__VIEWS__*__A",
+         {"views": {"*": {"a": 2}}}),
+    ]
+
+    # The project directory re-applies the environment overrides after
+    # its own files are merged: the wildcard records twice and the
+    # effective position stays last
+    configuration._layers.append(
+        ("override", "DEBOPS_CONFIG__VIEWS__*__A",
+         copy.deepcopy({"views": {"*": {"a": 2}}})))
+
+    assert configuration.view("system") == {"a": 2}
+
+
+def test_config_set_writes_a_literal_pattern_key(configuration, monkeypatch,
+                                                 tmp_path):
+    from debops.core.exceptions import OptionNotFoundError
+    configuration._config = {"views": {"system": {}}}
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {}}}),
+    ]
+
+    configuration.config_set("views.*.ansible.defaults.custom_foo", "x")
+
+    pattern_value = configuration._config["views"]["*"]["ansible"][
+        "defaults"]["custom_foo"]
+    assert pattern_value == "x"
