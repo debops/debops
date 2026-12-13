@@ -2352,3 +2352,176 @@ def test_the_report_names_the_file_of_a_root_level_violation(
 
     assert 'the document root is not a table' in caplog.text
     assert 'options.yaml' in caplog.text
+
+
+def test_config_get_tree_mounts_the_subtrees_under_their_paths(
+        configuration):
+    configuration._config = {"views": {"system": {"ansible": {}}}, "ssh": {}}
+
+    out = configuration.config_get_tree(["views.system", "ssh"])
+
+    assert yaml.safe_load(out) == {
+        "views": {"system": {"ansible": {}}},
+        "ssh": {},
+    }
+
+
+def test_config_get_tree_negation_removes_a_subtree(configuration):
+    configuration._config = {"views": {"system": {}, "prod": {}}}
+
+    out = configuration.config_get_tree(["views", "!views.system"])
+
+    assert yaml.safe_load(out) == {"prod": {}}
+
+
+def test_config_get_tree_negation_of_an_absent_subtree_is_a_no_op(
+        configuration):
+    configuration._config = {"views": {"system": {}}}
+
+    out = configuration.config_get_tree(["views", "!views.missing"])
+
+    assert yaml.safe_load(out) == {"system": {}}
+
+
+def test_config_get_tree_negation_prunes_the_emptied_sections(
+        configuration):
+    configuration._config = {"views": {"system": {}}}
+
+    out = configuration.config_get_tree(["views", "!views.system"])
+
+    assert out == "{}"
+
+
+def test_config_get_tree_negation_of_a_scalar_cannot_reach_inside(
+        configuration):
+    configuration._config = {"project": {"view": "system"}}
+
+    out = configuration.config_get_tree(["project", "!project.view.system"])
+
+    assert yaml.safe_load(out) == {"view": "system"}
+
+
+def test_config_get_tree_negation_only_when_the_subtree_is_present(
+        configuration):
+    configuration._config = {"views": {"system": {}}}
+
+    out = configuration.config_get_tree(
+        ["views.system", "!views.system"])
+
+    assert out == "{}"
+
+
+def test_config_get_tree_processes_the_paths_left_to_right(configuration):
+    configuration._config = {"views": {"system": {"a": 1}, "prod": {}}}
+
+    out = configuration.config_get_tree(
+        ["views.system", "!views.prod", "views.prod"])
+
+    expected = {"views": {"system": {"a": 1}, "prod": {}}}
+    assert yaml.safe_load(out) == expected
+
+
+def test_config_get_tree_overlapping_paths_union(configuration):
+    configuration._config = {"views": {"system": {"a": 1}}}
+
+    out = configuration.config_get_tree(["views", "views.system"])
+
+    assert yaml.safe_load(out) == {"views": {"system": {"a": 1}}}
+
+
+def test_config_get_tree_raises_for_an_unknown_positive_path(
+        configuration):
+    configuration._config = {"views": {"system": {}}}
+
+    with pytest.raises(OptionNotFoundError):
+        configuration.config_get_tree(["views", "views.missing"])
+
+
+def test_config_get_tree_keeps_a_single_path_unmounted(configuration):
+    configuration._config = {
+        "views": {"system": {
+            "ansible": {"defaults": {"inventory": "hosts"}}}}}
+
+    out = configuration.config_get_tree(["views.system.ansible"])
+
+    assert yaml.safe_load(out) == {"defaults": {"inventory": "hosts"}}
+
+
+def test_config_get_tree_matches_the_config_get_rendering_of_one_path(
+        configuration):
+    configuration._config = {"syslog": {"level": "NOTICE"}}
+
+    for fmt in ["yaml", "json", "toml", "unix"]:
+        assert configuration.config_get_tree(
+            ["syslog.level"], format=fmt) == configuration.config_get(
+                "syslog.level", format=fmt)
+
+
+def test_config_get_tree_root_mounts_a_single_path(configuration):
+    configuration._config = {"syslog": {"level": "NOTICE"}}
+
+    out = configuration.config_get_tree(["syslog.level"], root=True)
+
+    assert yaml.safe_load(out) == {"syslog": {"level": "NOTICE"}}
+
+
+def test_config_get_tree_lists_the_keys_of_the_document(configuration):
+    configuration._config = {"views": {"system": {}}, "ssh": {}}
+
+    out = configuration.config_get_tree(
+        ["views.system", "ssh"], keys=True, format="unix")
+
+    assert out == "ssh\nviews"
+
+
+def test_config_get_tree_renders_the_unix_format_from_the_root(
+        configuration):
+    configuration._config = {"views": {"system": {"a": 1}}, "b": True}
+
+    out = configuration.config_get_tree(
+        ["views.system", "b"], format="unix")
+
+    assert out == "b=true\nviews.system.a=1"
+
+
+def test_config_get_tree_show_origin_renders_the_included_subtrees(
+        configuration):
+    configuration._config = {"views": {"system": {"a": 1}, "prod": {}}}
+    configuration._layers = [
+        ("project", "10-x.yml", {"views": {"system": {"a": 1}}}),
+    ]
+
+    out = configuration.config_get_tree(
+        ["views", "!views.system"], show_scope=True)
+
+    assert out.splitlines() == ["unknown\tviews.prod={}"]
+
+
+def test_config_get_tree_show_origin_skips_the_negated_subtrees(
+        configuration):
+    configuration._config = {"views": {"system": {"a": 1}}}
+
+    out = configuration.config_get_tree(
+        ["views", "!views.system"], show_origin=True)
+
+    assert out is None
+
+
+def test_config_get_tree_keeps_the_raw_tree_untouched_by_the_negations(
+        configuration):
+    configuration._config = {"views": {"system": {"a": 1}}}
+
+    configuration.config_get_tree(["views", "!views.system"])
+
+    assert configuration.raw["views"]["system"]["a"] == 1
+
+
+def test_config_get_tree_formats_a_document_in_every_style(configuration):
+    configuration._config = {"views": {"system": {"a": 1}}, "b": True}
+
+    assert configuration.config_get_tree(
+        ["views.system", "b"], format="json") == json.dumps(
+            {"views": {"system": {"a": 1}}, "b": True},
+            sort_keys=True, indent=2)
+    assert "b = true" in configuration.config_get_tree(
+        ["views.system", "b"], format="toml")
