@@ -2829,3 +2829,44 @@ def test_config_set_writes_a_literal_pattern_key(configuration, monkeypatch,
     pattern_value = configuration._config["views"]["*"]["ansible"][
         "defaults"]["custom_foo"]
     assert pattern_value == "x"
+
+
+def test_the_named_view_of_a_file_beats_its_wildcard(configuration):
+    """The options which a file defines for a named sibling win over
+    the wildcards of the same file."""
+    configuration._layers = [
+        ("project", "one-file.yml",
+         {"views": {"system": {"a": "own"}, "*": {"a": "wildcard"}}}),
+    ]
+
+    assert configuration.view("system") == {"a": "own"}
+
+
+def test_the_origin_names_the_file_for_the_options_its_wildcard_provides(
+        configuration):
+    """One file which carries both the view and the wildcard: the
+    options which only the file's wildcard provides report that
+    file."""
+    configuration._layers = [
+        ("project", "one-file.yml",
+         {"views": {"system": {"special": "x"},
+                    "*": {"ansible": {"defaults": {
+                        "callbacks_enabled": "timer"}}}}}),
+    ]
+
+    lines = configuration.config_get("views.system", show_origin=True)
+
+    assert "one-file.yml\tviews.system.ansible.defaults." \
+           "callbacks_enabled=timer" in lines
+    assert "one-file.yml\tviews.system.special=x" in lines
+
+
+def test_config_get_tree_of_negations_only_renders_an_empty_document(
+        configuration):
+    """A request which carries negations only starts from an empty
+    document: the negations remove what is not there."""
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {"a": 1}}}),
+    ]
+
+    assert configuration.config_get_tree(["!views.system"]) == "{}"
