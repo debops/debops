@@ -1713,7 +1713,7 @@ class Interpreter(object):
                     output = self.config.config_get_tree(
                         args.key, format=args.format, keys=args.keys,
                         root=args.root, show_origin=args.show_origin,
-                        show_scope=args.show_scope)
+                        show_scope=args.show_scope, raw=args.raw)
                 except OptionNotFoundError as errmsg:
                     # An undefined option is reported as an empty JSON
                     # object and a non-zero exit code; the other
@@ -1734,7 +1734,7 @@ class Interpreter(object):
                     output = self.config.config_get(
                         args.key[0], format=args.format, keys=args.keys,
                         root=args.root, show_origin=args.show_origin,
-                        show_scope=args.show_scope)
+                        show_scope=args.show_scope, raw=args.raw)
                 except OptionNotFoundError:
                     # An undefined option is reported as an empty JSON
                     # object and a non-zero exit code; the other
@@ -1757,7 +1757,7 @@ class Interpreter(object):
                 output = self.config.config_get(
                     '.', format=args.format, keys=args.keys,
                     root=args.root, show_origin=args.show_origin,
-                    show_scope=args.show_scope)
+                    show_scope=args.show_scope, raw=args.raw)
             except ValueError as errmsg:
                 print_error(errmsg)
                 sys.exit(1)

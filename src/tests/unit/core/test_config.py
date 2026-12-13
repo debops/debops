@@ -2488,13 +2488,14 @@ def test_config_get_tree_show_origin_renders_the_included_subtrees(
         configuration):
     configuration._config = {"views": {"system": {"a": 1}, "prod": {}}}
     configuration._layers = [
-        ("project", "10-x.yml", {"views": {"system": {"a": 1}}}),
+        ("project", "10-x.yml",
+         {"views": {"system": {"a": 1}, "prod": {}}}),
     ]
 
     out = configuration.config_get_tree(
         ["views", "!views.system"], show_scope=True)
 
-    assert out.splitlines() == ["unknown\tviews.prod={}"]
+    assert out.splitlines() == ["project\tviews.prod={}"]
 
 
 def test_config_get_tree_show_origin_skips_the_negated_subtrees(
@@ -2525,3 +2526,204 @@ def test_config_get_tree_formats_a_document_in_every_style(configuration):
             sort_keys=True, indent=2)
     assert "b = true" in configuration.config_get_tree(
         ["views.system", "b"], format="toml")
+
+
+def test_the_pattern_expands_between_the_specific_layers(configuration):
+    """A specific subtree which loads after a pattern overrides the
+    expansion with its own options: the pattern ranks at its own
+    position in the merge order, the later file at a later one."""
+    configuration._layers = [
+        ("project", "10-view.yml", {"views": {"system": {"a": 1}}}),
+        ("project", "20-fragment.yml", {"views": {"*": {"a": 2}}}),
+        ("project", "30-view.yml", {"views": {"system": {"a": 3}}}),
+    ]
+
+    assert configuration.view("system") == {"a": 3}
+
+
+def test_the_pattern_overrides_the_subtree_which_precedes_it(
+        configuration):
+    configuration._layers = [
+        ("project", "10-view.yml", {"views": {"system": {"a": 1}}}),
+        ("project", "20-fragment.yml", {"views": {"*": {"a": 2}}}),
+        ("project", "30-view.yml", {"views": {"prod": {"a": 3}}}),
+    ]
+
+    assert configuration.view("system") == {"a": 2}
+    assert configuration.view("prod") == {"a": 3}
+
+
+def test_the_later_pattern_overrides_the_earlier_one(configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {}}}),
+        ("system", "10-policy.yml", {"views": {"*": {"a": 1}}}),
+        ("project", "20-fragment.yml", {"views": {"*": {"a": 2}}}),
+    ]
+
+    assert configuration.view("system") == {"a": 2}
+
+
+def test_the_pattern_of_an_earlier_scope_fills_the_later_views(
+        configuration):
+    configuration._layers = [
+        ("system", "/etc/debops/conf.d/10-policy.yml",
+         {"views": {"*": {"a": 1, "b": 2}}}),
+        ("project", "20-view.yml",
+         {"views": {"system": {"b": 3, "c": 4}}}),
+    ]
+
+    assert configuration.view("system") == {"a": 1, "b": 3, "c": 4}
+
+
+def test_the_view_accessor_resolves_the_pattern(configuration):
+    configuration._layers = [
+        ("defaults", "defaults",
+         {"views": {"system": {"ansible": {
+             "defaults": {"inventory": "hosts"}}}}}),
+        ("project", "20-fragment.yml",
+         {"views": {"*": {"ansible": {
+             "defaults": {"callbacks_enabled": "timer"}}}}}),
+    ]
+
+    assert configuration.view("system") == {
+        "ansible": {"defaults": {"inventory": "hosts",
+                                 "callbacks_enabled": "timer"}}}
+
+
+def test_the_nested_patterns_expand_into_their_siblings(configuration):
+    configuration._layers = [
+        ("defaults", "defaults",
+         {"views": {"system": {"ansible": {
+             "defaults": {"inventory": "hosts"}}}}}),
+        ("project", "20-fragment.yml",
+         {"views": {"*": {"ansible": {
+             "*": {"connection": "ssh"}}}}}),
+    ]
+
+    assert configuration.view("system") == {
+        "ansible": {"defaults": {"inventory": "hosts",
+                                 "connection": "ssh"}}}
+
+
+def test_the_pattern_lists_combine_with_the_view_lists(configuration):
+    configuration._layers = [
+        ("project", "10-view.yml",
+         {"views": {"system": {"list": ["a"]}}}),
+        ("project", "20-fragment.yml",
+         {"views": {"*": {"list": ["b"]}}}),
+    ]
+
+    assert configuration.view("system") == {"list": ["a", "b"]}
+
+
+def test_a_pattern_without_the_siblings_defines_nothing(configuration):
+    configuration._layers = [
+        ("project", "20-fragment.yml", {"views": {"*": {"a": 1}}}),
+    ]
+
+    assert configuration.view_names() == []
+    assert configuration.config_get("views") == "{}"
+
+
+def test_view_names_skip_the_pattern_keys(configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {}}}),
+        ("project", "20-fragment.yml", {"views": {"*": {"a": 1}}}),
+        ("project", "30-view.yml", {"views": {"prod": {}}}),
+    ]
+
+    assert configuration.view_names() == ["system", "prod"]
+
+
+def test_the_view_accessor_raises_for_an_undefined_view(configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {}}}),
+    ]
+
+    with pytest.raises(KeyError):
+        configuration.view("missing")
+
+
+def test_the_resolver_ignores_a_root_level_pattern(configuration):
+    configuration._layers = [
+        ("project", "10-root.yml",
+         {"*": {"views": {"system": {}}}}),
+        ("project", "20-view.yml", {"views": {"prod": {}}}),
+    ]
+
+    assert configuration.view_names() == ["prod"]
+
+
+def test_config_get_reads_the_pattern_provided_options(configuration):
+    configuration._layers = [
+        ("defaults", "defaults",
+         {"views": {"system": {"ansible": {
+             "defaults": {"inventory": "hosts"}}}}}),
+        ("project", "20-fragment.yml",
+         {"views": {"*": {"ansible": {
+             "defaults": {"callbacks_enabled": "timer"}}}}}),
+    ]
+
+    assert configuration.config_get(
+        "views.system.ansible.defaults.callbacks_enabled") == "timer"
+
+
+def test_config_get_raw_renders_the_patterns(configuration):
+    configuration._config = {
+        "views": {"system": {"ansible": {
+            "defaults": {"inventory": "hosts"}}},
+                  "*": {"ansible": {
+                      "defaults": {"callbacks_enabled": "timer"}}}}}
+    configuration._layers = [
+        ("defaults", "defaults",
+         {"views": {"system": {"ansible": {
+             "defaults": {"inventory": "hosts"}}}}}),
+        ("project", "20-fragment.yml",
+         {"views": {"*": {"ansible": {
+             "defaults": {"callbacks_enabled": "timer"}}}}}),
+    ]
+
+    with pytest.raises(OptionNotFoundError):
+        configuration.config_get(
+            "views.system.ansible.defaults.callbacks_enabled", raw=True)
+
+    out = configuration.config_get("views", raw=True)
+    assert "'*'" in out
+    assert "callbacks_enabled" in out
+
+
+def test_the_origin_names_the_file_which_carries_the_pattern(
+        configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {"a": 1}}}),
+        ("project", "20-fragment.yml", {"views": {"*": {"b": 2}}}),
+    ]
+
+    lines = configuration.config_get("views", show_origin=True)
+
+    assert "defaults\tviews.system.a=1" in lines
+    assert "20-fragment.yml\tviews.system.b=2" in lines
+
+
+def test_the_resolution_picks_the_layers_up_as_they_merge(configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {"a": 1}}}),
+    ]
+    assert configuration.view("system") == {"a": 1}
+
+    configuration.merge({"views": {"*": {"a": 2}}},
+                        scope="project", origin="20-fragment.yml")
+
+    assert configuration.view("system") == {"a": 2}
+
+
+def test_config_get_tree_filters_the_resolved_tree(configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {"a": 1}}}),
+        ("project", "20-fragment.yml", {"views": {"*": {"b": 2}}}),
+    ]
+
+    out = configuration.config_get_tree(
+        ["views.system", "!views.system.b"])
+
+    assert yaml.safe_load(out) == {"a": 1}
