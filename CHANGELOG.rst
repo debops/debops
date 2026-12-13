@@ -40,6 +40,15 @@ General
   file, and an ``ANSIBLE_SSH_USETTY`` variable set by the operator
   wins over the automatic one.
 
+- The :command:`debops config get` command accepts several keys: the
+  keys are processed left to right, each key adds its subtree to the
+  rendered document and a key prefixed with ``!`` removes its
+  subtree from it. Several keys render as one document, with every
+  subtree nested under its full path from the root of the
+  configuration tree; for example, ``debops config get views
+  !views.system`` renders the ``views`` subtree without the
+  ``system`` view.
+
 :ref:`debops.postgresql_server` role
 ''''''''''''''''''''''''''''''''''''
 

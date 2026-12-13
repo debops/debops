@@ -985,7 +985,16 @@ Commands:
         parser = _argument_parser(
                 parents=[self.global_parser],
                 usage='debops config get [<args>] [--] <key>',
-                description='return value of specific DebOps option')
+                description='return value of specific DebOps option',
+                epilog='The keys are processed left to right: each key '
+                       'adds its subtree to the rendered document, a '
+                       "key prefixed with '!' removes its subtree from "
+                       'it. Several keys render as one document, with '
+                       'every subtree nested under its full path from '
+                       'the root of the configuration tree; for '
+                       'example, \'debops config get views '
+                       "!views.system' renders the 'views' subtree "
+                       "without the 'system' view.")
         parser.add_argument('-f', '--format', type=str, nargs='?',
                             choices=['json', 'toml', 'unix', 'yaml'],
                             default=None,
@@ -1009,8 +1018,9 @@ Commands:
                             action='store_true')
         parser.add_argument('key', type=str,
                             nargs='*',
-                            help='name of the '
-                                 'configuration option')
+                            help="name of the configuration option; a "
+                                 "key prefixed with '!' removes its "
+                                 'subtree from the rendered document')
         self.args = parser.parse_args(self.args[3:])
 
     def do_config_set(self):
