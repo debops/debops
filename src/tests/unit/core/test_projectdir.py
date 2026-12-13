@@ -15,6 +15,7 @@ whole project lifecycle through the command line.
 import logging
 import copy
 import os
+import configparser
 import re
 import subprocess
 import sys
@@ -1969,3 +1970,29 @@ def test_the_project_machinery_imports_without_dnspython():
                             capture_output=True, text=True)
 
     assert result.returncode == 0, result.stderr
+
+
+def test_the_pattern_reaches_the_generated_view_configuration(tmp_path):
+    """A 'views.*' fragment ranks after the configuration layers which
+    precede it and fills the view files which load after it: the
+    generated 'ansible.cfg' of the existing and of the new view
+    carries the pattern-provided option where the view files do not
+    define it."""
+    raw = dict(DEFAULT_PROJECT_RAW, views={
+        "system": {"ansible": {"defaults": {"inventory": "hosts"}}}})
+    config = make_configuration(raw)
+    config._layers.append(
+        ("project", "views-runlog.yml",
+         {"views": {"*": {"ansible": {"defaults": {
+             "callbacks_enabled": "timer"}}}}}))
+
+    project = ProjectDir(str(tmp_path / "example"), create=True,
+                         project_type="modern", config=config)
+    project.create(git_repo=False)
+    project.mkview(view="other")
+
+    for view in ("system", "other"):
+        cfg = configparser.ConfigParser()
+        cfg.read(str(tmp_path / "example" / "ansible" / "views" /
+                     view / "ansible.cfg"))
+        assert cfg["defaults"]["callbacks_enabled"] == "timer"
