@@ -200,7 +200,7 @@ def view_tofu_options(project, view):
     dependency sets; the readers consume this section rather than
     their own try/except chains."""
     try:
-        return project.config.raw['views'][view]['tofu'] or {}
+        return project.config.view(view)['tofu'] or {}
     except (KeyError, TypeError):
         return {}
 
