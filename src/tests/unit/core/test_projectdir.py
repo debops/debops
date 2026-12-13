@@ -13,6 +13,7 @@ whole project lifecycle through the command line.
 """
 
 import logging
+import copy
 import os
 import re
 import subprocess
@@ -50,9 +51,21 @@ def _hermetic_git(monkeypatch):
     monkeypatch.setenv("GIT_COMMITTER_EMAIL", "debops-tests@example.org")
 
 
+def _stub_config(raw):
+    """A stub of the configuration surface the project code uses: the
+    raw tree, and the resolved accessors the read sites call. The
+    stubs carry the pattern-free trees, so the views resolve to
+    themselves."""
+    views = raw.get('views', {}) if isinstance(raw, dict) else {}
+    return SimpleNamespace(
+        raw=raw, _env_vars={},
+        view_names=lambda: list(views.keys()),
+        view=lambda name: views[name])
+
+
 def make_project(raw):
     project = ProjectDir.__new__(ProjectDir)
-    project.config = SimpleNamespace(raw=raw, _env_vars={})
+    project.config = _stub_config(raw)
     project.encrypt = None
     project.keys = None
     return project
@@ -65,8 +78,8 @@ def make_project_at(tmp_path, raw=None, project_type="modern"):
     project.path = str(tmp_path)
     project.name = os.path.basename(project.path)
     project.project_type = project_type
-    project.config = SimpleNamespace(
-        raw=raw if raw is not None else {"views": {}}, _env_vars={})
+    project.config = _stub_config(
+        raw if raw is not None else {"views": {}})
     project.encrypt = None
     project.keys = None
     return project
@@ -1422,13 +1435,15 @@ def make_configuration(raw=None):
     config._env_vars = {}
     config._env_overrides = []
     config._violations = []
-    config._layers = []
     config._schema_source = "debops"
     config._schema_instance = None
     config._env_prefix = "DEBOPS_CONFIG__"
     config._config_files = []
     config._config = (dict(DEFAULT_PROJECT_RAW) if raw is None
                       else dict(raw))
+    config._layers = [("defaults", "defaults",
+                       copy.deepcopy(config._config))]
+    config._resolved_tree = None
     return config
 
 

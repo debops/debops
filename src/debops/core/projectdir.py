@@ -257,7 +257,7 @@ class ProjectDir(object):
 
         self.view = self.resolve_view(
             root=self.path, cwd=cwd,
-            views=list(self.config.raw['views'].keys()),
+            views=list(self.config.view_names()),
             explicit=view, default=config_default_view,
             strict=not create)
 
@@ -265,7 +265,7 @@ class ProjectDir(object):
         # set up the view environment
         self._load_view_environment(self.view)
 
-        project_views = list(self.config.raw['views'].keys())
+        project_views = list(self.config.view_names())
         for view in project_views:
             store = AnsibleSecretStore(self, view, keys=self.keys,
                                        encrypt=self.encrypt)
@@ -1122,7 +1122,7 @@ class ProjectDir(object):
                 view=default_view)
         self.ansible_cfg.load_config()
         self.ansible_cfg.merge_config(
-                self.config.raw['views'][default_view]['ansible'])
+                self.config.view(default_view)['ansible'])
         self.ansible_cfg.write_config()
 
         inspect_output = self._process_spec(
@@ -1259,7 +1259,7 @@ class ProjectDir(object):
                          default_inventory_keyring.render()
                          + '\n')
 
-        debops_cfg = (self.config.raw['views']['system']['ansible'])
+        debops_cfg = (self.config.view('system')['ansible'])
         self.ansible_cfg = AnsibleConfig(
                 os.path.join(self.path, 'ansible.cfg'),
                 project_type=self.project_type)
@@ -1483,7 +1483,7 @@ class ProjectDir(object):
         # another view
         try:
             parent_views = ([path for path
-                             in list(self.config.raw['views'].keys())
+                             in list(self.config.view_names())
                              if os.path.commonprefix(
                                  [path, view]) == path])
         except TypeError:
@@ -1621,7 +1621,7 @@ class ProjectDir(object):
                         view=view)
                 self.ansible_cfg.load_config()
                 self.ansible_cfg.merge_config(
-                        self.config.raw['views'][view]['ansible'])
+                        self.config.view(view)['ansible'])
                 self.ansible_cfg.write_config()
 
                 inspect_output = self._process_spec(inventory, pre_existing)
@@ -1831,7 +1831,7 @@ class ProjectDir(object):
             if self._ensure_collections_lock_unignored():
                 changed = True
             views_changed = False
-            for view in list(self.config.raw['views'].keys()):
+            for view in list(self.config.view_names()):
                 if self._rewrite_view_collections_path(view):
                     views_changed = True
             if views_changed:
@@ -2031,7 +2031,7 @@ class ProjectDir(object):
         if self.project_type == 'modern':
             self.createdirs(self.path)
 
-        project_views = list(self.config.raw['views'].keys())
+        project_views = list(self.config.view_names())
         inspect_output = None
         for view in project_views:
             inventory = AnsibleInventory(self, view)
@@ -2054,10 +2054,10 @@ class ProjectDir(object):
                         view=view)
                 self.ansible_cfg.load_config()
                 self.ansible_cfg.merge_config(
-                        self.config.raw['views'][view]['ansible'])
+                        self.config.view(view)['ansible'])
                 self.ansible_cfg.write_config()
             elif self.project_type == 'legacy':
-                debops_cfg = (self.config.raw['views']['system']['ansible'])
+                debops_cfg = (self.config.view('system')['ansible'])
                 self.ansible_cfg = AnsibleConfig(
                         os.path.join(self.path, 'ansible.cfg'),
                         project_type=self.project_type)
