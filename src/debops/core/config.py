@@ -161,6 +161,18 @@ def _prune_empty(data, segments):
         del parent[segments[depth - 1]]
 
 
+def _mount_tree(segments, value):
+    """Nest the value under the path of the segments.
+
+    The subtrees of a multi-path configuration query mount under
+    their full path from the root of the configuration tree, so the
+    rendered document shows where in the tree each of them is
+    defined."""
+    for segment in reversed(segments):
+        value = {segment: value}
+    return value
+
+
 def _render_value(value):
     """Render one scalar value in the assignment notation of the unix
     format: strings raw, the other JSON types through 'json.dumps', so
@@ -1423,6 +1435,14 @@ class Configuration(object):
 
         leaves = []
         _config_leaves(key_path, node, leaves)
+        return self._leaf_origins(leaves)
+
+    def _leaf_origins(self, leaves):
+        """Fold the recorded configuration layers over the leaf paths.
+
+        Returns a list of (dotted_path, scope, origin, value) tuples,
+        one per leaf: the scope and the origin name the last
+        configuration layer which defines the leaf."""
         origins = []
         for leaf_path, value in leaves:
             scope = None
@@ -1442,6 +1462,30 @@ class Configuration(object):
             origins.append((_dotted(leaf_path) or '.', scope, origin,
                             value))
         return origins
+
+    def _origin_lines(self, origins, show_scope, show_origin):
+        """Render the plain-text origin table of the origin tuples.
+
+        Returns the table rows, one per (dotted_path, scope, origin,
+        value) tuple: the columns asked for (the scope, the origin)
+        separated by tabs, and the option with its value joined by '='
+        as the last column, so that the values which contain
+        whitespace stay in one place."""
+        lines = []
+        for option, scope, origin, value in origins:
+            rendered = _render_assignment(value)
+            columns = []
+            if show_scope:
+                columns.append(scope or 'unknown')
+            if show_origin:
+                # The origin is rendered for a person: paths under
+                # the home directory collapse to '~', the same way
+                # 'config list' shows them. The ledger keeps the
+                # absolute paths.
+                columns.append(unexpanduser(origin or 'unknown'))
+            columns.append('='.join([option, rendered]))
+            lines.append('\t'.join(columns))
+        return lines
 
     def default_output_format(self, show_origin=False, show_scope=False):
         """Return the format which the 'config_get' method renders
@@ -1495,20 +1539,8 @@ class Configuration(object):
                 raise ValueError('The origin of the options is rendered '
                                  'as plain text and cannot be combined '
                                  'with other formats or options')
-            lines = []
-            for option, scope, origin, value in self.config_origins(key):
-                rendered = _render_assignment(value)
-                columns = []
-                if show_scope:
-                    columns.append(scope or 'unknown')
-                if show_origin:
-                    # The origin is rendered for a person: paths under
-                    # the home directory collapse to '~', the same way
-                    # 'config list' shows them. The ledger keeps the
-                    # absolute paths.
-                    columns.append(unexpanduser(origin or 'unknown'))
-                columns.append('='.join([option, rendered]))
-                lines.append('\t'.join(columns))
+            lines = self._origin_lines(self.config_origins(key),
+                                       show_scope, show_origin)
             return '\n'.join(lines) if lines else None
         key_path = ['.']
         if key != '.':
@@ -1560,23 +1592,160 @@ class Configuration(object):
                 _render_dotted(prefix, _config, lines)
                 return '\n'.join(lines) if lines else None
             return '='.join([prefix, _render_assignment(_config)])
-        if isinstance(_config, dict):
+        return self._render_option(_config, prefix, format, keys)
+
+    def _render_option(self, value, prefix, format, keys):
+        """Render one configuration value in the requested format.
+
+        The 'unix' format renders one option per line in the dotted
+        'path=value' notation of the environment overrides, with the
+        list values comma-separated and the dictionaries recursed into
+        the sub-paths under the given prefix; the structured formats
+        render the value as the format encodes it."""
+        if format == 'unix':
+            if keys:
+                # The subkeys render as dotted paths, one per line, so
+                # each line names a queryable option
+                lines = ['.'.join([prefix, name]) if prefix else name
+                         for name in sorted(value)]
+                return '\n'.join(lines) if lines else None
+            if isinstance(value, dict):
+                lines = []
+                _render_dotted(prefix, value, lines)
+                return '\n'.join(lines) if lines else None
+            return '='.join([prefix, _render_assignment(value)])
+        if isinstance(value, dict):
             if format == 'yaml':
-                return _yaml_render(_config)
+                return _yaml_render(value)
             elif format == 'json':
-                return json.dumps(_config, sort_keys=True, indent=2)
+                return json.dumps(value, sort_keys=True, indent=2)
             elif format == 'toml':
-                return toml.dumps(_config).strip()
-        elif isinstance(_config, list):
+                return toml.dumps(value).strip()
+        elif isinstance(value, list):
             if format == 'yaml':
-                return _yaml_render(_config)
+                return _yaml_render(value)
             elif format in ['json', 'toml']:
-                return json.dumps(_config, sort_keys=True)
+                return json.dumps(value, sort_keys=True)
         else:
             if format == 'yaml':
-                return _yaml_render(_config)
+                return _yaml_render(value)
             elif format in ['json', 'toml']:
-                return json.dumps(_config)
+                return json.dumps(value)
+
+    def config_get_tree(self, entries, format=None, keys=False, root=False,
+                        show_origin=False, show_scope=False):
+        """Return the value of several configuration paths, rendered in
+        the requested format.
+
+        The paths are processed left to right: each path adds its
+        subtree to the rendered document, a path prefixed with '!'
+        removes its subtree from the document. A negation of a subtree
+        which the document does not hold is not an error; an unknown
+        positive path is.
+
+        With a single positive path, the subtree renders directly, the
+        way the 'config_get' method renders it, unless 'root' mounts
+        it under its full path from the root of the configuration
+        tree. With several positive paths, every subtree mounts under
+        its full path, which merges the requested subtrees into one
+        document. The dotted 'unix' rendering carries the full path on
+        every line, so the mounting does not change it.
+
+        The origin table of the 'show_origin' and 'show_scope' options
+        renders the options of the included subtrees; the negated
+        subtrees do not appear in it.
+
+        Raises OptionNotFoundError when a positive path is not
+        defined; the clients decide how absence is presented.
+        """
+        if format is None:
+            format = self.default_output_format(show_origin, show_scope)
+        if show_origin or show_scope:
+            if format != 'unix' or keys or root:
+                raise ValueError('The origin of the options is rendered '
+                                 'as plain text and cannot be combined '
+                                 'with other formats or options')
+
+        document = {}
+        positives = []
+        for entry in entries:
+            negated = entry.startswith('!')
+            path = entry[1:] if negated else entry
+            key_path = list(filter(None, path.split('.')))
+            if not key_path and negated:
+                # The root of the document cannot be removed
+                continue
+            node = self._config
+            found = True
+            try:
+                for element in key_path:
+                    node = node[element]
+            except (KeyError, TypeError):
+                # A missing key, or a path which descends into a
+                # scalar option: both mean the option is not there
+                found = False
+            if not found:
+                if negated:
+                    continue
+                raise OptionNotFoundError(
+                    'The "' + path + '" option is not defined in the '
+                    'DebOps configuration')
+            if negated:
+                parent = document
+                for element in key_path[:-1]:
+                    if (not isinstance(parent, dict)
+                            or element not in parent):
+                        parent = None
+                        break
+                    parent = parent[element]
+                if isinstance(parent, dict):
+                    if key_path[-1] in parent:
+                        del parent[key_path[-1]]
+                        _prune_empty(document, key_path)
+            else:
+                positives.append(key_path)
+                self._merge_dict(document, _mount_tree(
+                    key_path, copy.deepcopy(node)))
+
+        if len(positives) == 1 and not root:
+            key_path = positives[0]
+            target = document
+            for element in key_path:
+                if not isinstance(target, dict) or element not in target:
+                    # The negations removed the requested subtree
+                    target = None
+                    break
+                target = target[element]
+            prefix = '.'.join(key_path)
+            if target is None:
+                target = {}
+                leaf_root = None
+            else:
+                leaf_root = key_path
+        else:
+            target = document
+            prefix = ''
+            leaf_root = []
+
+        if show_origin or show_scope:
+            if leaf_root is None:
+                return None
+            leaves = []
+            _config_leaves(leaf_root, target, leaves)
+            lines = self._origin_lines(self._leaf_origins(leaves),
+                                       show_scope, show_origin)
+            return '\n'.join(lines) if lines else None
+
+        if keys:
+            try:
+                target = list(target.keys())
+            except AttributeError:
+                # The value is present, but we are interested in just
+                # the keys, so let's return an empty list instead of a
+                # dictionary to preserve the output type
+                target = []
+
+        return self._render_option(target, prefix, format, keys)
 
 
 def shadowing_file(managed_path, key):
