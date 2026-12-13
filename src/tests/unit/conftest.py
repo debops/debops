@@ -286,6 +286,17 @@ class StubConfig:
         self.raw = raw if raw is not None else {}
         self._env_vars = env_vars if env_vars is not None else {}
 
+    def view_names(self):
+        """The concrete view names of the stub tree: the stub carries
+        the pattern-free configuration, so the views resolve to
+        themselves."""
+        views = self.raw.get('views', {})
+        return list(views.keys()) if isinstance(views, dict) else []
+
+    def view(self, name):
+        """The resolved configuration of one view."""
+        return self.raw['views'][name]
+
     def merge(self, data, scope=None, origin=None):
         """Merge a dictionary into the raw tree, the way the real
         ``Configuration._merge_dict`` does for a dict: nested

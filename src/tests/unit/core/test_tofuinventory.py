@@ -1027,7 +1027,12 @@ def inventory_operation(monkeypatch, rc=0, output='{}', changes=None,
                            allow_missing_state=False)
     raw = {'tofu': {'inventory': {'state_refresh': state_refresh}}}
     project = SimpleNamespace(view='system', path='/elsewhere/x',
-                              config=SimpleNamespace(raw=raw))
+                              config=SimpleNamespace(
+                                  raw=raw,
+                                  view=lambda name: raw['views'][name]
+                                  if 'views' in raw else {},
+                                  view_names=lambda: list(
+                                      raw.get('views', {}).keys())))
     # A bare interpreter instance: the operation prints through the
     # real '_render_tofu_changes', which a Mock self would swallow
     interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)

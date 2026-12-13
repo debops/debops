@@ -97,10 +97,9 @@ class AnsiblePlaybookRunner(AnsibleProjectRunner):
         logger.debug('Checking if playbook "{}" is a playbook set'
                      .format(argument))
         try:
-            playbook_set = (project.config.raw['views']
-                                              [project.view]
-                                              ['playbook_sets']
-                                              [argument])
+            playbook_set = (project.config.view(project.view)
+                            ['playbook_sets']
+                            [argument])
             logger.info('Found playbook set "{}" in view "{}"'
                         .format(argument, project.view))
             if isinstance(playbook_set, list):
@@ -270,8 +269,8 @@ class AnsiblePlaybookRunner(AnsibleProjectRunner):
                 # Find playbook in Ansible Collections specific to the current
                 # infrastructure view
                 collection_names = (
-                        (project.config.raw['views'][project.view]
-                                           ['playbook_collections']))
+                        (project.config.view(project.view)
+                         ['playbook_collections']))
                 for collection in collection_names:
                     playbook_path = self._find_playbook_in_collection(
                             collection + '/' + playbook_name)
