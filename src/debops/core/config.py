@@ -173,6 +173,24 @@ def _mount_tree(segments, value):
     return value
 
 
+def _strip_patterns(data, root=True):
+    """Copy the data with the '*' pattern keys of the inner levels
+    removed.
+
+    The schema validates the options: the patterns are data which the
+    layers carry, and the resolution expands them. The root keeps its
+    '*' key: the root defines no siblings a pattern could expand
+    into, and the schema reports the key as the unknown option it
+    is."""
+    if isinstance(data, dict):
+        return {key: _strip_patterns(value, False)
+                for key, value in data.items()
+                if root or key != '*'}
+    if isinstance(data, list):
+        return [_strip_patterns(value, False) for value in data]
+    return data
+
+
 def _render_value(value):
     """Render one scalar value in the assignment notation of the unix
     format: strings raw, the other JSON types through 'json.dumps', so
@@ -221,7 +239,10 @@ def _resolve_schema_node(schema, segments):
     None when the path cannot name a configuration option, or the
     _UNTYPED marker when the path enters a section which the schema
     leaves open.
-    """
+
+    A '*' segment resolves structurally at every level: the pattern
+    names no option, its content is data, and the paths below it are
+    untyped."""
     node = schema
     for segment in segments:
         if not isinstance(node, dict):
@@ -229,6 +250,8 @@ def _resolve_schema_node(schema, segments):
         if node.get('type') not in (None, 'object'):
             # The path descends past a scalar option
             return None
+        if segment == '*':
+            return _UNTYPED
         properties = node.get('properties', {})
         if segment in properties:
             node = properties[segment]
@@ -1313,6 +1336,10 @@ class Configuration(object):
         DebOps reads it, and dropping it would break the scripts and
         integrations which do. An option violated inside an array is
         dropped whole, with the offending element named in the warning.
+
+        The '*' pattern keys of the inner levels are data, not
+        options: the schema validates the configuration without them,
+        and the pattern values are checked structurally only.
         """
         if not isinstance(data, dict):
             if data is not None:
@@ -1325,12 +1352,39 @@ class Configuration(object):
         validator = self._schema()
         if validator is None:
             return data
-        # The errors are collected before any option is dropped: the
-        # validator walks the data lazily, and dropping an option while
-        # it is being validated would desynchronize the walk
-        for error in list(validator.iter_errors(data)):
+        self._validated_patterns(path, data)
+        # The '*' siblings of the inner levels name no options: the
+        # schema validates the data with the patterns stripped
+        for error in list(validator.iter_errors(_strip_patterns(data))):
             self._report_violation(path, data, error)
         return data
+
+    def _validated_patterns(self, path, data):
+        """Report the structural violations of the '*' pattern keys.
+
+        A pattern must define a section, because its value expands
+        into every sibling of its level; a pattern of another type is
+        dropped. The root of the configuration is closed: a '*' key
+        there names an unknown option, which the schema reports."""
+        def walk(node, segments):
+            if not isinstance(node, dict):
+                return
+            for key in list(node):
+                value = node[key]
+                if key == '*':
+                    if segments and not isinstance(value, dict):
+                        self._record_violation(
+                            'pattern', path, _dotted(segments + ['*']),
+                            True,
+                            "the '*' pattern '{}' must define a "
+                            'section: its value expands into every '
+                            'sibling of its level'.format(
+                                _dotted(segments + ['*'])))
+                        del node[key]
+                    continue
+                walk(value, segments + [key])
+
+        walk(data, [])
 
     def _record_violation(self, kind, path, option, dropped, message):
         """Record a configuration violation and report it.
