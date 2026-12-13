@@ -155,6 +155,15 @@ General
   each of them. Run :command:`debops config --help` for the new
   options.
 
+- The :command:`debops config get` command accepts several keys: the
+  keys are processed left to right, each key adds its subtree to the
+  rendered document and a key prefixed with ``!`` removes its
+  subtree from it. Several keys render as one document, with every
+  subtree nested under its full path from the root of the
+  configuration tree; for example, ``debops config get views
+  !views.system`` renders the ``views`` subtree without the
+  ``system`` view.
+
 - Configuration options can now be overridden from the environment
   with ``DEBOPS_CONFIG__SECTION__KEY`` variables, for example
   ``DEBOPS_CONFIG__SYSLOG__LEVEL=DEBUG``. The values are converted
