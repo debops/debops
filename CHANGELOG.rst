@@ -202,6 +202,18 @@ General
   LLM-Generated Contributions Policy which applies to agent
   contributions.
 
+:ref:`debops.postgresql_server` role
+''''''''''''''''''''''''''''''''''''
+
+- The :envvar:`postgresql_server__autopostgresqlbackup` snapshots can run
+  through a systemd timer. When the installed ``autopostgresqlbackup``
+  package ships its own global timer (Debian 13 and newer), the role
+  disables it and renders instanced :file:`autopostgresqlbackup@.service` and
+  :file:`autopostgresqlbackup@.timer` units with one enabled timer instance
+  per cluster, named after the per-cluster backup script. The per-cluster
+  cron scripts are managed only when the installed package does not ship the
+  timer, and removed when it does.
+
 :ref:`debops.unattended_upgrades` role
 ''''''''''''''''''''''''''''''''''''''
 
@@ -526,6 +538,14 @@ General
   the object types where the ``postgresql_privs`` module provides a default,
   for example ``type: 'database'`` which grants the privileges on the
   database the entry refers to.
+
+:ref:`debops.postgresql_server` role
+''''''''''''''''''''''''''''''''''''
+
+- A cluster with the ``auto_backup`` parameter set to ``False`` has its stale
+  AutoPostgreSQLBackup cron script removed again. The disable condition of the
+  script removal task could never match, so the script rendered by an earlier
+  run kept running daily backups for the cluster.
 
 :ref:`debops.rails_deploy` role
 '''''''''''''''''''''''''''''''
