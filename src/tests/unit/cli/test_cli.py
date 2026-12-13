@@ -2806,13 +2806,64 @@ def test_config_get_prints_the_requested_keys(monkeypatch):
 
     interpreter.do_config_get(args)
 
-    assert interpreter.config.config_get.call_count == 2
-    interpreter.config.config_get.assert_any_call(
-        "project.name", format="json", keys=True, root=False,
+    interpreter.config.config_get_tree.assert_called_once_with(
+        ["project.name", "project.type"], format="json", keys=True,
+        root=False, show_origin=False, show_scope=False)
+
+
+def test_config_get_routes_the_negations_to_the_tree(monkeypatch):
+    project = mock.Mock()
+    monkeypatch.setattr(cli_module, "ProjectDir",
+                        mock.Mock(return_value=project))
+    interpreter = make_interpreter()
+    args = make_args(project_dir=".", key=["views", "!views.system"],
+                     format=None, keys=False, root=False,
+                     show_origin=False, show_scope=False)
+
+    interpreter.do_config_get(args)
+
+    interpreter.config.config_get_tree.assert_called_once_with(
+        ["views", "!views.system"], format=None, keys=False, root=False,
         show_origin=False, show_scope=False)
-    interpreter.config.config_get.assert_any_call(
-        "project.type", format="json", keys=True, root=False,
+
+
+def test_config_get_single_key_does_not_reach_the_tree(monkeypatch):
+    project = mock.Mock()
+    monkeypatch.setattr(cli_module, "ProjectDir",
+                        mock.Mock(return_value=project))
+    interpreter = make_interpreter()
+    args = make_args(project_dir=".", key=["syslog.level"],
+                     format=None, keys=False, root=False,
+                     show_origin=False, show_scope=False)
+
+    interpreter.do_config_get(args)
+
+    interpreter.config.config_get_tree.assert_not_called()
+    interpreter.config.config_get.assert_called_once_with(
+        "syslog.level", format=None, keys=False, root=False,
         show_origin=False, show_scope=False)
+
+
+def test_config_get_tree_names_the_undefined_option(monkeypatch, capsys):
+    """An undefined option of a multi-key request exits non-zero and
+    names the option: a mistyped key must not fail silently."""
+    from debops.core.exceptions import OptionNotFoundError
+    project = mock.Mock()
+    monkeypatch.setattr(cli_module, "ProjectDir",
+                        mock.Mock(return_value=project))
+    interpreter = make_interpreter()
+    interpreter.config.config_get_tree.side_effect = OptionNotFoundError(
+        'The "tofu.mistyped" option is not defined in the DebOps '
+        'configuration')
+
+    args = make_args(project_dir=".", key=["tofu.mistyped", "ssh"],
+                     format=None, keys=False, root=False,
+                     show_origin=False, show_scope=False)
+    with pytest.raises(SystemExit):
+        interpreter.do_config_get(args)
+
+    err = capsys.readouterr().err
+    assert 'tofu.mistyped' in err
 
 
 def test_config_get_prints_the_whole_configuration(monkeypatch):
