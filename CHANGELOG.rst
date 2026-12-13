@@ -164,6 +164,13 @@ General
   !views.system`` renders the ``views`` subtree without the
   ``system`` view.
 
+- Configuration files can define a shared subtree once: a key named
+  ``*`` is a wildcard which expands into every sibling at its level,
+  at the position where the file defines it. Wildcards are allowed
+  at every level of the configuration tree except the root. The
+  :command:`debops config get` output shows the effective
+  configuration, the ``--raw`` option the written one.
+
 - Configuration options can now be overridden from the environment
   with ``DEBOPS_CONFIG__SECTION__KEY`` variables, for example
   ``DEBOPS_CONFIG__SYSLOG__LEVEL=DEBUG``. The values are converted
