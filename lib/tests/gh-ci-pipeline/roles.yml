@@ -34,17 +34,17 @@
     cloudflared --version
     test -f /etc/systemd/system/cloudflared@.service
 
-- name: 'garage'
-  playbook: 'service/garage'
-  groups: [ 'debops_service_garage' ]
+- name: 'garage_server'
+  playbook: 'service/garage_server'
+  groups: [ 'debops_service_garage_server' ]
   idempotency: 'advisory'
   # The domain of the GitHub runners is too long for the default size of the
   # nginx server names hash with the '*.s3.<domain>' wildcard names.
   inventoryspec:
     files:
-      group_vars/debops_service_garage/garage.yml: |
+      group_vars/debops_service_garage_server/garage_server.yml: |
         ---
-        garage__domain: 'example.com'
+        garage_server__domain: 'example.com'
   post_script: |
     garage --version
     systemctl is-active garage.service
