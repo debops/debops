@@ -11,15 +11,21 @@
 
 set -o nounset -o pipefail -o errexit
 
-if ! [ -d "src" ] ; then
+if ! [ -d "src" ] || { ! mountpoint -q "src" && [ -z "$(ls -A "src")" ] ; } ; then
 
-    # Create a modern DebOps project directory on first container start.
-    # The 'local' inventory spec shipped with DebOps renders the controller
-    # inventory entry ('ansible_connection=local') and its controller
-    # host_vars without any 'sed' workaround on the rendered files. The
-    # container-specific spec defines the host_vars the test container
-    # expects. The '--allow-io' option is required by the 'include()' call
-    # in the 'local' spec which reads the host timezone.
+    # Create a modern DebOps project directory on the first container
+    # start. The initialization runs when the 'src' path is absent, or
+    # when it is the image's own empty directory. A path mounted from a
+    # Docker volume or a bind mount is never touched: an existing
+    # project directory is used as it is, and an empty mounted
+    # directory is left for the project to be initialized by hand.
+    # The 'local' inventory spec shipped with DebOps renders the
+    # controller inventory entry ('ansible_connection=local') and its
+    # controller host_vars without any 'sed' workaround on the rendered
+    # files. The container-specific spec defines the host_vars the test
+    # container expects. The '--allow-io' option is required by the
+    # 'include()' call in the 'local' spec which reads the host
+    # timezone.
     debops project init --type modern \
         --template local \
         --template /usr/local/share/debops/controller.yml \
