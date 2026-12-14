@@ -72,7 +72,7 @@ hand:
 
 .. code-block:: console
 
-   debops project init src/controller
+   debops project init --type modern src/controller
 
 
 .. _quick_start__vagrant:
