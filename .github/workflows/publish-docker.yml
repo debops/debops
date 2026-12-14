@@ -60,7 +60,7 @@ jobs:
           images: '${{ steps.images.outputs.images }}'
           tags: |
             type=ref,event=branch
-            type=ref,event=tag
+            type=semver,pattern={{version}}
             type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
 
       - name: Log in to the GitHub Container Registry
