@@ -99,7 +99,8 @@ RUN groupadd --system admins \
     && echo "%admins ALL = (ALL:ALL) NOPASSWD: SETENV: ALL" > /etc/sudoers.d/admins \
     && chmod 0440 /etc/sudoers.d/admins \
     && useradd --user-group --create-home --shell /bin/bash \
-       --home-dir /home/ansible --groups admins ansible
+       --home-dir /home/ansible --groups admins ansible \
+    && install -d -o ansible -g ansible /home/ansible/src
 
 # Switch to the unprivileged user
 USER ansible
