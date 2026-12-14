@@ -146,19 +146,30 @@ def main():
                     syslog_address = path
                     break
 
-    syslog_handler = SysLogHandler(address=syslog_address,
-                                   facility=syslog_facilities.get(
-                                       config.raw['syslog']['facility'],
-                                       SysLogHandler.LOG_USER))
-    syslog_handler.addFilter(build_handler_filters('syslog'))
-    syslog_handler.addFilter(ProjectContextFilter())
-    syslog_handler.setFormatter(ProjectFormatter('[%(levelname)s] %(message)s'))
-    logger.addHandler(syslog_handler)
-    if isinstance(syslog_address, str):
-        logger.debug('Logging to {} enabled'.format(syslog_address))
+    # Attach the syslog handler only when its UNIX socket exists:
+    # containers and other minimal environments may not run a syslog
+    # daemon, and the handler would print a connection traceback for
+    # every log record. Network syslog addresses don't need a socket
+    # upfront, so they are unaffected by the check.
+    if isinstance(syslog_address, str) \
+            and not os.path.exists(syslog_address):
+        logger.warning('Syslog socket {} not found, '
+                       'continuing without syslog'.format(syslog_address))
     else:
-        logger.debug('Logging to {}:{} enabled'.format(syslog_address[0],
-                                                       syslog_address[1]))
+        syslog_handler = SysLogHandler(address=syslog_address,
+                                       facility=syslog_facilities.get(
+                                           config.raw['syslog']['facility'],
+                                           SysLogHandler.LOG_USER))
+        syslog_handler.addFilter(build_handler_filters('syslog'))
+        syslog_handler.addFilter(ProjectContextFilter())
+        syslog_handler.setFormatter(
+            ProjectFormatter('[%(levelname)s] %(message)s'))
+        logger.addHandler(syslog_handler)
+        if isinstance(syslog_address, str):
+            logger.debug('Logging to {} enabled'.format(syslog_address))
+        else:
+            logger.debug('Logging to {}:{} enabled'.format(
+                syslog_address[0], syslog_address[1]))
     logger.debug('Logging subsystem initialized')
 
     # Check for DebOps updates (opt-in, best-effort). Runs after config and
