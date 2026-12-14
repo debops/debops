@@ -42,7 +42,7 @@ Quick start with Docker
 ~~~~~~~~~~~~~~~~~~~~~~~
 
 Start a Docker container which acts as an Ansible Controller host with DebOps
-support, based on Debian Buster:
+support, based on Debian:
 
 .. code-block:: console
 
@@ -53,6 +53,26 @@ latest changes. You can look at the `DebOps Dockerfile`__ for details about the
 image configuration.
 
 .. __: https://github.com/debops/debops/blob/master/Dockerfile
+
+On the first start, the container's entry script creates a modern DebOps
+project directory in the :file:`~/src/controller/` path of the container, with
+the controller host active in its inventory.
+
+To keep the project directory between container runs, mount a Docker volume
+over the :file:`~/src/` path of the container:
+
+.. code-block:: console
+
+   docker volume create controller-project
+   docker run -it --rm -v controller-project:/home/ansible/src debops/debops
+
+An existing project directory found in the volume is used as it is. An empty
+volume is left untouched, so that a project directory can be initialized by
+hand:
+
+.. code-block:: console
+
+   debops project init src/controller
 
 
 .. _quick_start__vagrant:
