@@ -1,0 +1,24 @@
+# Copyright (C) 2026 Maciej Delmanowski <drybjed@gmail.com>
+# Copyright (C) 2026 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+---
+# Inventory specification for the Ansible Controller host in the DebOps
+# Docker container. Applied by the 'docker-entrypoint' script together
+# with the 'local' spec shipped with DebOps. This spec adds the host
+# variables of the controller host; the 'hosts_controllers' inventory
+# file of the 'local' spec defines the controller host itself.
+
+version: 3
+
+files:
+
+  'host_vars/{{ hostname }}/dhparam.yml': |
+    ---
+    # Use smaller DH parameters to speed up test runs
+    dhparam__bits: [ '1024' ]
+
+  'host_vars/{{ hostname }}/system_groups.yml': |
+    ---
+    # Allow use of sudo without password by administrators
+    system_groups__admins_sudo_nopasswd: True
