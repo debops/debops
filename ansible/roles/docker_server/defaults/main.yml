@@ -33,6 +33,13 @@ docker_server__base_packages:
   - '{{ ["docker-ce", "docker-compose-plugin"]
         if docker_server__upstream | bool
         else ["docker.io", "docker-compose"] }}'
+  - '{{ ["docker-cli"]
+        if (not (docker_server__upstream | bool)
+            and (ansible_distribution == "Debian")
+            and (ansible_local.core.distribution_release
+                 | d(ansible_distribution_release))
+            not in ["bullseye", "bookworm"])
+        else [] }}'
 
                                                                    # ]]]
 # .. envvar:: docker_server__packages [[[
