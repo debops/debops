@@ -92,6 +92,13 @@ General
 Fixed
 ~~~~~
 
+General
+'''''''
+
+- The Ansible Controller Docker image is fixed and published again on
+  the Docker Hub, and additionally on the GitHub Container Registry;
+  the published image manifests are signed with ``cosign``.
+
 :ref:`debops.icinga_db` role
 ''''''''''''''''''''''''''''
 
