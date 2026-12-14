@@ -148,6 +148,17 @@ bound to a specific release transition. When the upgrade path for the new
 Stable release involves a similar suite renaming, an analogous task needs to
 be added.
 
+Update the container image base
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The :file:`Dockerfile` at the root of the repository builds the Ansible
+Controller image on top of the current Debian Stable release. When a new
+Stable release is published, move the ``FROM`` instruction to the new
+release codename and check that the packages the image installs are still
+available there. The change propagates to the stable branch images through
+the normal backport flow; the publish workflow rebuilds the affected
+branches automatically.
+
 New Ubuntu LTS
 --------------
 
@@ -193,17 +204,44 @@ Build and CI infrastructure
 
 A few files outside the Ansible roles reference OS releases:
 
-- The :file:`Dockerfile` uses a specific Debian release as the base image for
-  building and testing.
+- The :file:`Dockerfile` uses a specific Debian release as the base image of
+  the published Ansible Controller image; see
+  :ref:`published_container_images` below.
 - The :file:`Vagrantfile` defines the default Vagrant box used for
   development, and a handful of compatibility checks reference specific
   releases.
 - The GitLab CI configuration (:file:`.gitlab-ci.yml`) pins the Vagrant base
   image used for testing individual roles.
 
-These are updated opportunistically rather than as part of a release
-transition, but they are worth checking when the old release they reference
-becomes unavailable.
+The :file:`Vagrantfile` and the GitLab CI configuration are updated
+opportunistically rather than as part of a release transition, but they are
+worth checking when the old release they reference becomes unavailable.
+
+.. _published_container_images:
+
+Published container images
+--------------------------
+
+The Ansible Controller image built from the :file:`Dockerfile` is published
+to the GitHub Container Registry and the Docker Hub by the
+:file:`.github/workflows/publish-docker.yml` workflow. The image is built
+from the tree of the branch that triggered the workflow: pushes to the
+``master`` branch publish the ``master`` tag, pushes to the ``stable-X.Y``
+branches publish the matching branch tags, and version tags publish the
+plain version number with the ``latest`` tag. The DebOps Collection and the
+Python package inside the image are the ones of that branch, so the stable
+branch images track the stable releases of the tooling.
+
+The workflow also rebuilds the published images weekly, so the Debian
+security updates released between the code changes land in the images
+without waiting for a push. Most vulnerability scanner findings on the
+published images come from the Debian base image packages: Debian marks a
+package version as affected until a fixed revision is published, so the
+scanners report findings that have no fix available yet. These clear when
+Debian ships the fix and the scheduled rebuild picks it up; there is
+nothing to change in the repository for them. The packages installed from
+PyPI inside the image are tracked by the scanners as well and are kept
+current by the regular rebuilds.
 
 Verification
 ------------
