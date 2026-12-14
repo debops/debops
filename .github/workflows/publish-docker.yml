@@ -37,12 +37,18 @@ jobs:
 
       - name: Determine the image names
         id: 'images'
+        env:
+          DOCKERHUB_USERNAME: '${{ secrets.DOCKERHUB_USERNAME }}'
         run: |
           # The GitHub Container Registry image follows the repository
           # name, so the workflow publishes to the fork's namespace when
-          # run outside of the upstream repository.
+          # run outside of the upstream repository. The Docker Hub
+          # mirror activates only on the upstream repository with the
+          # registry secrets configured; without them the GitHub
+          # Container Registry image is published alone.
           images='ghcr.io/${{ github.repository }}'
-          if [ '${{ github.repository }}' = 'debops/debops' ] ; then
+          if [ '${{ github.repository }}' = 'debops/debops' ] \
+              && [ -n "${DOCKERHUB_USERNAME}" ] ; then
             images="${images},docker.io/debops/debops"
           fi
           printf 'images=%s\n' "${images}" >> "${GITHUB_OUTPUT}"
@@ -65,7 +71,7 @@ jobs:
           password: '${{ secrets.GITHUB_TOKEN }}'
 
       - name: Log in to the Docker Hub
-        if: 'github.repository == ''debops/debops'''
+        if: github.repository == 'debops/debops' && secrets.DOCKERHUB_USERNAME != ''
         uses: 'docker/login-action@v3'
         with:
           registry: 'docker.io'
