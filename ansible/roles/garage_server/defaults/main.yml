@@ -332,6 +332,23 @@ garage_server__s3_bind_addr: '{{ "127.0.0.1"
                           else garage_server__bind_any }}:{{ garage_server__s3_port }}'
 
                                                                    # ]]]
+# .. envvar:: garage_server__s3_endpoint [[[
+#
+# URL of the S3 API that clients use, saved in the
+# ``ansible_local.garage_server.s3_endpoint`` local fact for other roles. With
+# nginx, the HTTPS URL of :envvar:`garage_server__nginx_s3_fqdn`. Without
+# nginx, the HTTP URL of the S3 port on the host, or on the loopback address
+# when :envvar:`garage_server__s3_allow` is empty. Change it when the clients
+# use another address, for example a load balancer in front of the cluster.
+garage_server__s3_endpoint: '{{ ("https://" + garage_server__nginx_s3_fqdn)
+                                if (garage_server__nginx_enabled | bool)
+                                else ("http://"
+                                      + (ansible_fqdn
+                                         if (garage_server__s3_allow | length > 0)
+                                         else "127.0.0.1")
+                                      + ":" + garage_server__s3_port | string) }}'
+
+                                                                   # ]]]
 # .. envvar:: garage_server__rpc_bind_addr [[[
 #
 # Listen address of the RPC endpoint. Uses :envvar:`garage_server__bind_any`, so

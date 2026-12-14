@@ -1,0 +1,20 @@
+---
+# Copyright (C) 2026 Thomas Blein <tblein-github@tblein.eu>
+# Copyright (C) 2026 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-only
+
+- name: Manage Garage access keys and buckets
+  collections: [ 'debops.debops' ]
+  hosts: [ 'debops_service_garage' ]
+  become: True
+
+  environment: '{{ inventory__environment | d({})
+                   | combine(inventory__group_environment | d({}))
+                   | combine(inventory__host_environment  | d({})) }}'
+
+  roles:
+
+    - role: 'global_handlers'
+
+    - role: garage
+      tags: [ 'role::garage', 'skip::garage' ]

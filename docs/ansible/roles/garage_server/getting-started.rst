@@ -251,9 +251,10 @@ you expand:
    :command:`garage node connect` and :command:`garage layout assign` /
    :command:`garage layout apply`.
 
-Declarative multi-node layout, node connect, buckets and keys are
-intentionally out of scope for this version of the role and will come
-in a later change.
+Declarative multi-node layout and node connect are intentionally out of
+scope for this version of the role and will come in a later change. Use
+the :ref:`debops.garage` role to manage the access keys and the buckets of
+the applications.
 
 
 Rolling minor upgrades
