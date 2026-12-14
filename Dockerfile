@@ -10,11 +10,26 @@
 #     docker build -t debops .
 #     docker run --name <container> -h controller.example.org -i -t debops
 #
-#     # Refresh APT cache
-#     sudo apt update
+# On the first start, the entry script creates a modern DebOps project
+# directory in the 'src/controller' path of the container, with the
+# controller host active in the inventory.
 #
 #     cd src/controller
+#     debops run bootstrap
 #     debops run common --diff
+#
+# To keep the project directory between container runs, mount a Docker
+# volume over the 'src' path of the container:
+#
+#     docker volume create controller-project
+#     docker run -v controller-project:/home/ansible/src \
+#                --name <container> -h controller.example.org -i -t debops
+#
+# An existing project directory in the volume is used as it is; an
+# empty volume is left untouched, so that a project can be initialized
+# by hand:
+#
+#     debops project init src/controller
 #
 # To skip building the manual pages (faster, useful for testing):
 #
