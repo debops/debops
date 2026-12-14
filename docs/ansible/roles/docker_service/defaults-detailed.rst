@@ -225,9 +225,11 @@ parameters:
     ``mode`` that this inference would not know about. Trailing slashes
     are ignored, so ``/srv/app/`` and ``/srv/app`` compare as the same
     path (``/`` itself is preserved);
-  - the source path already exists on the host and is not a directory (e.g.
-    ``/etc/localtime``, a UNIX socket) -- the role checks this with
-    ``ansible.builtin.stat`` before attempting creation;
+  - the source path already exists on the host, whatever its type (e.g.
+    ``/etc/localtime``, a UNIX socket, or a directory owned by another
+    service such as ``/var/run/postgresql``) -- the role checks this with
+    ``ansible.builtin.stat`` before attempting creation, so it does not
+    change the mode of an existing directory;
   - the service sets ``create_volume_dirs: false`` (see
     :envvar:`docker_service__create_volume_dirs`) -- required when a bind
     mount's source is a *file* that does not exist yet on the host, since the
