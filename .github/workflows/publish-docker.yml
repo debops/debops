@@ -11,6 +11,10 @@ on:
       - 'master'
       - 'stable-*'
     tags: [ 'v*' ]
+  schedule:
+    # Rebuild the image weekly, so that the Debian security updates
+    # released since the last code change land in the published images.
+    - cron: '0 3 * * 1'
   workflow_dispatch:
 
 permissions:
