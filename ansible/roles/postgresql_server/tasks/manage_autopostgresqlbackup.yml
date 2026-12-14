@@ -8,6 +8,11 @@
     path: '/lib/systemd/system/autopostgresqlbackup.timer'
   register: postgresql_server__register_autopostgresqlbackup_timer
 
+- name: Check if the instanced autopostgresqlbackup timer unit exists
+  ansible.builtin.stat:
+    path: '/etc/systemd/system/autopostgresqlbackup@.timer'
+  register: postgresql_server__register_autopostgresqlbackup_instance_timer
+
 - name: Set the autopostgresqlbackup systemd timer fact
   ansible.builtin.set_fact:
     postgresql_server__fact_autopostgresqlbackup_timer: "{{ ansible_service_mgr == 'systemd'
@@ -103,7 +108,9 @@
     daemon_reload: True
   when: (postgresql_server__fact_autopostgresqlbackup_timer | bool and
          (item.auto_backup is undefined or item.auto_backup | bool) and
-         postgresql_server__auto_backup | bool)
+         postgresql_server__auto_backup | bool and
+         (not ansible_check_mode or
+          postgresql_server__register_autopostgresqlbackup_instance_timer.stat.exists | bool))
   loop: '{{ q("flattened", postgresql_server__clusters) }}'
 
 - name: Disable systemd timers for the autopostgresqlbackup clusters
@@ -113,7 +120,9 @@
     state: 'stopped'
   when: (postgresql_server__fact_autopostgresqlbackup_timer | bool and
          ((item.auto_backup is defined and not item.auto_backup | bool) or
-          not postgresql_server__auto_backup | bool))
+          not postgresql_server__auto_backup | bool) and
+         (not ansible_check_mode or
+          postgresql_server__register_autopostgresqlbackup_instance_timer.stat.exists | bool))
   loop: '{{ q("flattened", postgresql_server__clusters) }}'
 
 - name: Remove the instanced autopostgresqlbackup systemd units
