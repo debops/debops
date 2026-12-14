@@ -57,11 +57,11 @@ Update the release map
 
 Extend both copies of the release map with the transition that just
 happened, and add the mapping from the new Stable to the new Testing release
-that a future transition would need. In the dist-upgrade playbook, upgrades
-into Testing are normally kept disabled by commenting out such entries, so
-check how the existing entries there are commented and match that pattern;
-the ``apt_preferences__next_release`` map in the role defaults keeps all its
-entries active by default.
+that a future transition would need. The ``apt_preferences__next_release``
+map in the role defaults keeps all its entries active. In the dist-upgrade
+playbook, the mappings are currently active as well, including the mapping
+into Testing. Check the state of the existing entries and match it when you
+add new ones.
 
 For example, when ``trixie`` became Stable, the dist-upgrade playbook and the
 role map gained a ``'bookworm': 'trixie'`` entry, followed by a
@@ -79,6 +79,9 @@ distributions follow the Debian suite name conventions (``stable``,
   distribution of the previous Stable gets the ``oldstable`` suite, the
   previous Oldstable gets ``oldoldstable``, and the new Stable gets the
   ``stable`` suite.
+- The distribution that provides the ``testing`` suite switches to the
+  codename of the next Debian Testing release. At the Trixie transition, the
+  ``trixie`` testing instance became the ``forky`` instance.
 - Add a new distribution instance for the new Stable codename. Its
   ``Architectures`` and ``Components`` list will need to be checked against
   the list of architectures and components actually supported by the new
@@ -108,18 +111,16 @@ contains a list of profiles, each tied to a specific Debian release via the
 Update the install media
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-If the iPXE role (or the role it will be split into for Debian netboot
-support) is in use, the list of available Debian netboot images is maintained
-separately from the release maps. The netboot images are versioned and the
-role keeps their checksums, so each new release needs new entries, and the
-existing entries need their checksums updated when Debian publishes updated
-installer images for a given Stable release.
-
-.. note::
-
-   The Debian netboot support is planned to be moved from the ``debops.ipxe``
-   role to a separate role for netbooting. The exact location of the
-   touchpoints described above will therefore change.
+If the Debian netboot installs are in use, the
+:ref:`debops.netboot_assistant` role maintains the list of available Debian
+netboot images, separately from the release maps. Each tracked Debian
+release has install entries in the
+:envvar:`netboot_assistant__default_installs` list, so a new Stable release
+needs new entries for its codename. By default, a :command:`systemd` timer
+runs a refresh script that compares the downloaded netboot tarballs against
+the SHA256SUMS published on the Debian mirrors and re-downloads them when
+Debian publishes updated installer images, so the existing entries need no
+manual checksum updates.
 
 Update APT sources handling
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -132,9 +133,9 @@ in the role's defaults:
 - A list of archived releases whose repositories have moved to
   :file:`archive.debian.org`. When a release is no longer hosted on the main
   Debian mirrors, it needs to be added to this list so that the role selects
-  the archived archive instead of the live one.
+  the archived mirror instead of the live one.
 - The handling of the legacy ``security.debian.org`` mirror and the
-  ``-security``/``/updates`` suite naming, which are only used for older
+  ``<release>/updates`` suite naming, which are only used for older
   releases. If Debian changes how security updates are provided for the
   current release, this part of the role needs to match.
 
@@ -223,25 +224,27 @@ Published container images
 --------------------------
 
 The Ansible Controller image built from the :file:`Dockerfile` is published
-to the GitHub Container Registry and the Docker Hub by the
-:file:`.github/workflows/publish-docker.yml` workflow. The image is built
-from the tree of the branch that triggered the workflow: pushes to the
-``master`` branch publish the ``master`` tag, pushes to the ``stable-X.Y``
-branches publish the matching branch tags, and version tags publish the
-plain version number with the ``latest`` tag. The DebOps Collection and the
-Python package inside the image are the ones of that branch, so the stable
-branch images track the stable releases of the tooling.
+to the GitHub Container Registry, with a Docker Hub mirror in the upstream
+repository, by the :file:`.github/workflows/publish-docker.yml` workflow.
+The image is built from the tree of the ref that triggered the workflow:
+pushes to the ``master`` branch publish the ``master`` tag, pushes to the
+``stable-X.Y`` branches publish the matching branch tags, and version tags
+publish the plain version number with the ``latest`` tag. The DebOps
+Collection and the Python package inside the image are the ones of that
+ref, so the stable branch images track the stable releases of the tooling.
 
-The workflow also rebuilds the published images weekly, so the Debian
-security updates released between the code changes land in the images
-without waiting for a push. Most vulnerability scanner findings on the
-published images come from the Debian base image packages: Debian marks a
-package version as affected until a fixed revision is published, so the
-scanners report findings that have no fix available yet. These clear when
-Debian ships the fix and the scheduled rebuild picks it up; there is
-nothing to change in the repository for them. The packages installed from
-PyPI inside the image are tracked by the scanners as well and are kept
-current by the regular rebuilds.
+The workflow also rebuilds the ``master`` image on a weekly schedule, so
+the Debian security updates released between the code changes land in it
+without waiting for a push. The stable branch images are rebuilt when
+their branches change, or on demand through the ``workflow_dispatch``
+event. Most vulnerability scanner findings on the published images come
+from the Debian base image packages: Debian marks a package version as
+affected until a fixed revision is published, so the scanners report
+findings that have no fix available yet. These clear when Debian ships
+the fix and the next rebuild of the image picks it up. There is nothing
+to change in the repository for them. The packages installed from PyPI
+inside the image are tracked by the scanners as well and are kept current
+by the rebuilds.
 
 Verification
 ------------
