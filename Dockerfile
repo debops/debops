@@ -84,10 +84,12 @@ RUN apt-get -q update \
        man-db \
     && pip3 install --no-cache-dir --break-system-packages ansible \
     && echo "Cleaning up cache directories..." \
-    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb /root/.cache/*
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb /root/.cache/* \
+    && echo "Etc/UTC" > /etc/timezone
 
 COPY --from=builder /root/src/debops/dist /root/src/debops/dist
 COPY --from=builder /usr/local/bin/docker-entrypoint /usr/local/bin/docker-entrypoint
+COPY lib/docker/controller.yml /usr/local/share/debops/controller.yml
 
 RUN pip3 install --no-cache-dir --break-system-packages /root/src/debops/dist/pypi/debops-*.whl \
     && chmod +x /usr/local/bin/docker-entrypoint \
