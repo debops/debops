@@ -48,6 +48,11 @@ New DebOps roles
 
   .. __: https://garagehq.deuxfleurs.fr/
 
+- The :ref:`debops.garage` role is a client-side management interface for the
+  :ref:`debops.garage_server` service. It can be used to manage the access keys
+  and buckets in Garage, with credentials stored in the DebOps :file:`secret/`
+  directories and accessible by other roles.
+
 - The :ref:`debops.tls` role publishes TLS policy (protocol versions, cipher
   lists, key exchange groups and certificate requirements) from the `TLSRef`__
   guideline data as local facts under ``ansible_local.tls.*`` variables, so
