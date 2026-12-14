@@ -4,6 +4,7 @@
 
 """Tests for ``debops.core.config``."""
 
+import copy
 import json
 import logging
 import os
@@ -2352,3 +2353,520 @@ def test_the_report_names_the_file_of_a_root_level_violation(
 
     assert 'the document root is not a table' in caplog.text
     assert 'options.yaml' in caplog.text
+
+
+def test_config_get_tree_mounts_the_subtrees_under_their_paths(
+        configuration):
+    configuration._config = {"views": {"system": {"ansible": {}}}, "ssh": {}}
+
+    out = configuration.config_get_tree(["views.system", "ssh"])
+
+    assert yaml.safe_load(out) == {
+        "views": {"system": {"ansible": {}}},
+        "ssh": {},
+    }
+
+
+def test_config_get_tree_negation_removes_a_subtree(configuration):
+    configuration._config = {"views": {"system": {}, "prod": {}}}
+
+    out = configuration.config_get_tree(["views", "!views.system"])
+
+    assert yaml.safe_load(out) == {"prod": {}}
+
+
+def test_config_get_tree_negation_of_an_absent_subtree_is_a_no_op(
+        configuration):
+    configuration._config = {"views": {"system": {}}}
+
+    out = configuration.config_get_tree(["views", "!views.missing"])
+
+    assert yaml.safe_load(out) == {"system": {}}
+
+
+def test_config_get_tree_negation_prunes_the_emptied_sections(
+        configuration):
+    configuration._config = {"views": {"system": {}}}
+
+    out = configuration.config_get_tree(["views", "!views.system"])
+
+    assert out == "{}"
+
+
+def test_config_get_tree_negation_of_a_scalar_cannot_reach_inside(
+        configuration):
+    configuration._config = {"project": {"view": "system"}}
+
+    out = configuration.config_get_tree(["project", "!project.view.system"])
+
+    assert yaml.safe_load(out) == {"view": "system"}
+
+
+def test_config_get_tree_negation_only_when_the_subtree_is_present(
+        configuration):
+    configuration._config = {"views": {"system": {}}}
+
+    out = configuration.config_get_tree(
+        ["views.system", "!views.system"])
+
+    assert out == "{}"
+
+
+def test_config_get_tree_processes_the_paths_left_to_right(configuration):
+    configuration._config = {"views": {"system": {"a": 1}, "prod": {}}}
+
+    out = configuration.config_get_tree(
+        ["views.system", "!views.prod", "views.prod"])
+
+    expected = {"views": {"system": {"a": 1}, "prod": {}}}
+    assert yaml.safe_load(out) == expected
+
+
+def test_config_get_tree_overlapping_paths_union(configuration):
+    configuration._config = {"views": {"system": {"a": 1}}}
+
+    out = configuration.config_get_tree(["views", "views.system"])
+
+    assert yaml.safe_load(out) == {"views": {"system": {"a": 1}}}
+
+
+def test_config_get_tree_raises_for_an_unknown_positive_path(
+        configuration):
+    configuration._config = {"views": {"system": {}}}
+
+    with pytest.raises(OptionNotFoundError):
+        configuration.config_get_tree(["views", "views.missing"])
+
+
+def test_config_get_tree_keeps_a_single_path_unmounted(configuration):
+    configuration._config = {
+        "views": {"system": {
+            "ansible": {"defaults": {"inventory": "hosts"}}}}}
+
+    out = configuration.config_get_tree(["views.system.ansible"])
+
+    assert yaml.safe_load(out) == {"defaults": {"inventory": "hosts"}}
+
+
+def test_config_get_tree_matches_the_config_get_rendering_of_one_path(
+        configuration):
+    configuration._config = {"syslog": {"level": "NOTICE"}}
+
+    for fmt in ["yaml", "json", "toml", "unix"]:
+        assert configuration.config_get_tree(
+            ["syslog.level"], format=fmt) == configuration.config_get(
+                "syslog.level", format=fmt)
+
+
+def test_config_get_tree_root_mounts_a_single_path(configuration):
+    configuration._config = {"syslog": {"level": "NOTICE"}}
+
+    out = configuration.config_get_tree(["syslog.level"], root=True)
+
+    assert yaml.safe_load(out) == {"syslog": {"level": "NOTICE"}}
+
+
+def test_config_get_tree_lists_the_keys_of_the_document(configuration):
+    configuration._config = {"views": {"system": {}}, "ssh": {}}
+
+    out = configuration.config_get_tree(
+        ["views.system", "ssh"], keys=True, format="unix")
+
+    assert out == "ssh\nviews"
+
+
+def test_config_get_tree_renders_the_unix_format_from_the_root(
+        configuration):
+    configuration._config = {"views": {"system": {"a": 1}}, "b": True}
+
+    out = configuration.config_get_tree(
+        ["views.system", "b"], format="unix")
+
+    assert out == "b=true\nviews.system.a=1"
+
+
+def test_config_get_tree_show_origin_renders_the_included_subtrees(
+        configuration):
+    configuration._config = {"views": {"system": {"a": 1}, "prod": {}}}
+    configuration._layers = [
+        ("project", "10-x.yml",
+         {"views": {"system": {"a": 1}, "prod": {}}}),
+    ]
+
+    out = configuration.config_get_tree(
+        ["views", "!views.system"], show_scope=True)
+
+    assert out.splitlines() == ["project\tviews.prod={}"]
+
+
+def test_config_get_tree_show_origin_skips_the_negated_subtrees(
+        configuration):
+    configuration._config = {"views": {"system": {"a": 1}}}
+
+    out = configuration.config_get_tree(
+        ["views", "!views.system"], show_origin=True)
+
+    assert out is None
+
+
+def test_config_get_tree_keeps_the_raw_tree_untouched_by_the_negations(
+        configuration):
+    configuration._config = {"views": {"system": {"a": 1}}}
+
+    configuration.config_get_tree(["views", "!views.system"])
+
+    assert configuration.raw["views"]["system"]["a"] == 1
+
+
+def test_config_get_tree_formats_a_document_in_every_style(configuration):
+    configuration._config = {"views": {"system": {"a": 1}}, "b": True}
+
+    assert configuration.config_get_tree(
+        ["views.system", "b"], format="json") == json.dumps(
+            {"views": {"system": {"a": 1}}, "b": True},
+            sort_keys=True, indent=2)
+    assert "b = true" in configuration.config_get_tree(
+        ["views.system", "b"], format="toml")
+
+
+def test_the_pattern_expands_between_the_specific_layers(configuration):
+    """A specific subtree which loads after a pattern overrides the
+    expansion with its own options: the pattern ranks at its own
+    position in the merge order, the later file at a later one."""
+    configuration._layers = [
+        ("project", "10-view.yml", {"views": {"system": {"a": 1}}}),
+        ("project", "20-fragment.yml", {"views": {"*": {"a": 2}}}),
+        ("project", "30-view.yml", {"views": {"system": {"a": 3}}}),
+    ]
+
+    assert configuration.view("system") == {"a": 3}
+
+
+def test_the_pattern_overrides_the_subtree_which_precedes_it(
+        configuration):
+    configuration._layers = [
+        ("project", "10-view.yml", {"views": {"system": {"a": 1}}}),
+        ("project", "20-fragment.yml", {"views": {"*": {"a": 2}}}),
+        ("project", "30-view.yml", {"views": {"prod": {"a": 3}}}),
+    ]
+
+    assert configuration.view("system") == {"a": 2}
+    assert configuration.view("prod") == {"a": 3}
+
+
+def test_the_later_pattern_overrides_the_earlier_one(configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {}}}),
+        ("system", "10-policy.yml", {"views": {"*": {"a": 1}}}),
+        ("project", "20-fragment.yml", {"views": {"*": {"a": 2}}}),
+    ]
+
+    assert configuration.view("system") == {"a": 2}
+
+
+def test_the_pattern_of_an_earlier_scope_fills_the_later_views(
+        configuration):
+    configuration._layers = [
+        ("system", "/etc/debops/conf.d/10-policy.yml",
+         {"views": {"*": {"a": 1, "b": 2}}}),
+        ("project", "20-view.yml",
+         {"views": {"system": {"b": 3, "c": 4}}}),
+    ]
+
+    assert configuration.view("system") == {"a": 1, "b": 3, "c": 4}
+
+
+def test_the_view_accessor_resolves_the_pattern(configuration):
+    configuration._layers = [
+        ("defaults", "defaults",
+         {"views": {"system": {"ansible": {
+             "defaults": {"inventory": "hosts"}}}}}),
+        ("project", "20-fragment.yml",
+         {"views": {"*": {"ansible": {
+             "defaults": {"callbacks_enabled": "timer"}}}}}),
+    ]
+
+    assert configuration.view("system") == {
+        "ansible": {"defaults": {"inventory": "hosts",
+                                 "callbacks_enabled": "timer"}}}
+
+
+def test_the_nested_patterns_expand_into_their_siblings(configuration):
+    configuration._layers = [
+        ("defaults", "defaults",
+         {"views": {"system": {"ansible": {
+             "defaults": {"inventory": "hosts"}}}}}),
+        ("project", "20-fragment.yml",
+         {"views": {"*": {"ansible": {
+             "*": {"connection": "ssh"}}}}}),
+    ]
+
+    assert configuration.view("system") == {
+        "ansible": {"defaults": {"inventory": "hosts",
+                                 "connection": "ssh"}}}
+
+
+def test_the_pattern_lists_combine_with_the_view_lists(configuration):
+    configuration._layers = [
+        ("project", "10-view.yml",
+         {"views": {"system": {"list": ["a"]}}}),
+        ("project", "20-fragment.yml",
+         {"views": {"*": {"list": ["b"]}}}),
+    ]
+
+    assert configuration.view("system") == {"list": ["a", "b"]}
+
+
+def test_a_pattern_without_the_siblings_defines_nothing(configuration):
+    configuration._layers = [
+        ("project", "20-fragment.yml", {"views": {"*": {"a": 1}}}),
+    ]
+
+    assert configuration.view_names() == []
+    assert configuration.config_get("views") == "{}"
+
+
+def test_view_names_skip_the_pattern_keys(configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {}}}),
+        ("project", "20-fragment.yml", {"views": {"*": {"a": 1}}}),
+        ("project", "30-view.yml", {"views": {"prod": {}}}),
+    ]
+
+    assert configuration.view_names() == ["system", "prod"]
+
+
+def test_the_view_accessor_raises_for_an_undefined_view(configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {}}}),
+    ]
+
+    with pytest.raises(KeyError):
+        configuration.view("missing")
+
+
+def test_the_resolver_ignores_a_root_level_pattern(configuration):
+    configuration._layers = [
+        ("project", "10-root.yml",
+         {"*": {"views": {"system": {}}}}),
+        ("project", "20-view.yml", {"views": {"prod": {}}}),
+    ]
+
+    assert configuration.view_names() == ["prod"]
+
+
+def test_config_get_reads_the_pattern_provided_options(configuration):
+    configuration._layers = [
+        ("defaults", "defaults",
+         {"views": {"system": {"ansible": {
+             "defaults": {"inventory": "hosts"}}}}}),
+        ("project", "20-fragment.yml",
+         {"views": {"*": {"ansible": {
+             "defaults": {"callbacks_enabled": "timer"}}}}}),
+    ]
+
+    assert configuration.config_get(
+        "views.system.ansible.defaults.callbacks_enabled") == "timer"
+
+
+def test_config_get_raw_renders_the_patterns(configuration):
+    configuration._config = {
+        "views": {"system": {"ansible": {
+            "defaults": {"inventory": "hosts"}}},
+                  "*": {"ansible": {
+                      "defaults": {"callbacks_enabled": "timer"}}}}}
+    configuration._layers = [
+        ("defaults", "defaults",
+         {"views": {"system": {"ansible": {
+             "defaults": {"inventory": "hosts"}}}}}),
+        ("project", "20-fragment.yml",
+         {"views": {"*": {"ansible": {
+             "defaults": {"callbacks_enabled": "timer"}}}}}),
+    ]
+
+    with pytest.raises(OptionNotFoundError):
+        configuration.config_get(
+            "views.system.ansible.defaults.callbacks_enabled", raw=True)
+
+    out = configuration.config_get("views", raw=True)
+    assert "'*'" in out
+    assert "callbacks_enabled" in out
+
+
+def test_the_origin_names_the_file_which_carries_the_pattern(
+        configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {"a": 1}}}),
+        ("project", "20-fragment.yml", {"views": {"*": {"b": 2}}}),
+    ]
+
+    lines = configuration.config_get("views", show_origin=True)
+
+    assert "defaults\tviews.system.a=1" in lines
+    assert "20-fragment.yml\tviews.system.b=2" in lines
+
+
+def test_the_resolution_picks_the_layers_up_as_they_merge(configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {"a": 1}}}),
+    ]
+    assert configuration.view("system") == {"a": 1}
+
+    configuration.merge({"views": {"*": {"a": 2}}},
+                        scope="project", origin="20-fragment.yml")
+
+    assert configuration.view("system") == {"a": 2}
+
+
+def test_config_get_tree_filters_the_resolved_tree(configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {"a": 1}}}),
+        ("project", "20-fragment.yml", {"views": {"*": {"b": 2}}}),
+    ]
+
+    out = configuration.config_get_tree(
+        ["views.system", "!views.system.b"])
+
+    assert yaml.safe_load(out) == {"a": 1}
+
+
+def test_the_schema_accepts_a_pattern_under_a_closed_subtree(
+        configuration, caplog):
+    configuration._config = {"binaries": {"ansible": "ansible",
+                                          "*": {"binary": "x"}}}
+    configuration._layers = [
+        ("project", "10-x.yml",
+         {"binaries": {"ansible": "ansible", "*": {"binary": "x"}}}),
+    ]
+
+    with caplog.at_level(logging.WARNING):
+        configuration._validated("10-x.yml", configuration._config)
+
+    assert caplog.text == ""
+
+
+def test_the_schema_reports_a_root_level_pattern(configuration, caplog):
+    configuration._config = {"*": {"views": {}}}
+    configuration._layers = [
+        ("project", "10-x.yml", {"*": {"views": {}}}),
+    ]
+
+    with caplog.at_level(logging.WARNING):
+        configuration._validated("10-x.yml", configuration._config)
+
+    assert "unknown option '*'" in caplog.text
+
+
+def test_the_schema_drops_a_pattern_which_is_not_a_section(
+        configuration, caplog):
+    data = {"views": {"system": {}, "*": "pattern"}}
+
+    with caplog.at_level(logging.WARNING):
+        configuration._validated("10-x.yml", data)
+
+    assert "'*' pattern 'views.*' must define a section" in caplog.text
+    assert data == {"views": {"system": {}}}
+
+
+def test_an_environment_wildcard_reaches_the_resolved_tree(
+        configuration, monkeypatch):
+    configuration._layers = [
+        ("defaults", "defaults",
+         {"views": {"system": {"ansible": {
+             "defaults": {"inventory": "hosts"}}}}}),
+    ]
+    monkeypatch.setitem(
+        os.environ, "DEBOPS_CONFIG__VIEWS__*__ANSIBLE__DEFAULTS__"
+                    "CALLBACKS_ENABLED", "timer")
+
+    configuration.apply_env_overrides()
+
+    assert configuration.view("system") == {
+        "ansible": {"defaults": {"inventory": "hosts",
+                                 "callbacks_enabled": "timer"}}}
+
+
+def test_an_environment_wildcard_folds_last(configuration):
+    configuration._layers = [
+        ("defaults", "defaults",
+         {"views": {"system": {"a": 1}}}),
+        ("project", "20-view.yml", {"views": {"system": {"a": 2}}}),
+        ("override", "DEBOPS_CONFIG__VIEWS__*__A",
+         {"views": {"*": {"a": 3}}}),
+    ]
+
+    assert configuration.view("system") == {"a": 3}
+
+
+def test_the_env_reapplication_folds_the_wildcard_idempotently(
+        configuration):
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {"a": 1}}}),
+        ("override", "DEBOPS_CONFIG__VIEWS__*__A",
+         {"views": {"*": {"a": 2}}}),
+    ]
+
+    # The project directory re-applies the environment overrides after
+    # its own files are merged: the wildcard records twice and the
+    # effective position stays last
+    configuration._layers.append(
+        ("override", "DEBOPS_CONFIG__VIEWS__*__A",
+         copy.deepcopy({"views": {"*": {"a": 2}}})))
+
+    assert configuration.view("system") == {"a": 2}
+
+
+def test_config_set_writes_a_literal_pattern_key(configuration, monkeypatch,
+                                                 tmp_path):
+    from debops.core.exceptions import OptionNotFoundError
+    configuration._config = {"views": {"system": {}}}
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {}}}),
+    ]
+
+    configuration.config_set("views.*.ansible.defaults.custom_foo", "x")
+
+    pattern_value = configuration._config["views"]["*"]["ansible"][
+        "defaults"]["custom_foo"]
+    assert pattern_value == "x"
+
+
+def test_the_named_view_of_a_file_beats_its_wildcard(configuration):
+    """The options which a file defines for a named sibling win over
+    the wildcards of the same file."""
+    configuration._layers = [
+        ("project", "one-file.yml",
+         {"views": {"system": {"a": "own"}, "*": {"a": "wildcard"}}}),
+    ]
+
+    assert configuration.view("system") == {"a": "own"}
+
+
+def test_the_origin_names_the_file_for_the_options_its_wildcard_provides(
+        configuration):
+    """One file which carries both the view and the wildcard: the
+    options which only the file's wildcard provides report that
+    file."""
+    configuration._layers = [
+        ("project", "one-file.yml",
+         {"views": {"system": {"special": "x"},
+                    "*": {"ansible": {"defaults": {
+                        "callbacks_enabled": "timer"}}}}}),
+    ]
+
+    lines = configuration.config_get("views.system", show_origin=True)
+
+    assert "one-file.yml\tviews.system.ansible.defaults." \
+           "callbacks_enabled=timer" in lines
+    assert "one-file.yml\tviews.system.special=x" in lines
+
+
+def test_config_get_tree_of_negations_only_renders_an_empty_document(
+        configuration):
+    """A request which carries negations only starts from an empty
+    document: the negations remove what is not there."""
+    configuration._layers = [
+        ("defaults", "defaults", {"views": {"system": {"a": 1}}}),
+    ]
+
+    assert configuration.config_get_tree(["!views.system"]) == "{}"

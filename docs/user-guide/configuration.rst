@@ -111,6 +111,32 @@ runtime. When a setting does not take effect, this output names the
 winner. The ``debops config list`` command shows the same information
 from the other side: the files and the overrides which were read.
 
+Several keys render as one document. Each key adds its subtree under
+its full path from the root of the configuration tree, so subtrees of
+different levels do not mangle together::
+
+  alice@controller:~$ debops config get views.system ssh
+
+A document which holds one subtree renders directly, without the full
+path, the way the single-key output does.
+
+A key prefixed with ``!`` removes its subtree from the rendered
+document. The keys are processed left to right: each key adds its
+subtree, the negated keys remove theirs. The interactive shells
+expand an unquoted exclamation mark as history substitution, and the
+command stops with ``event not found`` before DebOps runs. Quote the
+negated key, as the example shows::
+
+  alice@controller:~$ debops config get views '!views.system'
+
+Negating a subtree which the document does not hold changes nothing,
+and an unknown negated key is not an error. An unknown key is an
+error, so a mistyped name stops the command. The negation operates on
+the effective configuration: an option which only a wildcard key
+provides (see below) is removed by its path like any other. The
+``--raw`` option prints the configuration as written instead, with
+the wildcard keys unexpanded.
+
 
 Changing the configuration
 --------------------------
@@ -176,6 +202,55 @@ Options unknown to DebOps are refused, with a pointer to the ``custom``
 section described below.
 
 
+Wildcard keys
+-------------
+
+A configuration file can define a shared subtree once and let it apply
+to its siblings. A key named ``*`` is a wildcard: it expands into every
+sibling at its level, at the position where the file defines it.
+Wildcards are allowed at every level of the configuration tree except
+the root. The root defines no siblings to expand into, and
+:command:`debops config check` reports a wildcard there as an unknown
+option.
+
+For example, a project directory can carry the run log options of
+every view in one file, :file:`.debops/conf.d/views-runlog.yml`::
+
+  views:
+    '*':
+      ansible:
+        defaults:
+          callbacks_enabled: 'timer'
+
+The file name sorts after every :file:`view-<name>-*.toml` drop-in, so
+the wildcard reaches the views which exist and the views which a later
+file defines.
+
+The expansion follows the merge order of the files:
+
+- The options which a file defines for a named sibling win over the
+  wildcards of the same file.
+- A file which loads later can override the expansion with its own
+  values. A later wildcard overrides the options of the earlier
+  files.
+- A wildcard in an earlier scope, for example
+  :file:`/etc/debops/conf.d/`, fills the views which the project
+  configuration defines later. The view's own options win over it.
+
+The contents of a wildcard are data, not options: the schema never
+sees them. A wildcard must define a section, and
+:command:`debops config check` drops one which does not.
+
+The commands which enumerate the views skip the wildcard: a ``*`` key
+names no view. The :command:`debops config get` output shows the
+effective configuration with the wildcards expanded, and the
+``--raw`` option prints the written configuration. The origin output
+names the file which carries the wildcard for the options which only
+a wildcard provides. The ``debops config set`` command addresses
+paths literally: a set on a ``views.*`` path writes a ``*`` key and
+never expands it.
+
+
 Overriding options from the environment
 ---------------------------------------
 
@@ -202,6 +277,16 @@ Overrides apply above every configuration file. They are meant for a
 single invocation, a CI job or a container, not for permanent changes.
 The :command:`debops config list` command lists the overrides which are
 in effect.
+
+The path segments can name a wildcard: a ``*`` segment overrides the
+option of every sibling, for example every infrastructure view::
+
+  alice@controller:~$ env 'DEBOPS_CONFIG__VIEWS__*__ANSIBLE__DEFAULTS__CALLBACKS_ENABLED=timer' debops run site.yml
+
+The shell treats an unquoted asterisk as a glob: it may expand into a
+file name, or fail the command when nothing matches. An assignment
+whose name carries one is not a valid identifier. Quote the whole
+argument, as the example shows.
 
 
 Custom options

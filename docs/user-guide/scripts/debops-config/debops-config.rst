@@ -59,14 +59,27 @@ Options
   then the option and its value joined by ``=``. When combined with
   ``--show-origin``, the scope column comes first.
 
+``--raw``
+  Render the configuration as written: the ``*`` wildcard keys stay
+  unexpanded. Without the option, the output shows the effective
+  configuration with the wildcards expanded.
+
 ``-v, --verbose``
   Increase output verbosity. More letters means higher verbosity.
 
 ``key``
   Name of the configuration option key to return. Subkeys are specified using
   dot (``.``) as a separator. If not specified, entire configuration tree will
-  be returned by default. Multiple keys may be specified, they will be returned
-  in order of appearance.
+  be returned by default.
+
+  Several keys render as one document: each key adds its subtree under its
+  full path from the root of the configuration tree. A document which holds
+  one subtree renders directly, without the full path. A key prefixed with
+  ``!`` removes its subtree from the rendered document. The interactive
+  shells expand an unquoted exclamation mark as history substitution, so
+  quote the negated key on the command line. Negating a subtree
+  which the document does not hold changes nothing, and an unknown negated
+  key is not an error. An unknown key is an error.
 
 Examples
 ~~~~~~~~
@@ -88,6 +101,12 @@ Display the "system view" configuration options in TOML format:
 .. code-block:: shell
 
    debops config get --format toml views.system
+
+Print the ``views`` subtree without the ``views.system`` view:
+
+.. code-block:: shell
+
+   debops config get views '!views.system'
 
 Use :command:`jq` command to parse the DebOps configuration and extract path to
 the Ansible inventory:

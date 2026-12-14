@@ -1707,13 +1707,9 @@ class Interpreter(object):
             sys.exit(1)
 
         if args.key:
-            for option_name in args.key:
-                try:
-                    output = self.config.config_get(
-                        option_name, format=args.format, keys=args.keys,
-                        root=args.root, show_origin=args.show_origin,
-                        show_scope=args.show_scope)
-                except OptionNotFoundError:
+            if len(args.key) > 1 or any(name.startswith('!')
+                                        for name in args.key):
+                def report_absent(errmsg):
                     # An undefined option is reported as an empty JSON
                     # object and a non-zero exit code; the other
                     # formats name the option -- a silent exit would
@@ -1721,10 +1717,38 @@ class Interpreter(object):
                     if args.format == 'json':
                         print('{}')
                     else:
+                        print_error(errmsg)
+                    sys.exit(1)
+
+                try:
+                    output = self.config.config_get_tree(
+                        args.key, format=args.format, keys=args.keys,
+                        root=args.root, show_origin=args.show_origin,
+                        show_scope=args.show_scope, raw=args.raw)
+                except OptionNotFoundError as errmsg:
+                    report_absent(errmsg)
+                except ValueError as errmsg:
+                    print_error(errmsg)
+                    sys.exit(1)
+                if output is not None:
+                    print(output)
+            else:
+                def report_absent():
+                    if args.format == 'json':
+                        print('{}')
+                    else:
                         print_error(
                             "The option '{}' is not defined in the "
-                            'configuration'.format(option_name))
+                            'configuration'.format(args.key[0]))
                     sys.exit(1)
+
+                try:
+                    output = self.config.config_get(
+                        args.key[0], format=args.format, keys=args.keys,
+                        root=args.root, show_origin=args.show_origin,
+                        show_scope=args.show_scope, raw=args.raw)
+                except OptionNotFoundError:
+                    report_absent()
                 except ValueError as errmsg:
                     print_error(errmsg)
                     sys.exit(1)
@@ -1735,7 +1759,7 @@ class Interpreter(object):
                 output = self.config.config_get(
                     '.', format=args.format, keys=args.keys,
                     root=args.root, show_origin=args.show_origin,
-                    show_scope=args.show_scope)
+                    show_scope=args.show_scope, raw=args.raw)
             except ValueError as errmsg:
                 print_error(errmsg)
                 sys.exit(1)

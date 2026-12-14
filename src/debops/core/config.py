@@ -161,6 +161,53 @@ def _prune_empty(data, segments):
         del parent[segments[depth - 1]]
 
 
+def _mount_tree(segments, value):
+    """Nest the value under the path of the segments.
+
+    The subtrees of a multi-path configuration query mount under
+    their full path from the root of the configuration tree, so the
+    rendered document shows where in the tree each of them is
+    defined."""
+    for segment in reversed(segments):
+        value = {segment: value}
+    return value
+
+
+def _strip_patterns(data, top=True):
+    """Copy the data with the '*' pattern keys of the inner levels
+    removed.
+
+    The root keeps its '*' key: the root defines no siblings a
+    pattern could expand into, and the schema reports the key as the
+    unknown option it is."""
+    if isinstance(data, dict):
+        return {key: _strip_patterns(value, False)
+                for key, value in data.items()
+                if top or key != '*'}
+    if isinstance(data, list):
+        return [_strip_patterns(value, False) for value in data]
+    return data
+
+
+def _layer_provides(node, leaf_path):
+    """Check whether one layer's data provides the leaf path.
+
+    The layer provides the leaf through the concrete siblings it
+    defines and through the '*' patterns which cover them: at each
+    level, the path descends into the named sibling when the layer
+    defines it, and into the level's '*' pattern, which covers the
+    sibling without naming it. The wildcards reach the leaves which
+    only the pattern of the layer provides."""
+    if not leaf_path:
+        return True
+    if not isinstance(node, dict):
+        return False
+    element, rest = leaf_path[0], leaf_path[1:]
+    if element in node and _layer_provides(node[element], rest):
+        return True
+    return '*' in node and _layer_provides(node['*'], rest)
+
+
 def _render_value(value):
     """Render one scalar value in the assignment notation of the unix
     format: strings raw, the other JSON types through 'json.dumps', so
@@ -209,7 +256,10 @@ def _resolve_schema_node(schema, segments):
     None when the path cannot name a configuration option, or the
     _UNTYPED marker when the path enters a section which the schema
     leaves open.
-    """
+
+    A '*' segment resolves structurally at every level: the pattern
+    names no option, its content is data, and the paths below it are
+    untyped."""
     node = schema
     for segment in segments:
         if not isinstance(node, dict):
@@ -217,6 +267,8 @@ def _resolve_schema_node(schema, segments):
         if node.get('type') not in (None, 'object'):
             # The path descends past a scalar option
             return None
+        if segment == '*':
+            return _UNTYPED
         properties = node.get('properties', {})
         if segment in properties:
             node = properties[segment]
@@ -301,6 +353,7 @@ class Configuration(object):
         self._violations = []
         self._layers = []
         self._config = {}
+        self._resolved_tree = None
         self._config_files = []
         self._schema_source = 'debops'
         self._schema_instance = None
@@ -423,6 +476,140 @@ class Configuration(object):
     @property
     def raw(self):
         return self._config
+
+    def view(self, name):
+        """Return the resolved configuration of one view.
+
+        The view's own configuration and every '*' pattern the layers
+        define at the 'views' level fold into the returned subtree,
+        the patterns expanding at their own position in the merge
+        order. The raw tree keeps the patterns; this accessor resolves
+        them. Raises KeyError when the view is not defined, the same
+        way the raw tree does. The returned subtree is shared with
+        the cached resolved tree; treat it as read-only."""
+        return self._resolved()['views'][name]
+
+    def view_names(self):
+        """Return the names of the views the configuration defines.
+
+        The '*' pattern keys of the 'views' level name no view: they
+        expand into the concrete ones, so the enumeration skips
+        them."""
+        return list(self._resolved().get('views', {}).keys())
+
+    def _resolved(self):
+        """Return the resolved configuration tree.
+
+        The tree folds the recorded layers with the expansion of the
+        '*' pattern keys at their own position in the merge order; the
+        raw tree keeps the patterns. The resolution builds once and
+        caches: the layers change only through '_record_layer', which
+        resets the cache. A configuration which records no layers --
+        the tree was set as a whole -- has the written tree as the
+        resolved one."""
+        if not self._layers:
+            return self._config
+        if self._resolved_tree is None:
+            self._resolved_tree = self._fold_entries(
+                self._level_entries(()), patterns=False)
+        return self._resolved_tree
+
+    def _level_entries(self, segments):
+        """Collect the entries which reach the level at the path.
+
+        Returns the ordered (layer_position, kind, content) tuples:
+        the content every layer defines at the path, and the '*'
+        pattern values of the parent level, which expand into every
+        sibling of the path. Within one layer, the pattern ranks
+        before the layer's own content."""
+        entries = []
+        for position, (scope, origin, layer) in enumerate(self._layers):
+            node = layer
+            found = True
+            for segment in segments:
+                if not isinstance(node, dict) or segment not in node:
+                    found = False
+                    break
+                node = node[segment]
+            if found:
+                entries.append((position, 1, node))
+            if segments:
+                pattern = layer
+                for segment in segments[:-1]:
+                    if (not isinstance(pattern, dict)
+                            or segment not in pattern):
+                        pattern = None
+                        break
+                    pattern = pattern[segment]
+                if isinstance(pattern, dict) and '*' in pattern:
+                    entries.append((position, 0, pattern['*']))
+        entries.sort(key=lambda entry: (entry[0], entry[1]))
+        return entries
+
+    def _fold_entries(self, entries, patterns=True):
+        """Fold the ordered entries into the resolved node.
+
+        The entries carry (layer_position, kind, content): kind 0
+        marks the content which arrived through the expansion of a
+        '*' pattern, kind 1 the content the layer itself defines. The
+        kinds order the entries within one layer, which makes the
+        concrete content of a layer rank above the patterns of the
+        same layer, and the patterns of a later layer rank above the
+        concrete content of an earlier one.
+
+        The '*' keys of the entries are the patterns of the level
+        below: they expand into every sibling of it, and the deeper
+        levels resolve recursively with the same ordering. The root
+        call passes 'patterns=False': a '*' key at the root names no
+        option, and the schema reports it as an error."""
+        if not entries:
+            return {}
+        last = entries[-1][2]
+
+        def same_type(value):
+            if isinstance(last, dict):
+                return isinstance(value, dict)
+            if isinstance(last, list):
+                return isinstance(value, list)
+            return not isinstance(value, (dict, list))
+
+        # A value of another type which loads later replaces the
+        # sections before it: only the trailing run of entries of
+        # the last type is folded
+        tail = []
+        for entry in reversed(entries):
+            if not same_type(entry[2]):
+                break
+            tail.append(entry)
+        tail.reverse()
+        if not isinstance(last, dict):
+            # A scalar or a list defines the value: the later values
+            # win, the lists combine without repeating the entries
+            value = None
+            for _, _, content in tail:
+                if isinstance(value, list) and isinstance(content, list):
+                    value = value + [entry for entry in content
+                                     if entry not in value]
+                else:
+                    value = content
+            return value
+        children = {}
+        for position, kind, content in tail:
+            if not isinstance(content, dict):
+                continue
+            for name, value in content.items():
+                children.setdefault(name, []).append(
+                    (position, 0 if name == '*' else kind, value))
+        resolved = {}
+        for name, child_entries in children.items():
+            if name == '*':
+                continue
+            expanded = list(child_entries)
+            if patterns:
+                expanded.extend(children.get('*', []))
+            expanded.sort(key=lambda entry: (entry[0], entry[1]))
+            resolved[name] = self._fold_entries(expanded)
+        return resolved
 
     def get_env(self, key):
         """Return the value of an environment variable.
@@ -601,8 +788,7 @@ class Configuration(object):
                 continue
             override = self._merge_override(
                 segments, self._expand_env_vars(option_value))
-            self._layers.append(('override', name,
-                                 copy.deepcopy(override)))
+            self._record_layer('override', name, override)
             if name not in self._env_overrides:
                 self._env_overrides.append(name)
 
@@ -1151,8 +1337,7 @@ class Configuration(object):
                     raise ValueError('{}: {}'.format(
                         _dotted(segments), errors[0].message))
         merged = self._merge_override(segments, option_value)
-        self._layers.append(('override', 'config_set',
-                             copy.deepcopy(merged)))
+        self._record_layer('override', 'config_set', merged)
 
     def _validated(self, path, data):
         """Validate a parsed configuration file against the schema.
@@ -1164,6 +1349,10 @@ class Configuration(object):
         DebOps reads it, and dropping it would break the scripts and
         integrations which do. An option violated inside an array is
         dropped whole, with the offending element named in the warning.
+
+        The '*' pattern keys of the inner levels are data, not
+        options: the schema validates the configuration without them,
+        and the pattern values are checked structurally only.
         """
         if not isinstance(data, dict):
             if data is not None:
@@ -1176,12 +1365,37 @@ class Configuration(object):
         validator = self._schema()
         if validator is None:
             return data
-        # The errors are collected before any option is dropped: the
-        # validator walks the data lazily, and dropping an option while
-        # it is being validated would desynchronize the walk
-        for error in list(validator.iter_errors(data)):
+        self._validated_patterns(path, data)
+        for error in list(validator.iter_errors(_strip_patterns(data))):
             self._report_violation(path, data, error)
         return data
+
+    def _validated_patterns(self, path, data):
+        """Report the structural violations of the '*' pattern keys.
+
+        A pattern must define a section, because its value expands
+        into every sibling of its level; a pattern of another type is
+        dropped. The root of the configuration is closed: a '*' key
+        there names an unknown option, which the schema reports."""
+        def walk(node, segments):
+            if not isinstance(node, dict):
+                return
+            for key in list(node):
+                value = node[key]
+                if key == '*':
+                    if segments and not isinstance(value, dict):
+                        self._record_violation(
+                            'pattern', path, _dotted(segments + ['*']),
+                            True,
+                            "the '*' pattern '{}' must define a "
+                            'section: its value expands into every '
+                            'sibling of its level'.format(
+                                _dotted(segments + ['*'])))
+                        del node[key]
+                    continue
+                walk(value, segments + [key])
+
+        walk(data, [])
 
     def _record_violation(self, kind, path, option, dropped, message):
         """Record a configuration violation and report it.
@@ -1207,9 +1421,11 @@ class Configuration(object):
         the data is recorded as a deep copy, because the merged tree
         shares the objects of the merged data and the later merges
         would otherwise modify the recorded layers in place, changing
-        the origins they report.
+        the origins they report. The resolved tree builds from the
+        layers, so the recording resets its cache.
         """
         self._layers.append((scope, origin, copy.deepcopy(data)))
+        self._resolved_tree = None
         return data
 
     def _schema(self):
@@ -1399,20 +1615,24 @@ class Configuration(object):
                 lines.append(relative_file.replace(relative_root, '', 1))
         return lines
 
-    def config_origins(self, key):
+    def config_origins(self, key, raw=False):
         """Return the origin of every option under a configuration path.
 
         Returns a list of (dotted_path, scope, origin, value) tuples,
-        one for each leaf option found under the path in the final
+        one for each leaf option found under the path in the
         configuration tree. The scope and the origin name the
         configuration layer which last set the option: the packaged
         defaults, a configuration file of one of the layers, the
         runtime state of the project or an environment override.
 
+        An option which only a '*' pattern provides reports the file
+        which carries the pattern as its origin. With 'raw' set, the
+        origins report the written tree with the patterns instead.
+
         Raises OptionNotFoundError when the option is not defined.
         """
         key_path = list(filter(None, key.split('.'))) if key != '.' else []
-        node = self._config
+        node = self._config if raw else self._resolved()
         try:
             for element in key_path:
                 node = node[element]
@@ -1423,25 +1643,49 @@ class Configuration(object):
 
         leaves = []
         _config_leaves(key_path, node, leaves)
+        return self._leaf_origins(leaves)
+
+    def _leaf_origins(self, leaves):
+        """Return the last configuration layer which defines each leaf.
+
+        Returns a list of (dotted_path, scope, origin, value) tuples,
+        one per leaf: the scope and the origin name the last
+        configuration layer which provides the leaf, through the
+        concrete subtrees it defines or through the '*' patterns
+        which cover them."""
         origins = []
         for leaf_path, value in leaves:
             scope = None
             origin = None
             for layer_scope, layer_origin, layer_data in self._layers:
-                layer_node = layer_data
-                found = True
-                for element in leaf_path:
-                    if (isinstance(layer_node, dict)
-                            and element in layer_node):
-                        layer_node = layer_node[element]
-                    else:
-                        found = False
-                        break
-                if found:
+                if _layer_provides(layer_data, leaf_path):
                     scope, origin = layer_scope, layer_origin
             origins.append((_dotted(leaf_path) or '.', scope, origin,
                             value))
         return origins
+
+    def _origin_lines(self, origins, show_scope, show_origin):
+        """Render the plain-text origin table of the origin tuples.
+
+        Returns the table rows, one per tuple: the columns asked for
+        separated by tabs, and the option with its value joined by '='
+        as the last column, so that values which contain whitespace
+        stay in one place."""
+        lines = []
+        for option, scope, origin, value in origins:
+            rendered = _render_assignment(value)
+            columns = []
+            if show_scope:
+                columns.append(scope or 'unknown')
+            if show_origin:
+                # The origin is rendered for a person: paths under
+                # the home directory collapse to '~', the same way
+                # 'config list' shows them. The ledger keeps the
+                # absolute paths.
+                columns.append(unexpanduser(origin or 'unknown'))
+            columns.append('='.join([option, rendered]))
+            lines.append('\t'.join(columns))
+        return lines
 
     def default_output_format(self, show_origin=False, show_scope=False):
         """Return the format which the 'config_get' method renders
@@ -1457,9 +1701,13 @@ class Configuration(object):
         return value if isinstance(value, str) and value else 'yaml'
 
     def config_get(self, key, format=None, keys=False, root=False,
-                   show_origin=False, show_scope=False):
+                   show_origin=False, show_scope=False, raw=False):
         """Return the value of a configuration option, rendered in the
         requested format.
+
+        The option reads from the resolved configuration tree, with
+        the '*' pattern keys expanded; with 'raw' set, it reads from
+        the written tree with the patterns instead.
 
         Without an explicit format, the rendering takes the
         'config.default_output' option, with 'yaml' as the fallback; the
@@ -1495,20 +1743,8 @@ class Configuration(object):
                 raise ValueError('The origin of the options is rendered '
                                  'as plain text and cannot be combined '
                                  'with other formats or options')
-            lines = []
-            for option, scope, origin, value in self.config_origins(key):
-                rendered = _render_assignment(value)
-                columns = []
-                if show_scope:
-                    columns.append(scope or 'unknown')
-                if show_origin:
-                    # The origin is rendered for a person: paths under
-                    # the home directory collapse to '~', the same way
-                    # 'config list' shows them. The ledger keeps the
-                    # absolute paths.
-                    columns.append(unexpanduser(origin or 'unknown'))
-                columns.append('='.join([option, rendered]))
-                lines.append('\t'.join(columns))
+            lines = self._origin_lines(self.config_origins(key, raw),
+                                       show_scope, show_origin)
             return '\n'.join(lines) if lines else None
         key_path = ['.']
         if key != '.':
@@ -1517,7 +1753,7 @@ class Configuration(object):
                           if segment != '.')
         key_found = True
 
-        _config = self._config
+        _config = self._config if raw else self._resolved()
         if key_path[0] != '.':
             for element in key_path:
                 try:
@@ -1548,35 +1784,165 @@ class Configuration(object):
             for element in reversed(key_path):
                 _config = {element: _config}
 
+        return self._render_option(_config, prefix, format, keys)
+
+    def _render_option(self, value, prefix, format, keys):
+        """Render one configuration value in the requested format.
+
+        The 'unix' format renders one option per line in the dotted
+        'path=value' notation of the environment overrides, with the
+        list values comma-separated and the dictionaries recursed into
+        the sub-paths under the given prefix; the structured formats
+        render the value as the format encodes it."""
         if format == 'unix':
             if keys:
                 # The subkeys render as dotted paths, one per line, so
                 # each line names a queryable option
                 lines = ['.'.join([prefix, name]) if prefix else name
-                         for name in sorted(_config)]
+                         for name in sorted(value)]
                 return '\n'.join(lines) if lines else None
-            if isinstance(_config, dict):
+            if isinstance(value, dict):
                 lines = []
-                _render_dotted(prefix, _config, lines)
+                _render_dotted(prefix, value, lines)
                 return '\n'.join(lines) if lines else None
-            return '='.join([prefix, _render_assignment(_config)])
-        if isinstance(_config, dict):
+            return '='.join([prefix, _render_assignment(value)])
+        if isinstance(value, dict):
             if format == 'yaml':
-                return _yaml_render(_config)
+                return _yaml_render(value)
             elif format == 'json':
-                return json.dumps(_config, sort_keys=True, indent=2)
+                return json.dumps(value, sort_keys=True, indent=2)
             elif format == 'toml':
-                return toml.dumps(_config).strip()
-        elif isinstance(_config, list):
+                return toml.dumps(value).strip()
+        elif isinstance(value, list):
             if format == 'yaml':
-                return _yaml_render(_config)
+                return _yaml_render(value)
             elif format in ['json', 'toml']:
-                return json.dumps(_config, sort_keys=True)
+                return json.dumps(value, sort_keys=True)
         else:
             if format == 'yaml':
-                return _yaml_render(_config)
+                return _yaml_render(value)
             elif format in ['json', 'toml']:
-                return json.dumps(_config)
+                return json.dumps(value)
+
+    def config_get_tree(self, paths, format=None, keys=False, root=False,
+                        show_origin=False, show_scope=False, raw=False):
+        """Return the value of several configuration paths, rendered in
+        the requested format.
+
+        The paths read from the resolved configuration tree, with the
+        '*' pattern keys expanded; with 'raw' set, they read from the
+        written tree with the patterns instead.
+
+        The paths are processed left to right: each path adds its
+        subtree to the rendered document, a path prefixed with '!'
+        removes its subtree from the document. A negation of a subtree
+        which the document does not hold is not an error; an unknown
+        positive path is.
+
+        With a single positive path, the subtree renders directly, the
+        way the 'config_get' method renders it, unless 'root' mounts
+        it under its full path from the root of the configuration
+        tree. With several positive paths, every subtree mounts under
+        its full path, which merges the requested subtrees into one
+        document. The dotted 'unix' rendering carries the full path on
+        every line, so the mounting does not change it.
+
+        The origin table of the 'show_origin' and 'show_scope' options
+        renders the options of the included subtrees; the negated
+        subtrees do not appear in it. This rendering cannot be
+        combined with the other formats or options.
+
+        Raises OptionNotFoundError when a positive path is not
+        defined; the clients decide how absence is presented.
+        """
+        if format is None:
+            format = self.default_output_format(show_origin, show_scope)
+        if show_origin or show_scope:
+            if format != 'unix' or keys or root:
+                raise ValueError('The origin of the options is rendered '
+                                 'as plain text and cannot be combined '
+                                 'with other formats or options')
+
+        document = {}
+        positives = []
+        for path in paths:
+            negated = path.startswith('!')
+            entry = path[1:] if negated else path
+            key_path = list(filter(None, entry.split('.')))
+            if not key_path and negated:
+                # The root of the document cannot be removed
+                continue
+            node = self._config if raw else self._resolved()
+            found = True
+            try:
+                for element in key_path:
+                    node = node[element]
+            except (KeyError, TypeError):
+                # A missing key, or a path which descends into a
+                # scalar option: both mean the option is not there
+                found = False
+            if not found:
+                if negated:
+                    continue
+                raise OptionNotFoundError(
+                    'The "' + entry + '" option is not defined in the '
+                    'DebOps configuration')
+            if negated:
+                parent = document
+                for element in key_path[:-1]:
+                    if (not isinstance(parent, dict)
+                            or element not in parent):
+                        parent = None
+                        break
+                    parent = parent[element]
+                if isinstance(parent, dict):
+                    if key_path[-1] in parent:
+                        del parent[key_path[-1]]
+                        _prune_empty(document, key_path)
+            else:
+                positives.append(key_path)
+                self._merge_dict(document, _mount_tree(
+                    key_path, copy.deepcopy(node)))
+
+        if len(positives) == 1 and not root:
+            key_path = positives[0]
+            target = document
+            for element in key_path:
+                if not isinstance(target, dict) or element not in target:
+                    # The negations removed the requested subtree
+                    target = None
+                    break
+                target = target[element]
+            prefix = '.'.join(key_path)
+            if target is None:
+                target = {}
+                leaf_root = None
+            else:
+                leaf_root = key_path
+        else:
+            target = document
+            prefix = ''
+            leaf_root = []
+
+        if show_origin or show_scope:
+            if leaf_root is None:
+                return None
+            leaves = []
+            _config_leaves(leaf_root, target, leaves)
+            lines = self._origin_lines(self._leaf_origins(leaves),
+                                       show_scope, show_origin)
+            return '\n'.join(lines) if lines else None
+
+        if keys:
+            try:
+                target = list(target.keys())
+            except AttributeError:
+                # The value is present, but we are interested in just
+                # the keys, so let's return an empty list instead of a
+                # dictionary to preserve the output type
+                target = []
+
+        return self._render_option(target, prefix, format, keys)
 
 
 def shadowing_file(managed_path, key):
