@@ -29,7 +29,7 @@
 # empty volume is left untouched, so that a project can be initialized
 # by hand:
 #
-#     debops project init src/controller
+#     debops project init --type modern src/controller
 #
 # To skip building the manual pages (faster, useful for testing):
 #
