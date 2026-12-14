@@ -41,7 +41,13 @@ FROM debian:trixie-slim AS builder
 ARG WITH_MANPAGES=1
 
 LABEL maintainer="Maciej Delmanowski <drybjed@gmail.com>" \
-      project="DebOps" homepage="https://debops.org/"
+      org.opencontainers.image.title="debops" \
+      org.opencontainers.image.description="Ansible Controller host with DebOps support" \
+      org.opencontainers.image.url="https://debops.org/" \
+      org.opencontainers.image.documentation="https://docs.debops.org/" \
+      org.opencontainers.image.source="https://github.com/debops/debops" \
+      org.opencontainers.image.licenses="GPL-3.0-or-later" \
+      org.opencontainers.image.authors="DebOps <https://debops.org/>"
 
 RUN apt-get -q update \
     && DEBIAN_FRONTEND=noninteractive apt-get \
@@ -71,7 +77,13 @@ RUN if [ "${WITH_MANPAGES}" = "1" ] ; then make man wheel-quiet ; else make whee
 FROM debian:trixie-slim
 
 LABEL maintainer="Maciej Delmanowski <drybjed@gmail.com>" \
-      project="DebOps" homepage="https://debops.org/"
+      org.opencontainers.image.title="debops" \
+      org.opencontainers.image.description="Ansible Controller host with DebOps support" \
+      org.opencontainers.image.url="https://debops.org/" \
+      org.opencontainers.image.documentation="https://docs.debops.org/" \
+      org.opencontainers.image.source="https://github.com/debops/debops" \
+      org.opencontainers.image.licenses="GPL-3.0-or-later" \
+      org.opencontainers.image.authors="DebOps <https://debops.org/>"
 
 RUN apt-get -q update \
     && DEBIAN_FRONTEND=noninteractive apt-get \
