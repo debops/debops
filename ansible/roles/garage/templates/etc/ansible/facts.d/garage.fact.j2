@@ -1,0 +1,9 @@
+{# Copyright (C) 2026 Thomas Blein <tblein-github@tblein.eu>
+ # Copyright (C) 2026 DebOps <https://debops.org/>
+ # SPDX-License-Identifier: GPL-3.0-only
+ #}
+{{ {"server": garage__server,
+    "delegate_to": (garage__delegate_to if garage__server | d() else ""),
+    "cluster_name": garage__cluster_name,
+    "s3_endpoint": garage__s3_endpoint,
+    "s3_region": garage__s3_region} | to_nice_json }}

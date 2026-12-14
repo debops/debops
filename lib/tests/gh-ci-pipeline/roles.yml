@@ -51,6 +51,53 @@
     sudo garage status
     curl --fail --silent http://127.0.0.1:3903/health
 
+# The garage role runs on the Garage node itself (local mode). The test uses
+# the key pairs generated in the project secrets for S3 requests on the
+# loopback S3 port: the read-write key uploads an object, the read-only key
+# reads it and is refused an upload.
+- name: 'garage'
+  playbook: [ 'service/garage_server', 'service/garage' ]
+  groups: [ 'debops_service_garage_server', 'debops_service_garage' ]
+  idempotency: 'advisory'
+  inventoryspec:
+    files:
+      group_vars/debops_service_garage_server/garage_server.yml: |
+        ---
+        garage_server__domain: 'example.com'
+      group_vars/debops_service_garage/garage.yml: |
+        ---
+        garage__keys:
+          - name: 'ci-test'
+          - name: 'ci-test-ro'
+        garage__buckets:
+          - name: 'ci-test'
+            keys:
+              - 'ci-test'
+              - name: 'ci-test-ro'
+                write: False
+            quota:
+              max_size: '1G'
+  post_script: |
+    set -o errexit -o nounset -o pipefail
+    grep -q '"cluster_name": "default"' /etc/ansible/facts.d/garage.fact
+    sudo garage bucket info ci-test
+    garage_key() {
+      dir="$(find . -type d -path "*/garage/clusters/default/keys/$1" | head -n 1)"
+      printf 'GK%s:%s' "$(cat "${dir}/access_key_id")" "$(cat "${dir}/secret_key")"
+    }
+    s3() {
+      user="$1"
+      shift
+      curl --silent --output /dev/null --write-out '%{http_code}' \
+           --aws-sigv4 'aws:amz:garage:s3' --user "${user}" "$@"
+    }
+    url='http://127.0.0.1:3900/ci-test/debops.txt'
+    rw="$(garage_key ci-test)"
+    ro="$(garage_key ci-test-ro)"
+    test "$(s3 "${rw}" -X PUT --data 'debops' "${url}")" = '200'
+    test "$(s3 "${ro}" "${url}")" = '200'
+    test "$(s3 "${ro}" -X PUT --data 'debops' "${url}")" = '403'
+
 - name: 'vmagent'
   playbook: 'service/vmagent'
   groups: [ 'debops_service_vmagent' ]

@@ -1,0 +1,109 @@
+---
+# Copyright (C) 2026 Thomas Blein <tblein-github@tblein.eu>
+# Copyright (C) 2026 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-only
+
+# A key definition can hold its secret, and the admin API returns the secret
+# of an existing key. The tasks loop over the key names only and read the
+# definitions and the API responses by index, so that no task result
+# contains a secret, also the ones shown without 'no_log'.
+- name: Manage Garage access keys
+  vars:
+    garage__tpl_keys: '{{ q("flattened", garage__combined_keys)
+                          | debops.debops.parse_kv_items
+                          | selectattr("state", "in", [ "present", "absent" ])
+                          | list }}'
+    garage__tpl_key: '{{ garage__tpl_keys[garage__key_index] }}'
+    garage__tpl_key_id: '{{ garage__tpl_key.access_key_id
+                            if (garage__tpl_key.access_key_id | d())
+                            else ("GK" + lookup("password", garage__secret_path
+                                                + "/keys/" + garage__tpl_key.name
+                                                + "/access_key_id chars=digits,abcdef length=24")
+                                         | lower) }}'
+    garage__tpl_secret_key: '{{ garage__tpl_key.secret_key
+                                if (garage__tpl_key.secret_key | d())
+                                else (lookup("password", garage__secret_path
+                                             + "/keys/" + garage__tpl_key.name
+                                             + "/secret_key chars=digits,abcdef length=64")
+                                      | lower) }}'
+    garage__tpl_key_info: '{{ garage__register_key_info.results[garage__key_index] }}'
+  block:
+
+    - name: Get Garage access key information
+      ansible.builtin.uri:
+        url: '{{ garage__admin_api + "/v2/GetKeyInfo?showSecretKey=true&id=" + garage__tpl_key_id }}'
+        method: 'GET'
+        headers:
+          Authorization: '{{ "Bearer " + garage__admin_token }}'
+        status_code: [ 200, 404 ]
+      loop: '{{ garage__tpl_keys | map(attribute="name") | list }}'
+      loop_control:
+        index_var: 'garage__key_index'
+      register: garage__register_key_info
+      delegate_to: '{{ garage__delegate_to }}'
+      check_mode: False
+      no_log: '{{ debops__no_log | d(True) }}'
+
+    - name: Stop when the secret of an access key differs in Garage
+      ansible.builtin.fail:
+        msg: >-
+          Garage access key {{ item }} has another secret in the cluster than
+          on the Ansible Controller. Garage cannot change the secret of an
+          existing key: create a key with a new name instead, and remove this
+          one when it is no longer used.
+      loop: '{{ garage__tpl_keys | map(attribute="name") | list }}'
+      loop_control:
+        index_var: 'garage__key_index'
+      when: garage__tpl_key.state == 'present' and garage__tpl_key_info.status == 200 and
+            garage__tpl_key_info.json.secretAccessKey != garage__tpl_secret_key
+
+    - name: Import Garage access keys
+      ansible.builtin.uri:
+        url: '{{ garage__admin_api + "/v2/ImportKey" }}'
+        method: 'POST'
+        headers:
+          Authorization: '{{ "Bearer " + garage__admin_token }}'
+        body_format: 'json'
+        body:
+          accessKeyId: '{{ garage__tpl_key_id }}'
+          secretAccessKey: '{{ garage__tpl_secret_key }}'
+          name: '{{ item }}'
+      loop: '{{ garage__tpl_keys | map(attribute="name") | list }}'
+      loop_control:
+        index_var: 'garage__key_index'
+      delegate_to: '{{ garage__delegate_to }}'
+      changed_when: True
+      when: garage__tpl_key.state == 'present' and garage__tpl_key_info.status == 404
+      no_log: '{{ debops__no_log | d(True) }}'
+
+    - name: Rename Garage access keys
+      ansible.builtin.uri:
+        url: '{{ garage__admin_api + "/v2/UpdateKey?id=" + garage__tpl_key_id }}'
+        method: 'POST'
+        headers:
+          Authorization: '{{ "Bearer " + garage__admin_token }}'
+        body_format: 'json'
+        body:
+          name: '{{ item }}'
+      loop: '{{ garage__tpl_keys | map(attribute="name") | list }}'
+      loop_control:
+        index_var: 'garage__key_index'
+      delegate_to: '{{ garage__delegate_to }}'
+      changed_when: True
+      when: garage__tpl_key.state == 'present' and garage__tpl_key_info.status == 200 and
+            garage__tpl_key_info.json.name != item
+      no_log: '{{ debops__no_log | d(True) }}'
+
+    - name: Delete Garage access keys
+      ansible.builtin.uri:
+        url: '{{ garage__admin_api + "/v2/DeleteKey?id=" + garage__tpl_key_id }}'
+        method: 'POST'
+        headers:
+          Authorization: '{{ "Bearer " + garage__admin_token }}'
+      loop: '{{ garage__tpl_keys | map(attribute="name") | list }}'
+      loop_control:
+        index_var: 'garage__key_index'
+      delegate_to: '{{ garage__delegate_to }}'
+      changed_when: True
+      when: garage__tpl_key.state == 'absent' and garage__tpl_key_info.status == 200
+      no_log: '{{ debops__no_log | d(True) }}'

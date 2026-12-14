@@ -1,0 +1,235 @@
+---
+# Copyright (C) 2026 Thomas Blein <tblein-github@tblein.eu>
+# Copyright (C) 2026 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-only
+
+# The buckets are read twice: before they are deleted or created, and after,
+# so that the quotas, the website mode and the key permissions are also
+# applied to the buckets created in this run. The API tasks use 'no_log'
+# because their arguments contain the admin token.
+- name: Manage Garage buckets
+  vars:
+    garage__tpl_buckets: '{{ q("flattened", garage__combined_buckets)
+                             | debops.debops.parse_kv_items(merge_keys=[ "keys" ])
+                             | selectattr("state", "in", [ "present", "absent" ])
+                             | list }}'
+    garage__tpl_bucket_info: '{{ garage__register_bucket_info.results[garage__bucket_index] }}'
+    garage__tpl_bucket_state: '{{ garage__register_bucket_state.results[garage__bucket_index] }}'
+    garage__tpl_quotas:
+      maxSize: '{{ (item.quota.max_size | human_to_bytes | int)
+                   if (item.quota.max_size | d()) else None }}'
+      maxObjects: '{{ (item.quota.max_objects | int)
+                      if (item.quota.max_objects | d()) else None }}'
+    garage__tpl_website_enabled: '{{ (item.website is mapping) or (item.website | d(False) | bool) }}'
+    garage__tpl_website: '{{ {"enabled": True,
+                              "indexDocument": (item.website.index_document | d("index.html")
+                                                if (item.website is mapping) else "index.html"),
+                              "errorDocument": (item.website.error_document | d(None)
+                                                if (item.website is mapping) else None)}
+                             if (garage__tpl_website_enabled | bool)
+                             else {"enabled": False} }}'
+    garage__tpl_website_config: '{{ garage__tpl_bucket_state.json.websiteConfig | d({}, True) }}'
+  block:
+
+    - name: Get Garage bucket information
+      ansible.builtin.uri:
+        url: '{{ garage__admin_api + "/v2/GetBucketInfo?globalAlias=" + (item.name | urlencode) }}'
+        method: 'GET'
+        headers:
+          Authorization: '{{ "Bearer " + garage__admin_token }}'
+        status_code: [ 200, 404 ]
+      loop: '{{ garage__tpl_buckets }}'
+      loop_control:
+        label: '{{ item.name }}'
+      register: garage__register_bucket_info
+      delegate_to: '{{ garage__delegate_to }}'
+      check_mode: False
+      no_log: '{{ debops__no_log | d(True) }}'
+
+    - name: Stop when a bucket to remove is not empty
+      ansible.builtin.fail:
+        msg: >-
+          Garage bucket {{ item.name }} contains
+          {{ garage__tpl_bucket_info.json.objects }} objects
+          ({{ garage__tpl_bucket_info.json.bytes }} bytes). The role removes
+          only empty buckets: empty it first, or keep it.
+      loop: '{{ garage__tpl_buckets }}'
+      loop_control:
+        index_var: 'garage__bucket_index'
+        label: '{{ item.name }}'
+      when: item.state == 'absent' and garage__tpl_bucket_info.status == 200 and
+            (garage__tpl_bucket_info.json.objects | int > 0 or
+             garage__tpl_bucket_info.json.bytes | int > 0)
+
+    - name: Delete Garage buckets
+      ansible.builtin.uri:
+        url: '{{ garage__admin_api + "/v2/DeleteBucket?id=" + garage__tpl_bucket_info.json.id }}'
+        method: 'POST'
+        headers:
+          Authorization: '{{ "Bearer " + garage__admin_token }}'
+      loop: '{{ garage__tpl_buckets }}'
+      loop_control:
+        index_var: 'garage__bucket_index'
+        label: '{{ item.name }}'
+      delegate_to: '{{ garage__delegate_to }}'
+      changed_when: True
+      when: item.state == 'absent' and garage__tpl_bucket_info.status == 200
+      no_log: '{{ debops__no_log | d(True) }}'
+
+    - name: Create Garage buckets
+      ansible.builtin.uri:
+        url: '{{ garage__admin_api + "/v2/CreateBucket" }}'
+        method: 'POST'
+        headers:
+          Authorization: '{{ "Bearer " + garage__admin_token }}'
+        body_format: 'json'
+        body:
+          globalAlias: '{{ item.name }}'
+      loop: '{{ garage__tpl_buckets }}'
+      loop_control:
+        index_var: 'garage__bucket_index'
+        label: '{{ item.name }}'
+      delegate_to: '{{ garage__delegate_to }}'
+      changed_when: True
+      when: item.state == 'present' and garage__tpl_bucket_info.status == 404
+      no_log: '{{ debops__no_log | d(True) }}'
+
+    - name: Get the current state of Garage buckets
+      ansible.builtin.uri:
+        url: '{{ garage__admin_api + "/v2/GetBucketInfo?globalAlias=" + (item.name | urlencode) }}'
+        method: 'GET'
+        headers:
+          Authorization: '{{ "Bearer " + garage__admin_token }}'
+        status_code: [ 200, 404 ]
+      loop: '{{ garage__tpl_buckets }}'
+      loop_control:
+        label: '{{ item.name }}'
+      register: garage__register_bucket_state
+      delegate_to: '{{ garage__delegate_to }}'
+      check_mode: False
+      when: item.state == 'present'
+      no_log: '{{ debops__no_log | d(True) }}'
+
+    - name: Set Garage bucket quotas
+      ansible.builtin.uri:
+        url: '{{ garage__admin_api + "/v2/UpdateBucket?id=" + garage__tpl_bucket_state.json.id }}'
+        method: 'POST'
+        headers:
+          Authorization: '{{ "Bearer " + garage__admin_token }}'
+        body_format: 'json'
+        body:
+          quotas: '{{ garage__tpl_quotas }}'
+      loop: '{{ garage__tpl_buckets }}'
+      loop_control:
+        index_var: 'garage__bucket_index'
+        label: '{{ item.name }}'
+      delegate_to: '{{ garage__delegate_to }}'
+      changed_when: True
+      when: item.state == 'present' and item.quota is defined and
+            garage__tpl_bucket_state.status | d(0) == 200 and
+            (garage__tpl_bucket_state.json.quotas.maxSize != garage__tpl_quotas.maxSize or
+             garage__tpl_bucket_state.json.quotas.maxObjects != garage__tpl_quotas.maxObjects)
+      no_log: '{{ debops__no_log | d(True) }}'
+
+    - name: Set Garage bucket website mode
+      ansible.builtin.uri:
+        url: '{{ garage__admin_api + "/v2/UpdateBucket?id=" + garage__tpl_bucket_state.json.id }}'
+        method: 'POST'
+        headers:
+          Authorization: '{{ "Bearer " + garage__admin_token }}'
+        body_format: 'json'
+        body:
+          websiteAccess: '{{ garage__tpl_website }}'
+      loop: '{{ garage__tpl_buckets }}'
+      loop_control:
+        index_var: 'garage__bucket_index'
+        label: '{{ item.name }}'
+      delegate_to: '{{ garage__delegate_to }}'
+      changed_when: True
+      when: item.state == 'present' and item.website is defined and
+            garage__tpl_bucket_state.status | d(0) == 200 and
+            (garage__tpl_website.enabled != garage__tpl_bucket_state.json.websiteAccess or
+             (garage__tpl_website.enabled and
+              (garage__tpl_website.indexDocument != garage__tpl_website_config.indexDocument | d(None) or
+               garage__tpl_website.errorDocument != garage__tpl_website_config.errorDocument | d(None))))
+      no_log: '{{ debops__no_log | d(True) }}'
+
+- name: Manage Garage bucket permissions
+  vars:
+    garage__tpl_buckets: '{{ q("flattened", garage__combined_buckets)
+                             | debops.debops.parse_kv_items(merge_keys=[ "keys" ])
+                             | selectattr("state", "equalto", "present")
+                             | list }}'
+    garage__tpl_known_key: '{{ q("flattened", garage__combined_keys)
+                               | debops.debops.parse_kv_items
+                               | selectattr("name", "equalto", item.1.name)
+                               | first | d({}) }}'
+    garage__tpl_key_id: '{{ item.1.access_key_id
+                            if (item.1.access_key_id | d())
+                            else (garage__tpl_known_key.access_key_id
+                                  if (garage__tpl_known_key.access_key_id | d())
+                                  else ("GK" + lookup("password", garage__secret_path
+                                                      + "/keys/" + item.1.name
+                                                      + "/access_key_id chars=digits,abcdef length=24")
+                                               | lower)) }}'
+    garage__tpl_bucket_state: '{{ garage__register_bucket_state.results
+                                  | selectattr("item.name", "equalto", item.0.name)
+                                  | first }}'
+    garage__tpl_perm_current: '{{ (garage__tpl_bucket_state.json["keys"]
+                                   | selectattr("accessKeyId", "equalto", garage__tpl_key_id)
+                                   | first | d({})).permissions | d({}) }}'
+    garage__tpl_perm_wanted:
+      read: '{{ item.1.state != "absent" and item.1.read | d(True) | bool }}'
+      write: '{{ item.1.state != "absent" and item.1.write | d(True) | bool }}'
+      owner: '{{ item.1.state != "absent" and item.1.owner | d(False) | bool }}'
+    garage__tpl_perm_allow:
+      read: '{{ garage__tpl_perm_wanted.read | bool and not garage__tpl_perm_current.read | d(False) }}'
+      write: '{{ garage__tpl_perm_wanted.write | bool and not garage__tpl_perm_current.write | d(False) }}'
+      owner: '{{ garage__tpl_perm_wanted.owner | bool and not garage__tpl_perm_current.owner | d(False) }}'
+    garage__tpl_perm_deny:
+      read: '{{ not garage__tpl_perm_wanted.read | bool and garage__tpl_perm_current.read | d(False) }}'
+      write: '{{ not garage__tpl_perm_wanted.write | bool and garage__tpl_perm_current.write | d(False) }}'
+      owner: '{{ not garage__tpl_perm_wanted.owner | bool and garage__tpl_perm_current.owner | d(False) }}'
+  block:
+
+    - name: Allow access keys to use Garage buckets
+      ansible.builtin.uri:
+        url: '{{ garage__admin_api + "/v2/AllowBucketKey" }}'
+        method: 'POST'
+        headers:
+          Authorization: '{{ "Bearer " + garage__admin_token }}'
+        body_format: 'json'
+        body:
+          bucketId: '{{ garage__tpl_bucket_state.json.id }}'
+          accessKeyId: '{{ garage__tpl_key_id }}'
+          permissions: '{{ garage__tpl_perm_allow }}'
+      loop: '{{ garage__tpl_buckets | subelements("keys", skip_missing=True) }}'
+      loop_control:
+        label: '{{ item.0.name + ": " + item.1.name }}'
+      delegate_to: '{{ garage__delegate_to }}'
+      changed_when: True
+      when: item.1.state in [ 'present', 'absent' ] and
+            garage__tpl_bucket_state.status | d(0) == 200 and
+            (garage__tpl_perm_allow.values() | map("bool") | select | list | length > 0)
+      no_log: '{{ debops__no_log | d(True) }}'
+
+    - name: Deny access keys to use Garage buckets
+      ansible.builtin.uri:
+        url: '{{ garage__admin_api + "/v2/DenyBucketKey" }}'
+        method: 'POST'
+        headers:
+          Authorization: '{{ "Bearer " + garage__admin_token }}'
+        body_format: 'json'
+        body:
+          bucketId: '{{ garage__tpl_bucket_state.json.id }}'
+          accessKeyId: '{{ garage__tpl_key_id }}'
+          permissions: '{{ garage__tpl_perm_deny }}'
+      loop: '{{ garage__tpl_buckets | subelements("keys", skip_missing=True) }}'
+      loop_control:
+        label: '{{ item.0.name + ": " + item.1.name }}'
+      delegate_to: '{{ garage__delegate_to }}'
+      changed_when: True
+      when: item.1.state in [ 'present', 'absent' ] and
+            garage__tpl_bucket_state.status | d(0) == 200 and
+            (garage__tpl_perm_deny.values() | map("bool") | select | list | length > 0)
+      no_log: '{{ debops__no_log | d(True) }}'

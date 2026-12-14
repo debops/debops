@@ -195,6 +195,23 @@ After a successful play, ``ansible_local.garage_server`` reports at least:
   role uses this to refuse ``--single-node`` once the layout has grown
   past version 1.
 
+``cluster_name``
+  The value of :envvar:`garage_server__cluster_name`. Other roles use it
+  to find the cluster secrets in :file:`secret/garage/clusters/<name>/`.
+
+``s3_endpoint``
+  The value of :envvar:`garage_server__s3_endpoint`: the URL of the S3
+  API that clients use.
+
+``s3_region``
+  The S3 region name set in the ``s3_api`` section of the Garage
+  configuration.
+
+``admin_api``
+  The URL of the admin API on the host. The admin API listens on the
+  loopback address, so other roles call it with task delegation to the
+  Garage node.
+
 The fact script limits each call of the :command:`garage` CLI to 10
 seconds, so a daemon which does not respond does not block fact
 gathering.
