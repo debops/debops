@@ -137,6 +137,7 @@ infrastructure environments.
    developer-guide/gh-ci-pipeline
    developer-guide/configuration-options
    developer-guide/development-model
+   developer-guide/os-release-transitions
    dep/index
 
 .. toctree::
