@@ -18,7 +18,8 @@ if ! [ -d "src" ] || { ! mountpoint -q "src" && [ -z "$(ls -A "src")" ] ; } ; th
     # when it is the image's own empty directory. A path mounted from a
     # Docker volume or a bind mount is never touched: an existing
     # project directory is used as it is, and an empty mounted
-    # directory is left for the project to be initialized by hand.
+    # directory is left untouched, so that a project can be
+    # initialized by hand.
     # The 'local' inventory spec shipped with DebOps renders the
     # controller inventory entry ('ansible_connection=local') and its
     # controller host_vars without any 'sed' workaround on the rendered
