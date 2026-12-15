@@ -125,6 +125,14 @@ General
   ran even when the role was not configured to manage the GRUB
   configuration, and crashed when the file did not exist.
 
+:ref:`debops.bind` role
+'''''''''''''''''''''''
+
+- The role adds the ``bind`` system account to the ``ssl-cert`` UNIX
+  group only when the PKI support is enabled. The membership was
+  previously unconditional and required the group to exist, which
+  aborted the role on hosts without a :ref:`debops.pki` deployment.
+
 :ref:`debops.docker_service` role
 ''''''''''''''''''''''''''''''''''
 
