@@ -241,6 +241,17 @@ General
   the ``community.postgresql`` 5.0.0 release and broke the affected tasks at
   runtime.
 
+:ref:`debops.resolvconf` role
+'''''''''''''''''''''''''''''
+
+- The role creates the :file:`/etc/resolvconf/` configuration directory
+  itself when the ``resolvconf`` APT package does not provide it. On
+  Ubuntu 24.04 the package was removed from the archive and the
+  ``resolvconf`` virtual package is provided by ``systemd-resolved``,
+  which ships only a :command:`resolvectl` compatibility symlink; the
+  role aborted on the missing directory when it generated the
+  ``interface-order`` configuration.
+
 :ref:`debops.roundcube` role
 ''''''''''''''''''''''''''''
 
