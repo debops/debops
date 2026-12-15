@@ -52,9 +52,9 @@ Persistent data directories
 
 For backward compatibility, the role automatically creates host directories
 for bind-mount sources listed in a service's ``volumes`` parameter when the
-source path is missing. Existing non-directory sources (files, UNIX sockets
+source path is missing. Existing sources (directories, files, UNIX sockets
 such as ``/etc/localtime``) are detected with ``ansible.builtin.stat`` and
-skipped. The inference still cannot tell a *missing* file from a missing
+skipped, so their ownership and permissions stay as they are. The inference still cannot tell a *missing* file from a missing
 directory, so a bind-mount source that does not exist yet is created as a
 directory. Set ``create_volume_dirs: false`` (and declare the parent via
 ``data_dirs``) when that source should be a file created later by the
