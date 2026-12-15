@@ -107,6 +107,15 @@ General
   the Docker Hub, and additionally on the GitHub Container Registry;
   the published image manifests are signed with ``cosign``.
 
+:ref:`debops.apache` role
+'''''''''''''''''''''''''
+
+- Fix the ``SSLProtocol`` directive generated when the TLS policy facts
+  are absent. The list of disabled protocol versions was created by a
+  ``regex_replace()`` filter whose replacement string did not preserve
+  the backreference, which resulted in an invalid Apache configuration
+  and a failed initial run of the role.
+
 :ref:`debops.apparmor` role
 '''''''''''''''''''''''''''
 
