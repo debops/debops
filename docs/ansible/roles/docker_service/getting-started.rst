@@ -54,12 +54,13 @@ For backward compatibility, the role automatically creates host directories
 for bind-mount sources listed in a service's ``volumes`` parameter when the
 source path is missing. Existing sources (directories, files, UNIX sockets
 such as ``/etc/localtime``) are detected with ``ansible.builtin.stat`` and
-skipped, so their ownership and permissions stay as they are. The inference still cannot tell a *missing* file from a missing
-directory, so a bind-mount source that does not exist yet is created as a
-directory. Set ``create_volume_dirs: false`` (and declare the parent via
-``data_dirs``) when that source should be a file created later by the
-application, or when a service needs specific ownership/permissions on the
-host directory that ``volumes`` cannot express.
+skipped, so their ownership and permissions stay as they are. The inference
+still cannot tell a *missing* file from a missing directory, so a
+bind-mount source that does not exist yet is created as a directory. Set
+``create_volume_dirs: false`` (and declare the parent via ``data_dirs``)
+when that source should be a file created later by the application, or
+when a service needs specific ownership/permissions on the host directory
+that ``volumes`` cannot express.
 
 Prefer declaring host directories explicitly with ``data_dirs`` instead:
 
