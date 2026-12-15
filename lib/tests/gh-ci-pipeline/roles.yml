@@ -231,6 +231,13 @@
   playbook: 'service/apt_mirror'
   groups: [ 'debops_service_apt_mirror' ]
   idempotency: 'advisory'
+  # The FQDN of the GitHub runners is too long for the default size of the
+  # nginx server names hash.
+  inventoryspec:
+    files:
+      group_vars/debops_service_apt_mirror/apt_mirror.yml: |
+        ---
+        apt_mirror__fqdn: 'mirror.example.org'
 
 - name: 'apt_proxy'
   playbook: 'service/apt_proxy'
@@ -240,6 +247,13 @@
   playbook: 'service/apt_cacher_ng'
   groups: [ 'debops_service_apt_cacher_ng' ]
   idempotency: 'advisory'
+  # The DNS domain of the GitHub runners is too long for the default size
+  # of the nginx server names hash, which breaks the proxy vhost.
+  inventoryspec:
+    files:
+      group_vars/debops_service_apt_cacher_ng/apt_cacher_ng.yml: |
+        ---
+        apt_cacher_ng__fqdn: 'cache.example.org'
 
 - name: 'extrepo'
   playbook: 'service/extrepo'
