@@ -11,7 +11,7 @@
   vars:
     garage__tpl_keys: '{{ q("flattened", garage__combined_keys)
                           | debops.debops.parse_kv_items
-                          | selectattr("state", "in", [ "present", "absent" ])
+                          | selectattr("state", "in", ["present", "absent"])
                           | list }}'
     garage__tpl_key: '{{ garage__tpl_keys[garage__key_index] }}'
     garage__tpl_key_id: '{{ garage__tpl_key.access_key_id

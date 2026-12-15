@@ -10,8 +10,8 @@
 - name: Manage Garage buckets
   vars:
     garage__tpl_buckets: '{{ q("flattened", garage__combined_buckets)
-                             | debops.debops.parse_kv_items(merge_keys=[ "keys" ])
-                             | selectattr("state", "in", [ "present", "absent" ])
+                             | debops.debops.parse_kv_items(merge_keys=["keys"])
+                             | selectattr("state", "in", ["present", "absent"])
                              | list }}'
     garage__tpl_bucket_info: '{{ garage__register_bucket_info.results[garage__bucket_index] }}'
     garage__tpl_bucket_state: '{{ garage__register_bucket_state.results[garage__bucket_index] }}'
@@ -157,7 +157,7 @@
 - name: Manage Garage bucket permissions
   vars:
     garage__tpl_buckets: '{{ q("flattened", garage__combined_buckets)
-                             | debops.debops.parse_kv_items(merge_keys=[ "keys" ])
+                             | debops.debops.parse_kv_items(merge_keys=["keys"])
                              | selectattr("state", "equalto", "present")
                              | list }}'
     garage__tpl_known_key: '{{ q("flattened", garage__combined_keys)
