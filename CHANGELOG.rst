@@ -541,6 +541,16 @@ General
   class and other interfaces removed from Icinga Web 2.12, which broke the
   Director web interface with a fatal error.
 
+:ref:`debops.java` role
+'''''''''''''''''''''''
+
+- The role did not find the :file:`java.policy` configuration file of the
+  OpenJDK release installed by the role when the default :command:`java`
+  command on the host pointed at a different Java installation, for
+  example on the GitHub Actions runners. The role now detects the OpenJDK
+  security policy files on the host and manages the one which matches the
+  detected Java version.
+
 :ref:`debops.nginx` role
 ''''''''''''''''''''''''
 
