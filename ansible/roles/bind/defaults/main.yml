@@ -86,7 +86,11 @@ bind__user: 'bind'
 # .. envvar:: bind__additional_groups [[[
 #
 # List of additional UNIX groups the BIND account should have access to.
-bind__additional_groups: [ 'ssl-cert' ]
+# The ``ssl-cert`` UNIX group is required for access to the PKI private
+# keys; it is added only when the PKI support is enabled, since the
+# group is created by the ``ssl-cert`` APT package installed by the
+# :ref:`debops.pki` role.
+bind__additional_groups: '{{ ["ssl-cert"] if bind__pki | bool else [] }}'
                                                                    # ]]]
                                                                    # ]]]
 # APT packages [[[
