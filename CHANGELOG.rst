@@ -190,6 +190,16 @@ General
   security policy files on the host and manages the one which matches the
   detected Java version.
 
+:ref:`debops.mariadb` role
+''''''''''''''''''''''''''
+
+- Fix the directory path of the custom :file:`.my.cnf` files managed
+  through the ``manage_contents`` task file. The path was created by a
+  ``regex_replace()`` filter whose replacement string did not preserve
+  the backreference, which resulted in a directory with a literal
+  ``\1`` in its name instead of the parent directory of the
+  credentials.
+
 :ref:`debops.postgresql` role
 '''''''''''''''''''''''''''''
 
