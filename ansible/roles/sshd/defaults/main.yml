@@ -596,7 +596,7 @@ sshd__default_configuration:
                    "stdout_lines" in sshd__register_host_certs) %}
       {% for cert in sshd__register_host_certs.stdout_lines %}
       {% set sshd__key_matching_cert = cert | regex_replace('-cert', '') %}
-      {% set sshd__key_matching_host_keys = sshd__key_matching_cert | regex_replace('ssh_host_(\w+)_key', '\\1') %}
+      {% set sshd__key_matching_host_keys = sshd__key_matching_cert | regex_replace('ssh_host_(\w+)_key', '\1') %}
       {% if sshd__key_matching_cert in sshd__register_host_keys.stdout_lines and sshd__key_matching_host_keys in sshd__host_keys %}
       {{ 'HostCertificate /etc/ssh/{}.pub'.format(cert) }}
       {% endif %}
