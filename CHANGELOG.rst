@@ -109,6 +109,14 @@ General
   ``2775`` mode of the :file:`/var/run/postgresql` directory mounted to
   reach the PostgreSQL socket.
 
+:ref:`debops.hashicorp` role
+''''''''''''''''''''''''''''
+
+- The role works again on Ansible versions which require task conditions
+  to evaluate to boolean values. The conditions of several tasks
+  evaluated to an empty list when no HashiCorp applications were
+  defined, which aborts the role on ``ansible-core`` 2.19 or newer.
+
 :ref:`debops.icinga_db` role
 ''''''''''''''''''''''''''''
 
