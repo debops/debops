@@ -117,6 +117,14 @@ are:
   their shards are picked. The field only affects the sweep: merge and
   pull request runs select their entries by changed paths.
 
+``stage``
+  Name of the stage in the dependency-ordered execution plan: entries
+  of a later stage are skipped when an earlier stage fails, so a base
+  role regression does not repeat itself in every dependent entry.
+  The field is accepted by the :command:`matrix.py` script and not
+  consumed yet; new batches can tag their entries before the stage
+  gating is implemented.
+
 ``excluded``, ``reason``
   Entries that cannot be tested on the hosted runners are kept in the
   manifest with ``excluded: True`` and a ``reason`` field that documents

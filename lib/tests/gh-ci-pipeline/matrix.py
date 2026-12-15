@@ -79,6 +79,7 @@ DEFAULT_FIELDS: dict[str, Any] = {
     "role": None,
     "runner": DEFAULT_RUNNER,
     "schedule": None,
+    "stage": None,
     "timeout": DEFAULT_TIMEOUT,
     "vars": {},
 }
@@ -205,6 +206,13 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
             raise SystemExit(
                 f"Error: entry '{name}' has invalid 'schedule' field, "
                 f"expected one of: {', '.join(WEEKDAYS)}"
+            )
+        if fields["stage"] is not None and (
+                not isinstance(fields["stage"], str)
+                or not fields["stage"].strip()):
+            raise SystemExit(
+                f"Error: entry '{name}' has invalid 'stage' field, "
+                f"expected a non-empty string"
             )
         manifest.append(fields)
     return manifest
