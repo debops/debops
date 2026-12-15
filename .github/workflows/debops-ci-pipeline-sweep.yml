@@ -34,6 +34,7 @@ jobs:
 
   prepare:
     name: 'Prepare the weekday shard'
+    if: github.repository == 'debops/debops' && github.ref == 'refs/heads/master'
     runs-on: 'ubuntu-24.04'
     outputs:
       matrix: '${{ steps.matrix.outputs.matrix }}'
@@ -69,6 +70,7 @@ jobs:
 
   sweep:
     needs: 'prepare'
+    if: github.repository == 'debops/debops' && github.ref == 'refs/heads/master'
     name: 'Sweep: ${{ matrix.playbooks }}'
     runs-on: '${{ matrix.runner }}'
     timeout-minutes: '${{ matrix.timeout }}'
@@ -140,7 +142,7 @@ jobs:
   report:
     name: 'Report the sweep outcome'
     needs: ['prepare', 'sweep']
-    if: always()
+    if: always() && github.repository == 'debops/debops' && github.ref == 'refs/heads/master'
     runs-on: 'ubuntu-24.04'
     env:
       GH_TOKEN: '${{ github.token }}'
