@@ -60,6 +60,14 @@
   when: (resolvconf__enabled | bool and
          resolvconf__deploy_state in ['absent'])
 
+- name: Create the /etc/resolvconf configuration directory
+  ansible.builtin.file:
+    path: '/etc/resolvconf'
+    state: 'directory'
+    mode: '0755'
+  when: (resolvconf__enabled | bool and
+         resolvconf__deploy_state in ['present'])
+
 - name: Generate /etc/resolvconf/interface-order configuration
   ansible.builtin.template:
     src: 'etc/resolvconf/interface-order.j2'
