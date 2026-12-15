@@ -52,6 +52,12 @@ DEFAULT_TIMEOUT = 30
 # GitHub Actions allows at most 256 jobs in a strategy matrix.
 MATRIX_MAX_JOBS = 256
 
+# The scheduled sweep applies one weekday shard per day. Entries with a
+# matching 'schedule' field run on their weekday; entries without one run
+# in every sweep, so new batches can land before their shards are picked.
+WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday",
+            "saturday", "sunday")
+
 DEFAULT_FIELDS: dict[str, Any] = {
     "always": False,
     "excluded": False,
@@ -65,6 +71,7 @@ DEFAULT_FIELDS: dict[str, Any] = {
     "reason": "",
     "role": None,
     "runner": DEFAULT_RUNNER,
+    "schedule": None,
     "timeout": DEFAULT_TIMEOUT,
     "vars": {},
 }
@@ -186,6 +193,12 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
             raise SystemExit(
                 f"Error: excluded entry '{name}' needs a 'reason'"
             )
+        if fields["schedule"] is not None and \
+                fields["schedule"] not in WEEKDAYS:
+            raise SystemExit(
+                f"Error: entry '{name}' has invalid 'schedule' field, "
+                f"expected one of: {', '.join(WEEKDAYS)}"
+            )
         manifest.append(fields)
     return manifest
 
@@ -193,12 +206,27 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
 def select_entries(
     entries: list[dict[str, Any]],
     changed_files: list[str] | None,
+    day: str | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     """Select the manifest entries to run.
 
     Returns the selected entries and a flag that tells whether the full
     matrix was selected because the changes could affect any playbook.
+
+    When a weekday is given, the scheduled sweep is selected instead: the
+    entries whose ``schedule`` field matches the weekday, the entries
+    without a ``schedule`` field (they run in every sweep), and the
+    ``always`` entries.
     """
+    if day is not None:
+        picked = [
+            entry for entry in entries
+            if not entry["excluded"]
+            and (entry["always"] or not entry["schedule"]
+                 or entry["schedule"] == day)
+        ]
+        return picked, False
+
     if changed_files is None:
         return [entry for entry in entries if not entry["excluded"]], True
 
@@ -272,6 +300,11 @@ def main() -> None:
              "(default: roles.yml next to this script)"
     )
     group = parser.add_mutually_exclusive_group()
+    parser.add_argument(
+        "--day", metavar="WEEKDAY", choices=WEEKDAYS,
+        help="run the sweep shard for this weekday instead of the full "
+             "matrix"
+    )
     group.add_argument(
         "--all", action="store_true",
         help="run the full matrix, regardless of changed paths"
@@ -299,7 +332,7 @@ def main() -> None:
             )
         changed_files = [line for line in content.splitlines() if line]
 
-    picked, run_all = select_entries(entries, changed_files)
+    picked, run_all = select_entries(entries, changed_files, args.day)
     matrix = build_matrix(picked, run_all)
 
     print(
