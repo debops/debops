@@ -201,10 +201,14 @@
 - name: 'cron'
   playbook: 'service/cron'
   idempotency: 'advisory'
+  post_script: |
+    systemctl is-active cron.service
 
 - name: 'atd'
   playbook: 'service/atd'
   idempotency: 'advisory'
+  post_script: |
+    systemctl is-active atd.service
 
 - name: 'sysnews'
   playbook: 'service/sysnews'
@@ -285,6 +289,8 @@
 - name: 'systemd'
   playbook: 'service/systemd'
   idempotency: 'advisory'
+  post_script: |
+    journalctl --verify >/dev/null
 
 - name: 'journald'
   playbook: 'service/journald'
@@ -293,6 +299,8 @@
 - name: 'timesyncd'
   playbook: 'service/timesyncd'
   idempotency: 'advisory'
+  post_script: |
+    systemctl is-enabled systemd-timesyncd.service
 
 - name: 'sysctl'
   playbook: 'service/sysctl'
@@ -311,6 +319,8 @@
   playbook: 'service/monit'
   groups: [ 'debops_service_monit' ]
   idempotency: 'advisory'
+  post_script: |
+    systemctl is-active monit.service
 
 - name: 'etckeeper'
   playbook: 'service/etckeeper'
@@ -324,6 +334,8 @@
 - name: 'apparmor'
   playbook: 'service/apparmor'
   idempotency: 'advisory'
+  post_script: |
+    sudo aa-status --enabled
 
 - name: 'unattended_upgrades'
   playbook: 'service/unattended_upgrades'
@@ -365,6 +377,9 @@
   playbook: 'service/apt_cacher_ng'
   groups: [ 'debops_service_apt_cacher_ng' ]
   idempotency: 'advisory'
+  post_script: |
+    systemctl is-active apt-cacher-ng.service
+    curl --fail --silent http://127.0.0.1:3142/ >/dev/null
   # The DNS domain of the GitHub runners is too long for the default size
   # of the nginx server names hash, which breaks the proxy vhost.
   inventoryspec:
@@ -439,6 +454,8 @@
   playbook: 'service/php'
   groups: [ 'debops_service_php' ]
   idempotency: 'advisory'
+  post_script: |
+    systemctl is-enabled "$(systemctl list-unit-files 'php*-fpm.service' --no-legend | awk '{print $1}' | head -1)"
 
 - name: 'ansible'
   playbook: 'service/ansible'
