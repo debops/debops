@@ -108,6 +108,15 @@ are:
   added to the manifest start as ``advisory`` and are flipped to
   ``strict`` once verified clean.
 
+``schedule``
+  Weekday of the daily sweep that applies the entry:
+  ``monday`` through ``sunday``. The scheduled sweep runs one weekday
+  shard per day, so the full manifest is tested every week even when
+  the daily workload makes a full run impractical. Entries without a
+  ``schedule`` field run in every sweep - new batches can land before
+  their shards are picked. The field only affects the sweep: merge and
+  pull request runs select their entries by changed paths.
+
 ``excluded``, ``reason``
   Entries that cannot be tested on the hosted runners are kept in the
   manifest with ``excluded: True`` and a ``reason`` field that documents
