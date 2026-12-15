@@ -12,9 +12,12 @@ along with the roles excluded from CI and the reason for the exclusion.
 This script turns the manifest into a JSON document consumed by the
 workflow's ``strategy`` section.
 
-On pull requests the job matrix is filtered by changed paths: only the
-entries whose ``role`` matches a changed role tree are tested, while the
-entries marked as ``always`` (the base playbooks) run on every CI
+On pull requests the job matrix is filtered by changed paths: the entries
+whose ``role`` matches a changed role tree are tested, along with the
+entries whose playbooks deploy the changed role as a dependency - most
+service playbooks bundle other roles, so a change to a base role like
+'ferm' or 'resolvconf' has to retest the services integrated with it.
+The entries marked as ``always`` (the base playbooks) run on every CI
 invocation. Changes that affect the whole pipeline - shared plumbing, or
 a role without its own test entry - select the full matrix, since such
 a role can be a dependency of any playbook.
@@ -36,6 +39,10 @@ from typing import Any
 import yaml
 
 MANIFEST_PATH = Path(__file__).parent / "roles.yml"
+
+# The playbook files deployed by the manifest entries. The dependency
+# propagation parses them to find the entries affected by a role change.
+PLAYBOOKS_ROOT = Path(__file__).resolve().parents[3] / "ansible" / "playbooks"
 
 # Changes under these paths affect every playbook, so the full matrix is
 # selected. Role trees are matched separately.
@@ -203,6 +210,88 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
     return manifest
 
 
+def collect_task_roles(tasks: Any) -> set[str]:
+    """Return the roles deployed by 'import_role' and 'include_role' tasks."""
+    roles: set[str] = set()
+    if not isinstance(tasks, list):
+        return roles
+    for task in tasks:
+        if not isinstance(task, dict):
+            continue
+        for key in ("import_role", "include_role"):
+            module = task.get(key)
+            if isinstance(module, dict):
+                name = module.get("name")
+            else:
+                name = module
+            if isinstance(name, str) and "{{" not in name:
+                roles.add(name)
+        for section in ("block", "rescue", "always"):
+            roles |= collect_task_roles(task.get(section))
+    return roles
+
+
+def collect_play_roles(path: Path, seen: set[Path]) -> set[str]:
+    """Return the set of roles a playbook file deploys.
+
+    The playbook files import other playbook files ('tinc' imports
+    'tinc-plain' and 'tinc-persistent_paths'), so the import chain is
+    followed recursively. A playbook that cannot be parsed is skipped
+    with a warning: missing dependency edges reduce the selection,
+    a broken generation would stop the pipeline.
+    """
+    roles: set[str] = set()
+    try:
+        document = yaml.safe_load(path.read_text())
+    except (OSError, yaml.YAMLError) as errmsg:
+        print(f"Warning: cannot parse playbook {path}: {errmsg}",
+              file=sys.stderr)
+        return roles
+    if not isinstance(document, list):
+        return roles
+    for play in document:
+        if not isinstance(play, dict):
+            continue
+        imported = play.get("import_playbook")
+        if isinstance(imported, str):
+            imported_path = path.parent / imported
+            if imported_path not in seen:
+                seen.add(imported_path)
+                roles |= collect_play_roles(imported_path, seen)
+        for role in play.get("roles") or []:
+            name = role.get("role") if isinstance(role, dict) else role
+            if isinstance(name, str) and "{{" not in name:
+                roles.add(name)
+        for section in ("pre_tasks", "tasks", "post_tasks", "handlers"):
+            roles |= collect_task_roles(play.get(section))
+    return roles
+
+
+def build_role_dependents(
+    entries: list[dict[str, Any]],
+) -> dict[str, set[str]]:
+    """Map each role to the roles of the entries whose playbooks deploy it.
+
+    The 'service' playbooks bundle the dependency roles of the service
+    they deploy - the 'bind' playbook deploys 'resolvconf', the 'rspamd'
+    playbook deploys 'postfix' - so a change to a dependency role has to
+    retest the entries that deploy it. Excluded entries deploy nothing
+    and generate no edges.
+    """
+    play_roles: dict[Path, set[str]] = {}
+    dependents: dict[str, set[str]] = {}
+    for entry in entries:
+        if entry["excluded"]:
+            continue
+        for playbook in entry["playbooks"]:
+            path = PLAYBOOKS_ROOT / f"{playbook}.yml"
+            if path not in play_roles:
+                play_roles[path] = collect_play_roles(path, {path})
+            for role in play_roles[path]:
+                dependents.setdefault(role, set()).add(entry["role"])
+    return dependents
+
+
 def select_entries(
     entries: list[dict[str, Any]],
     changed_files: list[str] | None,
@@ -212,6 +301,9 @@ def select_entries(
 
     Returns the selected entries and a flag that tells whether the full
     matrix was selected because the changes could affect any playbook.
+
+    A change to a role selects the entry that tests it and the entries
+    whose playbooks deploy the role as a dependency.
 
     When a weekday is given, the scheduled sweep is selected instead: the
     entries whose ``schedule`` field matches the weekday, the entries
@@ -249,6 +341,12 @@ def select_entries(
 
     if run_all:
         return [entry for entry in entries if not entry["excluded"]], True
+
+    # A change to a role propagates to the entries whose playbooks deploy
+    # the role as a dependency.
+    dependents = build_role_dependents(entries)
+    for role in list(selected_roles):
+        selected_roles |= dependents.get(role, set())
 
     picked = [entry for entry in entries
               if entry["always"] or entry["role"] in selected_roles]
