@@ -530,3 +530,239 @@
   groups: [ 'debops_service_ansible' ]
   idempotency: 'advisory'
   schedule: 'monday'
+
+# Batch 2: networking, DNS, mail and web service roles.
+- name: 'lldpd'
+  playbook: 'service/lldpd'
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  post_script: |
+    systemctl is-active lldpd
+
+- name: 'stunnel'
+  playbook: 'service/stunnel'
+  groups: [ 'debops_service_stunnel' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  post_script: |
+    systemctl is-active stunnel4
+
+- name: 'tinc'
+  playbook: 'service/tinc'
+  groups: [ 'debops_service_tinc' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  post_script: |
+    systemctl is-active tinc
+
+- name: 'avahi'
+  playbook: 'service/avahi'
+  groups: [ 'debops_service_avahi' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+  post_script: |
+    systemctl is-active avahi-daemon
+
+- name: 'bind'
+  playbook: 'service/bind'
+  groups: [ 'debops_service_bind' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+  post_script: |
+    systemctl is-active bind9
+
+- name: 'dnsmasq'
+  playbook: 'service/dnsmasq'
+  groups: [ 'debops_service_dnsmasq' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+  post_script: |
+    systemctl is-active dnsmasq
+
+- name: 'pdns'
+  playbook:
+    - 'service/postgresql_server'
+    - 'service/pdns'
+  groups: [ 'debops_service_pdns', 'debops_service_postgresql_server' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+  post_script: |
+    systemctl is-active pdns
+
+- name: 'resolvconf'
+  playbook: 'service/resolvconf'
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+
+- name: 'resolved'
+  playbook: 'service/resolved'
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  post_script: |
+    systemctl is-active systemd-resolved
+
+- name: 'unbound'
+  playbook: 'service/unbound'
+  groups: [ 'debops_service_unbound' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  post_script: |
+    systemctl is-active unbound
+
+- name: 'dovecot'
+  playbook: 'service/dovecot'
+  groups: [ 'debops_service_dovecot' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+  post_script: |
+    systemctl is-active dovecot
+
+- name: 'etc_aliases'
+  playbook: 'service/etc_aliases'
+  groups: [ 'debops_service_etc_aliases' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+
+- name: 'nullmailer'
+  playbook: 'service/nullmailer'
+  groups: [ 'debops_service_nullmailer' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+  post_script: |
+    systemctl is-active nullmailer
+
+- name: 'opendkim'
+  playbook: 'service/opendkim'
+  groups: [ 'debops_service_opendkim' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+  post_script: |
+    systemctl is-active opendkim
+
+- name: 'postconf'
+  playbook: 'service/postconf'
+  groups: [ 'debops_service_postconf' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+
+- name: 'postfix'
+  playbook: 'service/postfix'
+  groups: [ 'debops_service_postfix' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  post_script: |
+    systemctl is-active postfix && sudo postfix check
+
+- name: 'postldap'
+  playbook: 'service/postldap'
+  groups: [ 'debops_service_postldap' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  excluded: True
+  reason: 'Requires an LDAP directory with the virtual mail schema to
+    configure the LDAP lookup tables; deferred until the LDAP server
+    roles are tested in a later batch'
+
+- name: 'postscreen'
+  playbook: 'service/postscreen'
+  groups: [ 'debops_service_postscreen' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+
+- name: 'postwhite'
+  playbook:
+    - 'service/postfix'
+    - 'service/postwhite'
+  groups: [ 'debops_service_postwhite', 'debops_service_postfix' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+
+- name: 'rspamd'
+  playbook: 'service/rspamd'
+  groups: [ 'debops_service_rspamd' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+  post_script: |
+    systemctl is-active rspamd
+
+- name: 'saslauthd'
+  playbook:
+    - 'service/postfix'
+    - 'service/saslauthd'
+  groups: [ 'debops_service_saslauthd', 'debops_service_postfix' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+  post_script: |
+    systemctl is-active saslauthd
+
+- name: 'apache'
+  playbook: 'service/apache'
+  groups: [ 'debops_service_apache' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  post_script: |
+    systemctl is-active apache2 && curl --fail --silent http://127.0.0.1/ >/dev/null
+
+- name: 'nginx'
+  playbook: 'service/nginx'
+  groups: [ 'debops_service_nginx' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  post_script: |
+    systemctl is-active nginx && curl --fail --silent http://127.0.0.1/ >/dev/null
+
+- name: 'ifupdown'
+  playbook: 'service/ifupdown'
+  groups: [ 'debops_service_ifupdown' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  excluded: True
+  reason: 'Reconfigures the network interfaces of the host, which the hosted runners cannot do safely'
+
+- name: 'networkd'
+  playbook: 'service/networkd'
+  groups: [ 'debops_service_networkd' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+  excluded: True
+  reason: 'Manages the systemd-networkd configuration of the primary network interface of the runner'
+
+- name: 'dhcpd'
+  playbook: 'service/dhcpd'
+  groups: [ 'debops_service_dhcpd' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+  excluded: True
+  reason: 'Requires a broadcast network segment with DHCP clients, which the hosted runners do not provide'
+
+- name: 'dhcrelay'
+  playbook: 'service/dhcrelay'
+  groups: [ 'debops_service_dhcrelay' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+  excluded: True
+  reason: 'Requires a DHCP relay topology with upstream servers, which the hosted runners do not provide'
+
+- name: 'dhcp_probe'
+  playbook: 'service/dhcp_probe'
+  groups: [ 'debops_service_dhcp_probe' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+  excluded: True
+  reason: 'Requires a DHCP server to probe on the local network segment'
+
+- name: 'radvd'
+  playbook: 'service/radvd'
+  groups: [ 'debops_service_radvd' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  excluded: True
+  reason: 'Requires an IPv6-capable interface with routing; IPv6 is not available on the hosted runners'
+
+- name: 'smstools'
+  playbook: 'service/smstools'
+  groups: [ 'debops_service_smstools' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  excluded: True
+  reason: 'Requires a GSM modem device to send SMS messages'

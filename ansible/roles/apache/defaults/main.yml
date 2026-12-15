@@ -554,7 +554,7 @@ apache__tls_cipher_suite_set_name: 'tls_policy'
 apache__tls_protocols: '{{ ["all"]
                            + (["SSLv3", "TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3"]
                               | difference(ansible_local.tls.tls_versions | d(["TLSv1.3"]))
-                              | map("regex_replace", "^(.*)$", "-\\1")
+                              | map("regex_replace", "^(.*)$", "-\1")
                               | list) }}'
 
                                                                    # ]]]

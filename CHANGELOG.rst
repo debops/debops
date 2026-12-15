@@ -495,6 +495,15 @@ General
   :ref:`debops.telegraf` role. Such "unsafe" strings are now converted to
   plain strings before serialization.
 
+:ref:`debops.apache` role
+'''''''''''''''''''''''''
+
+- Fix the ``SSLProtocol`` directive generated when the TLS policy facts
+  are absent. The list of disabled protocol versions was created by a
+  ``regex_replace()`` filter whose replacement string did not preserve
+  the backreference, which resulted in an invalid Apache configuration
+  and a failed initial run of the role.
+
 :ref:`debops.apparmor` role
 '''''''''''''''''''''''''''
 
@@ -503,6 +512,14 @@ General
   the legacy AppArmor kernel parameters from :file:`/etc/default/grub`
   ran even when the role was not configured to manage the GRUB
   configuration, and crashed when the file did not exist.
+
+:ref:`debops.bind` role
+'''''''''''''''''''''''
+
+- The role adds the ``bind`` system account to the ``ssl-cert`` UNIX
+  group only when the PKI support is enabled. The membership was
+  previously unconditional and required the group to exist, which
+  aborted the role on hosts without a :ref:`debops.pki` deployment.
 
 :ref:`debops.docker_service` role
 ''''''''''''''''''''''''''''''''''
@@ -646,6 +663,36 @@ General
 
 - Fixed wrong ordering of the ``reprepro-incoming@.{path,service}`` systemd
   unit dependencies which caused stalled boot sequences.
+
+:ref:`debops.resolvconf` role
+'''''''''''''''''''''''''''''
+
+- The role creates the :file:`/etc/resolvconf/` configuration directory
+  itself when the ``resolvconf`` APT package does not provide it. On
+  Ubuntu 24.04 the package was removed from the archive and the
+  ``resolvconf`` virtual package is provided by ``systemd-resolved``,
+  which ships only a :command:`resolvectl` compatibility symlink; the
+  role aborted on the missing directory when it generated the
+  ``interface-order`` configuration.
+
+:ref:`debops.rspamd` role
+'''''''''''''''''''''''''
+
+- The :file:`service/rspamd` playbook creates the :file:`secret/`
+  directories required by the integrated :ref:`debops.postfix`
+  deployment. The playbook configures Postfix with the rspamd
+  integration but did not create the controller-side directories,
+  which aborted the playbook on hosts where Postfix was not configured
+  beforehand.
+
+:ref:`debops.unbound` role
+''''''''''''''''''''''''''
+
+- Install the ``unbound-anchor`` APT package alongside the Unbound
+  daemon. The default daemon configuration references the DNSSEC root
+  trust anchor file maintained by that package; without it the service
+  does not start and the role aborts when the APT package
+  recommendations are not installed.
 
 Removed
 ~~~~~~~

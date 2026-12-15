@@ -130,7 +130,12 @@ branch and selects the entries to run:
 
 - Entries marked as ``always`` are run unconditionally.
 - Changes under a role tree select the entries whose ``role`` field
-  matches that role.
+  matches that role, and the entries whose playbooks deploy that role
+  as a dependency. Most :file:`service/` playbooks bundle the roles
+  their service integrates with - the :file:`service/bind` playbook
+  deploys :ref:`debops.resolvconf`, the :file:`service/rspamd`
+  playbook deploys :ref:`debops.postfix` - so a change to a dependency
+  role retests the services that consume it.
 - Changes that affect the whole pipeline - shared Ansible configuration,
   the APT requirements used to prepare the environment, or a role without
   its own test entry - select the full matrix, since such a role can be
