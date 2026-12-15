@@ -67,14 +67,6 @@
     test -f /etc/ansible/facts.d/tls.fact
     /etc/ansible/facts.d/tls.fact | grep -q '"profile": "intermediate"'
 
-- name: 'zabbix_agent'
-  playbook: 'service/zabbix_agent'
-  groups: [ 'debops_service_zabbix_agent' ]
-  idempotency: 'advisory'
-  excluded: True
-  reason: 'Ubuntu 24.04 used by the hosted runners does not provide Zabbix
-    packages'
-
 # Batch 1: base system, packaging and language roles.
 
 - name: 'environment'
