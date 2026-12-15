@@ -284,6 +284,16 @@ General
   which aborted the playbook on hosts where Postfix was not configured
   beforehand.
 
+:ref:`debops.sshd` role
+'''''''''''''''''''''''
+
+- Fix the host key type extracted from the SSH host certificate names
+  when the ``HostCertificate`` entries are matched against the
+  certificate authority keys. The type was created by a
+  ``regex_replace()`` filter whose replacement string did not preserve
+  the backreference, which resulted in a literal ``\1`` in the
+  generated configuration instead of the key type.
+
 :ref:`debops.unbound` role
 ''''''''''''''''''''''''''
 
