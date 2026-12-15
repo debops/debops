@@ -19,7 +19,8 @@
     state: 'present'
   register: hashicorp__register_packages
   until: hashicorp__register_packages is succeeded
-  when: (hashicorp__applications or hashicorp__dependent_applications)
+  when: (hashicorp__applications is truthy or
+         hashicorp__dependent_applications is truthy)
 
 
 # User, group management [[[1
@@ -29,7 +30,8 @@
     name: '{{ hashicorp__group }}'
     state: 'present'
     system: True
-  when: (hashicorp__applications or hashicorp__dependent_applications)
+  when: (hashicorp__applications is truthy or
+         hashicorp__dependent_applications is truthy)
   tags: [ 'role::hashicorp:download', 'role::hashicorp:verify' ]
 
 - name: Create HashiCorp user
@@ -41,7 +43,8 @@
     shell: '{{ hashicorp__shell }}'
     system: True
     state: 'present'
-  when: (hashicorp__applications or hashicorp__dependent_applications)
+  when: (hashicorp__applications is truthy or
+         hashicorp__dependent_applications is truthy)
   tags: [ 'role::hashicorp:download', 'role::hashicorp:verify' ]
 
 
@@ -55,7 +58,8 @@
     group: '{{ hashicorp__group }}'
     mode: '0755'
   with_items: '{{ (hashicorp__applications + hashicorp__dependent_applications) | unique }}'
-  when: (hashicorp__applications or hashicorp__dependent_applications)
+  when: (hashicorp__applications is truthy or
+         hashicorp__dependent_applications is truthy)
   tags: [ 'role::hashicorp:download', 'role::hashicorp:verify' ]
 
 - name: Create library directories
@@ -66,7 +70,8 @@
     group: '{{ hashicorp__group }}'
     mode: '0750'
   with_items: '{{ (hashicorp__applications + hashicorp__dependent_applications) | unique }}'
-  when: (hashicorp__applications or hashicorp__dependent_applications)
+  when: (hashicorp__applications is truthy or
+         hashicorp__dependent_applications is truthy)
   tags: [ 'role::hashicorp:unpack', 'role::hashicorp:install' ]
 
 - name: Create Consul Web UI library directory
@@ -95,7 +100,8 @@
 - name: Download and validate the tarballs
   become: True
   become_user: '{{ hashicorp__user }}'
-  when: (hashicorp__applications or hashicorp__dependent_applications)
+  when: (hashicorp__applications is truthy or
+         hashicorp__dependent_applications is truthy)
   block:
 
     # HashiCorp application archive download [[[2
@@ -242,7 +248,8 @@
     owner: 'root'
     group: 'root'
     mode: '0755'
-  when: (hashicorp__applications or hashicorp__dependent_applications)
+  when: (hashicorp__applications is truthy or
+         hashicorp__dependent_applications is truthy)
 
 - name: Save HashiCorp local facts
   ansible.builtin.template:
@@ -252,7 +259,8 @@
     group: 'root'
     mode: '0644'
   notify: [ 'Refresh host facts' ]
-  when: (hashicorp__applications or hashicorp__dependent_applications)
+  when: (hashicorp__applications is truthy or
+         hashicorp__dependent_applications is truthy)
   tags: [ 'meta::facts' ]
 
 - name: Reload facts if they were modified

@@ -176,3 +176,286 @@
     test -f /etc/debops/data/tls/guidelines.json
     test -f /etc/ansible/facts.d/tls.fact
     /etc/ansible/facts.d/tls.fact | grep -q '"profile": "intermediate"'
+# Batch 1: base system, packaging and language roles.
+
+- name: 'environment'
+  playbook: 'service/environment'
+  idempotency: 'advisory'
+
+- name: 'fhs'
+  playbook: 'service/fhs'
+  idempotency: 'advisory'
+
+- name: 'debops_fact'
+  playbook: 'service/debops_fact'
+  idempotency: 'advisory'
+
+- name: 'secret'
+  playbook: 'service/secret'
+  idempotency: 'advisory'
+
+- name: 'console'
+  playbook: 'service/console'
+  idempotency: 'advisory'
+
+- name: 'cron'
+  playbook: 'service/cron'
+  idempotency: 'advisory'
+  post_script: |
+    systemctl is-active cron.service
+
+- name: 'atd'
+  playbook: 'service/atd'
+  idempotency: 'advisory'
+  post_script: |
+    systemctl is-active atd.service
+
+- name: 'sysnews'
+  playbook: 'service/sysnews'
+  groups: [ 'debops_service_sysnews' ]
+  idempotency: 'advisory'
+
+- name: 'tzdata'
+  playbook: 'service/tzdata'
+  idempotency: 'advisory'
+
+- name: 'locales'
+  playbook: 'service/locales'
+  idempotency: 'advisory'
+
+- name: 'netbase'
+  playbook: 'service/netbase'
+  idempotency: 'advisory'
+
+- name: 'proc_hidepid'
+  playbook: 'service/proc_hidepid'
+  idempotency: 'advisory'
+
+- name: 'persistent_paths'
+  playbook: 'service/persistent_paths'
+  groups: [ 'debops_service_persistent_paths' ]
+  idempotency: 'advisory'
+
+- name: 'mount'
+  playbook: 'service/mount'
+  idempotency: 'advisory'
+
+- name: 'swapfile'
+  playbook: 'service/swapfile'
+  groups: [ 'debops_service_swapfile' ]
+  idempotency: 'advisory'
+
+- name: 'users'
+  playbook: 'service/users'
+  idempotency: 'advisory'
+
+- name: 'system_users'
+  playbook: 'service/system_users'
+  idempotency: 'advisory'
+
+- name: 'system_groups'
+  playbook: 'service/system_groups'
+  idempotency: 'advisory'
+
+- name: 'root_account'
+  playbook: 'service/root_account'
+  idempotency: 'advisory'
+
+- name: 'auth'
+  playbook: 'service/auth'
+  idempotency: 'advisory'
+
+- name: 'sudo'
+  playbook: 'service/sudo'
+  idempotency: 'advisory'
+
+- name: 'pam_access'
+  playbook: 'service/pam_access'
+  idempotency: 'advisory'
+
+- name: 'libuser'
+  playbook: 'service/libuser'
+  idempotency: 'advisory'
+
+- name: 'nsswitch'
+  playbook: 'service/nsswitch'
+  idempotency: 'advisory'
+
+- name: 'nscd'
+  playbook: 'service/nscd'
+  groups: [ 'debops_service_nscd' ]
+  idempotency: 'advisory'
+
+- name: 'systemd'
+  playbook: 'service/systemd'
+  idempotency: 'advisory'
+  post_script: |
+    journalctl --verify >/dev/null
+
+- name: 'journald'
+  playbook: 'service/journald'
+  idempotency: 'advisory'
+
+- name: 'timesyncd'
+  playbook: 'service/timesyncd'
+  idempotency: 'advisory'
+
+- name: 'sysctl'
+  playbook: 'service/sysctl'
+  idempotency: 'advisory'
+
+- name: 'sysfs'
+  playbook: 'service/sysfs'
+  groups: [ 'debops_service_sysfs' ]
+  idempotency: 'advisory'
+
+- name: 'logrotate'
+  playbook: 'service/logrotate'
+  idempotency: 'advisory'
+
+- name: 'monit'
+  playbook: 'service/monit'
+  groups: [ 'debops_service_monit' ]
+  idempotency: 'advisory'
+  post_script: |
+    systemctl is-active monit.service
+
+- name: 'etckeeper'
+  playbook: 'service/etckeeper'
+  idempotency: 'advisory'
+
+- name: 'debconf'
+  playbook: 'service/debconf'
+  groups: [ 'debops_service_debconf' ]
+  idempotency: 'advisory'
+
+- name: 'apparmor'
+  playbook: 'service/apparmor'
+  idempotency: 'advisory'
+  post_script: |
+    sudo aa-status --enabled
+
+- name: 'unattended_upgrades'
+  playbook: 'service/unattended_upgrades'
+  idempotency: 'advisory'
+
+- name: 'yadm'
+  playbook: 'service/yadm'
+  idempotency: 'advisory'
+
+- name: 'apt_install'
+  playbook: 'service/apt_install'
+  idempotency: 'advisory'
+
+- name: 'apt_preferences'
+  playbook: 'service/apt_preferences'
+  idempotency: 'advisory'
+
+- name: 'apt_mark'
+  playbook: 'service/apt_mark'
+  idempotency: 'advisory'
+
+- name: 'apt_mirror'
+  playbook: 'service/apt_mirror'
+  groups: [ 'debops_service_apt_mirror' ]
+  idempotency: 'advisory'
+  # The FQDN of the GitHub runners is too long for the default size of the
+  # nginx server names hash.
+  inventoryspec:
+    files:
+      group_vars/debops_service_apt_mirror/apt_mirror.yml: |
+        ---
+        apt_mirror__fqdn: 'mirror.example.org'
+
+- name: 'apt_proxy'
+  playbook: 'service/apt_proxy'
+  idempotency: 'advisory'
+
+- name: 'apt_cacher_ng'
+  playbook: 'service/apt_cacher_ng'
+  groups: [ 'debops_service_apt_cacher_ng' ]
+  idempotency: 'advisory'
+  post_script: |
+    systemctl is-active apt-cacher-ng.service
+    timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/3142'
+  # The DNS domain of the GitHub runners is too long for the default size
+  # of the nginx server names hash, which breaks the proxy vhost.
+  inventoryspec:
+    files:
+      group_vars/debops_service_apt_cacher_ng/apt_cacher_ng.yml: |
+        ---
+        apt_cacher_ng__fqdn: 'cache.example.org'
+
+- name: 'extrepo'
+  playbook: 'service/extrepo'
+  groups: [ 'debops_service_extrepo' ]
+  idempotency: 'advisory'
+
+- name: 'keyring'
+  playbook: 'service/keyring'
+  idempotency: 'advisory'
+
+- name: 'neurodebian'
+  playbook: 'service/neurodebian'
+  groups: [ 'debops_service_neurodebian' ]
+  idempotency: 'advisory'
+  excluded: True
+  reason: 'The NeuroDebian repository cannot be verified on Debian 13:
+    the archive is dual-signed with the new RSA key, but the
+    neurodebian-archive-keyring package in stable (0.42.2) lacks it, and
+    the old key self-signs with SHA-1 which the APT Sequoia verifier
+    rejects since 2026-02-01. Upstream fixed this in neurodebian 0.42.3
+    (github.com/neurodebian/neurodebian#97); re-enable when a keyring
+    update reaches Debian 13.'
+
+- name: 'hashicorp'
+  playbook: 'service/hashicorp'
+  groups: [ 'debops_service_hashicorp' ]
+  idempotency: 'advisory'
+
+- name: 'elastic_co'
+  playbook: 'service/elastic_co'
+  groups: [ 'debops_service_elastic_co' ]
+  idempotency: 'advisory'
+
+- name: 'influxdata'
+  playbook: 'service/influxdata'
+  groups: [ 'debops_service_influxdata' ]
+  idempotency: 'advisory'
+
+- name: 'java'
+  playbook: 'service/java'
+  groups: [ 'debops_service_java' ]
+  idempotency: 'advisory'
+
+- name: 'golang'
+  playbook: 'service/golang'
+  groups: [ 'debops_service_golang' ]
+  idempotency: 'advisory'
+
+- name: 'ruby'
+  playbook: 'service/ruby'
+  groups: [ 'debops_service_ruby' ]
+  idempotency: 'advisory'
+
+- name: 'cran'
+  playbook: 'service/cran'
+  groups: [ 'debops_service_cran' ]
+  idempotency: 'advisory'
+
+- name: 'nodejs'
+  playbook: 'service/nodejs'
+  groups: [ 'debops_service_nodejs' ]
+  idempotency: 'advisory'
+
+- name: 'php'
+  playbook: 'service/php'
+  groups: [ 'debops_service_php' ]
+  idempotency: 'advisory'
+  post_script: |
+    systemctl is-enabled "$(systemctl list-unit-files 'php*-fpm.service' --no-legend | awk '{print $1}' | head -1)"
+
+- name: 'ansible'
+  playbook: 'service/ansible'
+  groups: [ 'debops_service_ansible' ]
+  idempotency: 'advisory'

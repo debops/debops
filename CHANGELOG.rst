@@ -395,6 +395,14 @@ General
   marker which PyYAML appends, and the list queries render in the YAML
   list form.
 
+:ref:`debops.neurodebian` role
+''''''''''''''''''''''''''''''
+
+- The role no longer installs the :command:`netselect` APT package. The
+  role does not use it and the package is not available on recent Ubuntu
+  releases; hosts which need it can add it back through the
+  :envvar:`neurodebian__packages` variable.
+
 Deprecated
 ~~~~~~~~~~
 
@@ -487,6 +495,15 @@ General
   :ref:`debops.telegraf` role. Such "unsafe" strings are now converted to
   plain strings before serialization.
 
+:ref:`debops.apparmor` role
+'''''''''''''''''''''''''''
+
+- The role does not fail anymore on hosts which don't have the GRUB
+  bootloader installed, for example containers. The task which removes
+  the legacy AppArmor kernel parameters from :file:`/etc/default/grub`
+  ran even when the role was not configured to manage the GRUB
+  configuration, and crashed when the file did not exist.
+
 :ref:`debops.docker_service` role
 ''''''''''''''''''''''''''''''''''
 
@@ -501,6 +518,14 @@ General
 ''''''''''''''''''''''''''''''''
 
 - Corrected options which configure Docker containers used by the runner.
+
+:ref:`debops.hashicorp` role
+''''''''''''''''''''''''''''
+
+- The role works again on Ansible versions which require task conditions
+  to evaluate to boolean values. The conditions of several tasks
+  evaluated to an empty list when no HashiCorp applications were
+  defined, which aborts the role on ``ansible-core`` 2.19 or newer.
 
 :ref:`debops.icinga_db` role
 ''''''''''''''''''''''''''''
@@ -540,6 +565,16 @@ General
   2.12. The previously installed releases used the ``Icinga\Util\Translator``
   class and other interfaces removed from Icinga Web 2.12, which broke the
   Director web interface with a fatal error.
+
+:ref:`debops.java` role
+'''''''''''''''''''''''
+
+- The role did not find the :file:`java.policy` configuration file of the
+  OpenJDK release installed by the role when the default :command:`java`
+  command on the host pointed at a different Java installation, for
+  example on the GitHub Actions runners. The role now detects the OpenJDK
+  security policy files on the host and manages the one which matches the
+  detected Java version.
 
 :ref:`debops.nginx` role
 ''''''''''''''''''''''''
