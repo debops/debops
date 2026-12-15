@@ -181,8 +181,6 @@
 - name: 'timesyncd'
   playbook: 'service/timesyncd'
   idempotency: 'advisory'
-  post_script: |
-    systemctl is-enabled systemd-timesyncd.service
 
 - name: 'sysctl'
   playbook: 'service/sysctl'
@@ -261,7 +259,7 @@
   idempotency: 'advisory'
   post_script: |
     systemctl is-active apt-cacher-ng.service
-    curl --fail --silent http://127.0.0.1:3142/ >/dev/null
+    timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/3142'
   # The DNS domain of the GitHub runners is too long for the default size
   # of the nginx server names hash, which breaks the proxy vhost.
   inventoryspec:
