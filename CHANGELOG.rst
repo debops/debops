@@ -243,6 +243,15 @@ General
   upstream repository is gone and its releases require PHP 7, which cannot
   be satisfied on the supported releases.
 
+:ref:`debops.unbound` role
+''''''''''''''''''''''''''
+
+- Install the ``unbound-anchor`` APT package alongside the Unbound
+  daemon. The default daemon configuration references the DNSSEC root
+  trust anchor file maintained by that package; without it the service
+  does not start and the role aborts when the APT package
+  recommendations are not installed.
+
 
 `debops v3.2.11`_ - 2026-12-08
 ------------------------------
