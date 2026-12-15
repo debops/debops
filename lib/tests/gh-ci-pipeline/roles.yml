@@ -268,6 +268,14 @@
   playbook: 'service/neurodebian'
   groups: [ 'debops_service_neurodebian' ]
   idempotency: 'advisory'
+  excluded: True
+  reason: 'The NeuroDebian repository cannot be verified on Debian 13:
+    the archive is dual-signed with the new RSA key, but the
+    neurodebian-archive-keyring package in stable (0.42.2) lacks it, and
+    the old key self-signs with SHA-1 which the APT Sequoia verifier
+    rejects since 2026-02-01. Upstream fixed this in neurodebian 0.42.3
+    (github.com/neurodebian/neurodebian#97); re-enable when a keyring
+    update reaches Debian 13.'
 
 - name: 'hashicorp'
   playbook: 'service/hashicorp'
