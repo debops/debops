@@ -43,15 +43,48 @@
 - name: Update Ansible facts if they were modified
   ansible.builtin.meta: 'flush_handlers'
 
+- name: Detect OpenJDK security policy files
+  ansible.builtin.find:
+    paths: '/etc'
+    patterns: 'java.policy'
+    recurse: True
+  register: 'java__register_openjdk_policy'
+  when: (java__flavor == 'openjdk')
+
+- name: Select the OpenJDK security policy file to manage
+  ansible.builtin.set_fact:
+    java__openjdk_policy_file: '{{ (java__openjdk_policy_matching | first)
+                                   if (java__openjdk_policy_matching | length > 0)
+                                   else (java__openjdk_policy_all | last
+                                         if (java__openjdk_policy_all | length > 0)
+                                         else "") }}'
+  vars:
+    java__openjdk_policy_all: '{{ java__register_openjdk_policy.files
+                                  | map(attribute="path") | list
+                                  | select("match",
+                                           "^/etc/java-.*-openjdk/security/java.policy$")
+                                  | list | sort }}'
+    java__openjdk_policy_matching: '{{ java__openjdk_policy_all
+                                       | select("match", "^/etc/java-"
+                                                + java__major_version + "-openjdk/")
+                                       | list }}'
+  when: (java__flavor == 'openjdk')
+
 - name: Divert default Java security policy configuration file
   debops.debops.dpkg_divert:
-    path: '{{ java__security_policy_path }}'
+    path: '{{ java__openjdk_policy_file
+              if (java__flavor == "openjdk")
+              else java__security_policy_path }}'
     state: 'present'
+  when: (java__flavor != "openjdk") or (java__openjdk_policy_file | length > 0)
 
 - name: Generate default Java security policy configuration
   ansible.builtin.template:
     src: '{{ "etc/java-x-openjdk/security/java.policy.j2"
              if (java__flavor == "openjdk")
              else "etc/java-x-temurin/security/java.policy.j2" }}'
-    dest: '{{ java__security_policy_path }}'
+    dest: '{{ java__openjdk_policy_file
+              if (java__flavor == "openjdk")
+              else java__security_policy_path }}'
     mode: '0644'
+  when: (java__flavor != "openjdk") or (java__openjdk_policy_file | length > 0)
