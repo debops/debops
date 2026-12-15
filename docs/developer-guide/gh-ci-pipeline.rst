@@ -135,7 +135,30 @@ branch and selects the entries to run:
   the APT requirements used to prepare the environment, or a role without
   its own test entry - select the full matrix, since such a role can be
   a dependency of any playbook.
-- Pushes to any branch run the full matrix.
+- Pushes to repository branches apply the same changed-path filtering
+  against the commit before the push. Pushes that replace history or
+  that fail to diff run the full matrix, and new branches do too.
+
+Scheduled sweep
+---------------
+
+The `DebOps CI Pipeline sweep <https://github.com/debops/debops/blob/master/.github/workflows/debops-ci-pipeline-sweep.yml>`__
+workflow runs daily and applies one weekday shard of the manifest,
+selected by the :command:`matrix.py --day` option: the entries whose
+``schedule`` field matches the weekday, plus the entries without a
+``schedule`` field and the ``always`` entries. The sweep catches
+environment drift that the merge pipeline cannot see, because the
+runner images change from week to week without any manifest change
+to mark it.
+
+The sweep retries a failed playbook application once inside the job,
+so that transient runner failures do not reach the results. The
+failures of a shard are collected into one digest issue per weekday,
+labeled ``ci-failure`` and titled after the shard; the digest is
+closed automatically by the next green sweep of that weekday, and
+updated in place - with a comment only when the failed job set
+changes - while it stays open. The workflow needs the ``issues``
+permission for the digest, which the merge pipeline does not.
 
 The base runner image
 ---------------------
