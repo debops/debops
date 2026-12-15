@@ -536,42 +536,58 @@
   playbook: 'service/lldpd'
   idempotency: 'advisory'
   schedule: 'tuesday'
+  post_script: |
+    systemctl is-active lldpd
 
 - name: 'stunnel'
   playbook: 'service/stunnel'
   groups: [ 'debops_service_stunnel' ]
   idempotency: 'advisory'
   schedule: 'wednesday'
+  post_script: |
+    systemctl is-active stunnel4
 
 - name: 'tinc'
   playbook: 'service/tinc'
   groups: [ 'debops_service_tinc' ]
   idempotency: 'advisory'
   schedule: 'thursday'
+  post_script: |
+    systemctl is-active tinc
 
 - name: 'avahi'
   playbook: 'service/avahi'
   groups: [ 'debops_service_avahi' ]
   idempotency: 'advisory'
   schedule: 'friday'
+  post_script: |
+    systemctl is-active avahi-daemon
 
 - name: 'bind'
   playbook: 'service/bind'
   groups: [ 'debops_service_bind' ]
   idempotency: 'advisory'
   schedule: 'saturday'
+  post_script: |
+    systemctl is-active bind9
 
 - name: 'dnsmasq'
   playbook: 'service/dnsmasq'
   groups: [ 'debops_service_dnsmasq' ]
   idempotency: 'advisory'
   schedule: 'sunday'
+  post_script: |
+    systemctl is-active dnsmasq
 
 - name: 'pdns'
-  playbook: 'service/pdns'
-  groups: [ 'debops_service_pdns' ]
+  playbook:
+    - 'service/postgresql_server'
+    - 'service/pdns'
+  groups: [ 'debops_service_pdns', 'debops_service_postgresql_server' ]
   idempotency: 'advisory'
   schedule: 'monday'
+  post_script: |
+    systemctl is-active pdns
 
 - name: 'resolvconf'
   playbook: 'service/resolvconf'
@@ -582,18 +598,24 @@
   playbook: 'service/resolved'
   idempotency: 'advisory'
   schedule: 'wednesday'
+  post_script: |
+    systemctl is-active systemd-resolved
 
 - name: 'unbound'
   playbook: 'service/unbound'
   groups: [ 'debops_service_unbound' ]
   idempotency: 'advisory'
   schedule: 'thursday'
+  post_script: |
+    systemctl is-active unbound
 
 - name: 'dovecot'
   playbook: 'service/dovecot'
   groups: [ 'debops_service_dovecot' ]
   idempotency: 'advisory'
   schedule: 'friday'
+  post_script: |
+    systemctl is-active dovecot
 
 - name: 'etc_aliases'
   playbook: 'service/etc_aliases'
@@ -606,12 +628,16 @@
   groups: [ 'debops_service_nullmailer' ]
   idempotency: 'advisory'
   schedule: 'sunday'
+  post_script: |
+    systemctl is-active nullmailer
 
 - name: 'opendkim'
   playbook: 'service/opendkim'
   groups: [ 'debops_service_opendkim' ]
   idempotency: 'advisory'
   schedule: 'monday'
+  post_script: |
+    systemctl is-active opendkim
 
 - name: 'postconf'
   playbook: 'service/postconf'
@@ -624,12 +650,18 @@
   groups: [ 'debops_service_postfix' ]
   idempotency: 'advisory'
   schedule: 'wednesday'
+  post_script: |
+    systemctl is-active postfix && sudo postfix check
 
 - name: 'postldap'
   playbook: 'service/postldap'
   groups: [ 'debops_service_postldap' ]
   idempotency: 'advisory'
   schedule: 'thursday'
+  excluded: True
+  reason: 'Requires an LDAP directory with the virtual mail schema to
+    configure the LDAP lookup tables; deferred until the LDAP server
+    roles are tested in a later batch'
 
 - name: 'postscreen'
   playbook: 'service/postscreen'
@@ -648,24 +680,32 @@
   groups: [ 'debops_service_rspamd' ]
   idempotency: 'advisory'
   schedule: 'sunday'
+  post_script: |
+    systemctl is-active rspamd
 
 - name: 'saslauthd'
   playbook: 'service/saslauthd'
   groups: [ 'debops_service_saslauthd' ]
   idempotency: 'advisory'
   schedule: 'monday'
+  post_script: |
+    systemctl is-active saslauthd
 
 - name: 'apache'
   playbook: 'service/apache'
   groups: [ 'debops_service_apache' ]
   idempotency: 'advisory'
   schedule: 'tuesday'
+  post_script: |
+    systemctl is-active apache2 && curl --fail --silent http://127.0.0.1/ >/dev/null
 
 - name: 'nginx'
   playbook: 'service/nginx'
   groups: [ 'debops_service_nginx' ]
   idempotency: 'advisory'
   schedule: 'wednesday'
+  post_script: |
+    systemctl is-active nginx && curl --fail --silent http://127.0.0.1/ >/dev/null
 
 - name: 'ifupdown'
   playbook: 'service/ifupdown'
