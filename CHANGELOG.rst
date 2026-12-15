@@ -254,6 +254,16 @@ General
   upstream repository is gone and its releases require PHP 7, which cannot
   be satisfied on the supported releases.
 
+:ref:`debops.rspamd` role
+'''''''''''''''''''''''''
+
+- The :file:`service/rspamd` playbook creates the :file:`secret/`
+  directories required by the integrated :ref:`debops.postfix`
+  deployment. The playbook configures Postfix with the rspamd
+  integration but did not create the controller-side directories,
+  which aborted the playbook on hosts where Postfix was not configured
+  beforehand.
+
 :ref:`debops.unbound` role
 ''''''''''''''''''''''''''
 
