@@ -89,6 +89,14 @@ General
   client stacks. Add the hosts which need APT package state management to
   the group. The role does not touch the other hosts.
 
+:ref:`debops.neurodebian` role
+''''''''''''''''''''''''''''''
+
+- The role no longer installs the :command:`netselect` APT package. The
+  role does not use it and the package is not available on recent Ubuntu
+  releases; hosts which need it can add it back through the
+  :envvar:`neurodebian__packages` variable.
+
 Fixed
 ~~~~~
 
