@@ -36,6 +36,7 @@ jobs:
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           python3 -m venv "${RUNNER_TEMP}/venv"
           "${RUNNER_TEMP}/venv/bin/pip" install -c requirements-ci.txt pyyaml
@@ -44,6 +45,12 @@ jobs:
             git diff --name-only "origin/${BASE_REF}...HEAD" \
               > "${RUNNER_TEMP}/changed-files.txt"
             args=(--changed-files "${RUNNER_TEMP}/changed-files.txt")
+          elif [ "${GITHUB_EVENT_NAME}" = 'push' ] && \
+               [ "${BEFORE_SHA}" != '0000000000000000000000000000000000000000' ]; then
+            git diff --name-only "${BEFORE_SHA}..HEAD" \
+              > "${RUNNER_TEMP}/changed-files.txt" \
+              && args=(--changed-files "${RUNNER_TEMP}/changed-files.txt") \
+              || args=(--all)
           else
             args=(--all)
           fi
