@@ -52,7 +52,8 @@ docker_service__pull: true
 # If ``True`` (default), the role will automatically create host
 # directories for bind-mount sources listed in a service's ``volumes``
 # parameter (paths already covered by ``data_dirs`` or ``config_files`` are
-# always skipped, as are paths that already exist and are not directories).
+# always skipped, as are paths that already exist on the host, so the role
+# does not change the permissions of existing directories).
 # Can be overridden per service with the ``create_volume_dirs`` key -- set to
 # ``False`` when a bind mount's source is a *file* that does not exist yet on
 # the host (e.g. an empty config file created by the containerized

@@ -77,7 +77,6 @@
       (docker_service__register_volume_stat.results | d([])
        | selectattr("stat", "defined")
        | selectattr("stat.exists", "true")
-       | rejectattr("stat.isdir", "true")
        | map(attribute="item.1")
        | map("split", ":")
        | map("first")
