@@ -675,6 +675,16 @@ General
   role aborted on the missing directory when it generated the
   ``interface-order`` configuration.
 
+:ref:`debops.rspamd` role
+'''''''''''''''''''''''''
+
+- The :file:`service/rspamd` playbook creates the :file:`secret/`
+  directories required by the integrated :ref:`debops.postfix`
+  deployment. The playbook configures Postfix with the rspamd
+  integration but did not create the controller-side directories,
+  which aborted the playbook on hosts where Postfix was not configured
+  beforehand.
+
 :ref:`debops.unbound` role
 ''''''''''''''''''''''''''
 
