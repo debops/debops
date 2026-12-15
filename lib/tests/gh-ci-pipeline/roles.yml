@@ -12,39 +12,56 @@
   playbook: 'bootstrap'
   always: True
   idempotency: 'advisory'
+  schedule: 'monday'
 
 - name: 'common'
   playbook: 'common'
   always: True
   idempotency: 'advisory'
+  schedule: 'tuesday'
 
 - name: 'apt'
   playbook: 'service/apt'
   idempotency: 'advisory'
+  schedule: 'wednesday'
 
 - name: 'apt_listchanges'
   playbook: 'service/apt_listchanges'
   idempotency: 'advisory'
+  schedule: 'thursday'
 
 - name: 'mariadb_server'
   playbook: 'service/mariadb_server'
   groups: [ 'debops_service_mariadb_server' ]
   idempotency: 'advisory'
+  schedule: 'wednesday'
 
 - name: 'postgresql_server'
   playbook: 'service/postgresql_server'
   groups: [ 'debops_service_postgresql_server' ]
   idempotency: 'advisory'
+  schedule: 'thursday'
 
 - name: 'python'
   playbook: 'service/python'
   groups: [ 'debops_service_python' ]
   idempotency: 'advisory'
+  schedule: 'friday'
+
+- name: 'zabbix_agent'
+  playbook: 'service/zabbix_agent'
+  groups: [ 'debops_service_zabbix_agent' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+  excluded: True
+  reason: 'Ubuntu 24.04 used by the hosted runners does not provide Zabbix
+    packages'
 
 - name: 'tls'
   playbook: 'service/tls'
   groups: [ 'debops_service_tls' ]
   idempotency: 'advisory'
+  schedule: 'monday'
   post_script: |
     test -f /etc/debops/data/tls/guidelines.json
     test -f /etc/ansible/facts.d/tls.fact
@@ -63,32 +80,39 @@
 - name: 'environment'
   playbook: 'service/environment'
   idempotency: 'advisory'
+  schedule: 'tuesday'
 
 - name: 'fhs'
   playbook: 'service/fhs'
   idempotency: 'advisory'
+  schedule: 'wednesday'
 
 - name: 'debops_fact'
   playbook: 'service/debops_fact'
   idempotency: 'advisory'
+  schedule: 'thursday'
 
 - name: 'secret'
   playbook: 'service/secret'
   idempotency: 'advisory'
+  schedule: 'friday'
 
 - name: 'console'
   playbook: 'service/console'
   idempotency: 'advisory'
+  schedule: 'saturday'
 
 - name: 'cron'
   playbook: 'service/cron'
   idempotency: 'advisory'
+  schedule: 'sunday'
   post_script: |
     systemctl is-active cron.service
 
 - name: 'atd'
   playbook: 'service/atd'
   idempotency: 'advisory'
+  schedule: 'monday'
   post_script: |
     systemctl is-active atd.service
 
@@ -96,151 +120,185 @@
   playbook: 'service/sysnews'
   groups: [ 'debops_service_sysnews' ]
   idempotency: 'advisory'
+  schedule: 'tuesday'
 
 - name: 'tzdata'
   playbook: 'service/tzdata'
   idempotency: 'advisory'
+  schedule: 'wednesday'
 
 - name: 'locales'
   playbook: 'service/locales'
   idempotency: 'advisory'
+  schedule: 'thursday'
 
 - name: 'netbase'
   playbook: 'service/netbase'
   idempotency: 'advisory'
+  schedule: 'friday'
 
 - name: 'proc_hidepid'
   playbook: 'service/proc_hidepid'
   idempotency: 'advisory'
+  schedule: 'saturday'
 
 - name: 'persistent_paths'
   playbook: 'service/persistent_paths'
   groups: [ 'debops_service_persistent_paths' ]
   idempotency: 'advisory'
+  schedule: 'sunday'
 
 - name: 'mount'
   playbook: 'service/mount'
   idempotency: 'advisory'
+  schedule: 'monday'
 
 - name: 'swapfile'
   playbook: 'service/swapfile'
   groups: [ 'debops_service_swapfile' ]
   idempotency: 'advisory'
+  schedule: 'tuesday'
 
 - name: 'users'
   playbook: 'service/users'
   idempotency: 'advisory'
+  schedule: 'wednesday'
 
 - name: 'system_users'
   playbook: 'service/system_users'
   idempotency: 'advisory'
+  schedule: 'thursday'
 
 - name: 'system_groups'
   playbook: 'service/system_groups'
   idempotency: 'advisory'
+  schedule: 'friday'
 
 - name: 'root_account'
   playbook: 'service/root_account'
   idempotency: 'advisory'
+  schedule: 'saturday'
 
 - name: 'auth'
   playbook: 'service/auth'
   idempotency: 'advisory'
+  schedule: 'sunday'
 
 - name: 'sudo'
   playbook: 'service/sudo'
   idempotency: 'advisory'
+  schedule: 'monday'
 
 - name: 'pam_access'
   playbook: 'service/pam_access'
   idempotency: 'advisory'
+  schedule: 'tuesday'
 
 - name: 'libuser'
   playbook: 'service/libuser'
   idempotency: 'advisory'
+  schedule: 'wednesday'
 
 - name: 'nsswitch'
   playbook: 'service/nsswitch'
   idempotency: 'advisory'
+  schedule: 'thursday'
 
 - name: 'nscd'
   playbook: 'service/nscd'
   groups: [ 'debops_service_nscd' ]
   idempotency: 'advisory'
+  schedule: 'friday'
 
 - name: 'systemd'
   playbook: 'service/systemd'
   idempotency: 'advisory'
+  schedule: 'saturday'
   post_script: |
     journalctl --verify >/dev/null
 
 - name: 'journald'
   playbook: 'service/journald'
   idempotency: 'advisory'
+  schedule: 'sunday'
 
 - name: 'timesyncd'
   playbook: 'service/timesyncd'
   idempotency: 'advisory'
+  schedule: 'monday'
 
 - name: 'sysctl'
   playbook: 'service/sysctl'
   idempotency: 'advisory'
+  schedule: 'tuesday'
 
 - name: 'sysfs'
   playbook: 'service/sysfs'
   groups: [ 'debops_service_sysfs' ]
   idempotency: 'advisory'
+  schedule: 'wednesday'
 
 - name: 'logrotate'
   playbook: 'service/logrotate'
   idempotency: 'advisory'
+  schedule: 'thursday'
 
 - name: 'monit'
   playbook: 'service/monit'
   groups: [ 'debops_service_monit' ]
   idempotency: 'advisory'
+  schedule: 'friday'
   post_script: |
     systemctl is-active monit.service
 
 - name: 'etckeeper'
   playbook: 'service/etckeeper'
   idempotency: 'advisory'
+  schedule: 'saturday'
 
 - name: 'debconf'
   playbook: 'service/debconf'
   groups: [ 'debops_service_debconf' ]
   idempotency: 'advisory'
+  schedule: 'sunday'
 
 - name: 'apparmor'
   playbook: 'service/apparmor'
   idempotency: 'advisory'
+  schedule: 'monday'
   post_script: |
     sudo aa-status --enabled
 
 - name: 'unattended_upgrades'
   playbook: 'service/unattended_upgrades'
   idempotency: 'advisory'
+  schedule: 'tuesday'
 
 - name: 'yadm'
   playbook: 'service/yadm'
   idempotency: 'advisory'
+  schedule: 'wednesday'
 
 - name: 'apt_install'
   playbook: 'service/apt_install'
   idempotency: 'advisory'
+  schedule: 'thursday'
 
 - name: 'apt_preferences'
   playbook: 'service/apt_preferences'
   idempotency: 'advisory'
+  schedule: 'friday'
 
 - name: 'apt_mark'
   playbook: 'service/apt_mark'
   idempotency: 'advisory'
+  schedule: 'saturday'
 
 - name: 'apt_mirror'
   playbook: 'service/apt_mirror'
   groups: [ 'debops_service_apt_mirror' ]
   idempotency: 'advisory'
+  schedule: 'sunday'
   # The FQDN of the GitHub runners is too long for the default size of the
   # nginx server names hash.
   inventoryspec:
@@ -252,11 +310,13 @@
 - name: 'apt_proxy'
   playbook: 'service/apt_proxy'
   idempotency: 'advisory'
+  schedule: 'monday'
 
 - name: 'apt_cacher_ng'
   playbook: 'service/apt_cacher_ng'
   groups: [ 'debops_service_apt_cacher_ng' ]
   idempotency: 'advisory'
+  schedule: 'tuesday'
   post_script: |
     systemctl is-active apt-cacher-ng.service
     timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/3142'
@@ -272,15 +332,18 @@
   playbook: 'service/extrepo'
   groups: [ 'debops_service_extrepo' ]
   idempotency: 'advisory'
+  schedule: 'wednesday'
 
 - name: 'keyring'
   playbook: 'service/keyring'
   idempotency: 'advisory'
+  schedule: 'thursday'
 
 - name: 'neurodebian'
   playbook: 'service/neurodebian'
   groups: [ 'debops_service_neurodebian' ]
   idempotency: 'advisory'
+  schedule: 'friday'
   excluded: True
   reason: 'The NeuroDebian repository cannot be verified on Debian 13:
     the archive is dual-signed with the new RSA key, but the
@@ -294,46 +357,55 @@
   playbook: 'service/hashicorp'
   groups: [ 'debops_service_hashicorp' ]
   idempotency: 'advisory'
+  schedule: 'saturday'
 
 - name: 'elastic_co'
   playbook: 'service/elastic_co'
   groups: [ 'debops_service_elastic_co' ]
   idempotency: 'advisory'
+  schedule: 'sunday'
 
 - name: 'influxdata'
   playbook: 'service/influxdata'
   groups: [ 'debops_service_influxdata' ]
   idempotency: 'advisory'
+  schedule: 'monday'
 
 - name: 'java'
   playbook: 'service/java'
   groups: [ 'debops_service_java' ]
   idempotency: 'advisory'
+  schedule: 'tuesday'
 
 - name: 'golang'
   playbook: 'service/golang'
   groups: [ 'debops_service_golang' ]
   idempotency: 'advisory'
+  schedule: 'wednesday'
 
 - name: 'ruby'
   playbook: 'service/ruby'
   groups: [ 'debops_service_ruby' ]
   idempotency: 'advisory'
+  schedule: 'thursday'
 
 - name: 'cran'
   playbook: 'service/cran'
   groups: [ 'debops_service_cran' ]
   idempotency: 'advisory'
+  schedule: 'friday'
 
 - name: 'nodejs'
   playbook: 'service/nodejs'
   groups: [ 'debops_service_nodejs' ]
   idempotency: 'advisory'
+  schedule: 'saturday'
 
 - name: 'php'
   playbook: 'service/php'
   groups: [ 'debops_service_php' ]
   idempotency: 'advisory'
+  schedule: 'sunday'
   post_script: |
     systemctl is-enabled "$(systemctl list-unit-files 'php*-fpm.service' --no-legend | awk '{print $1}' | head -1)"
 
@@ -341,3 +413,4 @@
   playbook: 'service/ansible'
   groups: [ 'debops_service_ansible' ]
   idempotency: 'advisory'
+  schedule: 'monday'
