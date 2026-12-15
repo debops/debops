@@ -21,8 +21,12 @@
 
 # .. envvar:: unbound__base_packages [[[
 #
-# List of default APT packages to install for Unbound support.
-unbound__base_packages: [ 'unbound' ]
+# List of default APT packages to install for Unbound support. The
+# ``unbound-anchor`` APT package maintains the DNSSEC root trust anchor
+# in the :file:`/var/lib/unbound/root.key` file referenced by the
+# default Unbound configuration; without it the daemon does not start
+# when the package recommendations are not installed.
+unbound__base_packages: [ 'unbound', 'unbound-anchor' ]
 
                                                                    # ]]]
 # .. envvar:: unbound__packages [[[

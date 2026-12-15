@@ -664,6 +664,15 @@ General
 - Fixed wrong ordering of the ``reprepro-incoming@.{path,service}`` systemd
   unit dependencies which caused stalled boot sequences.
 
+:ref:`debops.unbound` role
+''''''''''''''''''''''''''
+
+- Install the ``unbound-anchor`` APT package alongside the Unbound
+  daemon. The default daemon configuration references the DNSSEC root
+  trust anchor file maintained by that package; without it the service
+  does not start and the role aborts when the APT package
+  recommendations are not installed.
+
 Removed
 ~~~~~~~
 
