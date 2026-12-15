@@ -1,0 +1,194 @@
+---
+# Copyright (C) 2026 Maciej Delmanowski <drybjed@gmail.com>
+# Copyright (C) 2026 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The scheduled sweep applies one weekday shard of the role manifest
+# per day: the 'matrix.py' script selects the entries whose 'schedule'
+# field matches the weekday, plus the entries without a 'schedule'
+# field and the 'always' entries. The sweep catches environment drift
+# that the merge pipeline cannot see, because the runner images change
+# from week to week. The failures are collected into one digest issue
+# per weekday, closed automatically by the next green sweep.
+
+name: 'DebOps CI Pipeline sweep'
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      day:
+        description: 'Weekday shard to apply; empty for the current day'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: 'debops-ci-pipeline-sweep'
+  cancel-in-progress: false
+
+jobs:
+
+  prepare:
+    name: 'Prepare the weekday shard'
+    runs-on: 'ubuntu-24.04'
+    outputs:
+      matrix: '${{ steps.matrix.outputs.matrix }}'
+      day: '${{ steps.matrix.outputs.day }}'
+    steps:
+
+      - name: Checkout code
+        uses: 'actions/checkout@v7'
+        with:
+          fetch-depth: 0
+
+      - name: Compute the weekday shard
+        id: matrix
+        env:
+          CI_DISPATCH_DAY: '${{ inputs.day }}'
+        run: |
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install -c requirements-ci.txt pyyaml
+          "${RUNNER_TEMP}/venv/bin/pip" check
+          day="$(date +%A | tr '[:upper:]' '[:lower:]')"
+          if [ -n "${CI_DISPATCH_DAY}" ]; then
+            day="${CI_DISPATCH_DAY}"
+          fi
+          echo "day=${day}" >> "${GITHUB_OUTPUT}"
+          "${RUNNER_TEMP}/venv/bin/python3" \
+            lib/tests/gh-ci-pipeline/matrix.py --day "${day}" \
+            --output "${RUNNER_TEMP}/matrix.json"
+          {
+            echo 'matrix<<EOF'
+            cat "${RUNNER_TEMP}/matrix.json"
+            echo 'EOF'
+          } >> "${GITHUB_OUTPUT}"
+
+  sweep:
+    needs: 'prepare'
+    name: 'Sweep: ${{ matrix.playbooks }}'
+    runs-on: '${{ matrix.runner }}'
+    timeout-minutes: '${{ matrix.timeout }}'
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+
+      - name: Checkout code
+        uses: 'actions/checkout@v7'
+
+      - name: Prepare the CI pipeline environment
+        uses: './.github/workflows/prepare-ci-pipeline'
+        with:
+          extra_packages: '${{ matrix.packages }}'
+          extra_groups: '${{ matrix.groups }}'
+          inventory_spec: '${{ matrix.inventoryspec }}'
+          pre_script: '${{ matrix.pre_script }}'
+
+      - name: Apply the playbooks on the host
+        env:
+          PY_COLORS: 1
+          ANSIBLE_FORCE_COLOR: 1
+          CI_PLAYBOOKS: '${{ matrix.playbooks }}'
+        run: |
+          cd ~/src/controller
+          for playbook in ${CI_PLAYBOOKS}; do
+            if ! debops run "${playbook}" --diff; then
+              echo "::warning::The first application of '${playbook}' failed, retrying once"
+              debops run "${playbook}" --diff
+            fi
+          done
+
+      - name: Verify idempotency
+        env:
+          PY_COLORS: 1
+          ANSIBLE_FORCE_COLOR: 1
+          CI_PLAYBOOKS: '${{ matrix.playbooks }}'
+        run: |
+          cd ~/src/controller
+          set -o pipefail
+          for playbook in ${CI_PLAYBOOKS}; do
+            log="${RUNNER_TEMP}/idempotency-${playbook//\//-}.log"
+            debops run "${playbook}" --diff 2>&1 | tee "${log}"
+          done
+          if sed 's/\x1B\[[0-9;]*[A-Za-z]//g' \
+              "${RUNNER_TEMP}"/idempotency-*.log | \
+              grep -q 'changed=[1-9][0-9]*'; then
+            message="Second run of '${{ matrix.playbooks }}' was not idempotent"
+            if [ '${{ matrix.idempotency }}' = 'strict' ]; then
+              echo "::error title=Not idempotent::${message}"
+              exit 1
+            else
+              echo "::warning title=Not idempotent::${message}"
+            fi
+          fi
+
+      - name: Test the service
+        if: "matrix.post_script != ''"
+        env:
+          PY_COLORS: 1
+          ANSIBLE_FORCE_COLOR: 1
+          CI_POST_SCRIPT: '${{ matrix.post_script }}'
+        run: |
+          cd ~/src/controller
+          printf '%s' "${CI_POST_SCRIPT}" | bash -s
+
+  report:
+    name: 'Report the sweep outcome'
+    needs: ['prepare', 'sweep']
+    if: always()
+    runs-on: 'ubuntu-24.04'
+    env:
+      GH_TOKEN: '${{ github.token }}'
+      CI_DAY: '${{ needs.prepare.outputs.day }}'
+      CI_RUN_URL: '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
+    steps:
+
+      - name: Report failures or close the digest
+        run: |
+          failed="$(gh api \
+            "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
+            --paginate \
+            --jq '[.jobs[] | select(.conclusion == "failure") | .name] | sort | .[]')"
+          digest="CI sweep failure: ${CI_DAY}"
+          issue="$(gh issue list --label 'ci-failure' --state open --json number,title \
+            --jq ".[] | select(.title == \"${digest}\") | .number")"
+          if [ -z "${failed}" ]; then
+            if [ -n "${issue}" ]; then
+              gh issue close "${issue}" \
+                --comment "The '${CI_DAY}' sweep passed."
+            fi
+            exit 0
+          fi
+          {
+            echo "The scheduled CI sweep of the '${CI_DAY}' shard failed."
+            echo
+            echo 'Failed jobs:'
+            echo
+            printf '%s\n' "${failed}" | sed 's/^/- /'
+            echo
+            echo "Run: ${CI_RUN_URL}"
+            echo
+            echo '@drybjed'
+          } > "${RUNNER_TEMP}/digest.md"
+          if [ -z "${issue}" ]; then
+            gh issue create --label 'ci-failure' --title "${digest}" \
+              --body-file "${RUNNER_TEMP}/digest.md"
+          fi
+          if [ -n "${issue}" ]; then
+            old="$(gh issue view "${issue}" --json body --jq .body \
+              | sed -n '/^Failed jobs:/,/^Run:/p' | sed '1d;$d;s/^- //' | sort)"
+            printf '%s\n' "${failed}" | sort > "${RUNNER_TEMP}/new.txt"
+            printf '%s\n' "${old}" > "${RUNNER_TEMP}/old.txt"
+            changed=0
+            cmp -s "${RUNNER_TEMP}/new.txt" "${RUNNER_TEMP}/old.txt" || changed=1
+            gh issue edit "${issue}" --body-file "${RUNNER_TEMP}/digest.md"
+            if [ "${changed}" = '1' ]; then
+              gh issue comment "${issue}" \
+                --body "The failed job set changed in run ${CI_RUN_URL}."
+            fi
+          fi
