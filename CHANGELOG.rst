@@ -107,6 +107,15 @@ General
   the Docker Hub, and additionally on the GitHub Container Registry;
   the published image manifests are signed with ``cosign``.
 
+:ref:`debops.apparmor` role
+'''''''''''''''''''''''''''
+
+- The role does not fail anymore on hosts which don't have the GRUB
+  bootloader installed, for example containers. The task which removes
+  the legacy AppArmor kernel parameters from :file:`/etc/default/grub`
+  ran even when the role was not configured to manage the GRUB
+  configuration, and crashed when the file did not exist.
+
 :ref:`debops.hashicorp` role
 ''''''''''''''''''''''''''''
 
