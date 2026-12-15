@@ -65,6 +65,9 @@
     line: 'GRUB_CMDLINE_LINUX="\1 \2"'
     backrefs: yes
     mode: '0644'
+  when: >
+    apparmor__enabled | d(False) | bool and
+    apparmor__manage_grub | d(False) | bool
   notify: [ 'Update GRUB (AppArmor)' ]
   tags: [ 'role::apparmor:grub' ]
 
