@@ -670,8 +670,10 @@
   schedule: 'friday'
 
 - name: 'postwhite'
-  playbook: 'service/postwhite'
-  groups: [ 'debops_service_postwhite' ]
+  playbook:
+    - 'service/postfix'
+    - 'service/postwhite'
+  groups: [ 'debops_service_postwhite', 'debops_service_postfix' ]
   idempotency: 'advisory'
   schedule: 'saturday'
 
@@ -684,8 +686,10 @@
     systemctl is-active rspamd
 
 - name: 'saslauthd'
-  playbook: 'service/saslauthd'
-  groups: [ 'debops_service_saslauthd' ]
+  playbook:
+    - 'service/postfix'
+    - 'service/saslauthd'
+  groups: [ 'debops_service_saslauthd', 'debops_service_postfix' ]
   idempotency: 'advisory'
   schedule: 'monday'
   post_script: |
