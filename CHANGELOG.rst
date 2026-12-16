@@ -212,6 +212,12 @@ General
   ``\1`` in its name instead of the parent directory of the
   credentials.
 
+- The role works again on Ansible versions which require task conditions
+  to evaluate to boolean values. The conditions of the local server
+  detection, client configuration and database contents tasks evaluated
+  to the server name string instead of a boolean, which aborts the role
+  on ``ansible-core`` 2.19 or newer.
+
 :ref:`debops.nginx` role
 ''''''''''''''''''''''''
 
