@@ -89,6 +89,25 @@ General
   client stacks. Add the hosts which need APT package state management to
   the group. The role does not touch the other hosts.
 
+:ref:`debops.mcli` role
+'''''''''''''''''''''''
+
+- The role installs the MinIO Client from the cloned source repository
+  by default, for the same reasons as the :ref:`debops.minio` role. The
+  source is pinned by the commit identifier.
+
+:ref:`debops.minio` role
+''''''''''''''''''''''''
+
+- The role installs MinIO from the cloned source repository by default
+  (the ``upstream_type`` variable defaults to ``git``), built by the
+  :ref:`debops.golang` role. The upstream download server removed the
+  release binaries and the checksum files, and the release tags are
+  unsigned, so the source is pinned by the commit identifier.
+  Deployments which used the ``url`` method need to switch to the
+  ``git`` method or specify the ``minio__upstream_url_release`` variable
+  explicitly.
+
 :ref:`debops.neurodebian` role
 ''''''''''''''''''''''''''''''
 
