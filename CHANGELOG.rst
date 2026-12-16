@@ -477,6 +477,17 @@ debops.phpmyadmin role
   upstream repository is gone and its releases require PHP 7, which cannot
   be satisfied on the supported releases.
 
+- The role deploys the Roundcube 1.6.10 release by default. The
+  dependency download endpoints of the previous releases were retired
+  by TinyCloud and served HTML error pages instead of the archive
+  files; the 1.6.10 release fetches the packages from the current
+  upstream endpoints.
+
+- The current Roundcube releases are signed by the key of the Roundcube
+  lead developer. The role verifies the release signatures with the new
+  key and keeps the previous release signing key for deployments of the
+  older releases.
+
 :ref:`debops.rspamd` role
 '''''''''''''''''''''''''
 
