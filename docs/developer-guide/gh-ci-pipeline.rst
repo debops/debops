@@ -165,13 +165,14 @@ runner images change from week to week without any manifest change
 to mark it.
 
 The sweep retries a failed playbook application once inside the job,
-so that transient runner failures do not reach the results. The
-failures of a shard are collected into one digest issue per weekday,
-labeled ``ci-failure`` and titled after the shard; the digest is
-closed automatically by the next green sweep of that weekday, and
-updated in place - with a comment only when the failed job set
-changes - while it stays open. The workflow needs the ``issues``
-permission for the digest, which the merge pipeline does not.
+so that transient runner failures do not reach the results. When a
+shard fails, a report job files one digest issue per weekday, labeled
+``ci-failure`` and titled after the shard; the digest is updated in
+place - with a comment only when the failed job set changes - while it
+stays open, and closed by hand once the failure is resolved. The
+report job does not run on green sweeps. The workflow needs the
+``issues`` permission for the digest, which the merge pipeline does
+not.
 
 The base runner image
 ---------------------
