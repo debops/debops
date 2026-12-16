@@ -1,0 +1,11 @@
+---
+# Copyright (C) 2026-2027 seven-beep <github@soulintheshell.com>
+# Copyright (C) 2026-2027 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Entry point playbook: scope/auditd/check_rules.yml
+
+- name: Check for auditd rules changes to apply
+  ansible.builtin.import_tasks: 'rules.yml'
+  check_mode: true
+  diff: true

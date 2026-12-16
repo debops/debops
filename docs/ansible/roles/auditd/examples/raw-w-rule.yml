@@ -1,0 +1,13 @@
+---
+# Copyright (C) 2026-2027 seven-beep <github@soulintheshell.com>
+# Copyright (C) 2026-2027 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+auditd__rules:
+  - name: '50-sessions'
+    rules:
+      - name: 'Ensure session initiation information is collected -- /var/run/*'
+        raw: |
+          # As these files may not exists, they are audited with -w rather that
+          # with -F dir=
+          -w /var/run/faillock -p wa -k session
+          -w /var/run/utmp -p wa -k session
