@@ -342,6 +342,14 @@ General
   which aborted the playbook on hosts where Postfix was not configured
   beforehand.
 
+:ref:`debops.salt` role
+'''''''''''''''''''''''
+
+- The Salt Project APT repository moved to the Broadcom artifactory and
+  the repository signing key was rotated. The role configures the new
+  repository location and key; the previous repository server stopped
+  providing packages for the current OS releases.
+
 :ref:`debops.sshd` role
 '''''''''''''''''''''''
 
