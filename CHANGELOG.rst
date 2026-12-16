@@ -1850,6 +1850,13 @@ Security
 
 :ref:`debops.icinga` role
 '''''''''''''''''''''''''
+- The role sets the 'installed' key of the :command:`icinga2` Ansible
+  local facts based on the ``dpkg-query`` status of the package instead
+  of the command lookup in the ``PATH``. The previous check reported
+  the Icinga 2 installation as absent when the fact script was
+  executed by an unprivileged user account, which skipped the
+  :ref:`debops.icinga_db` role configuration.
+
 
 - The GPG key of the Icinga upstream APT repository `has been replaced`__ on
   30th September 2024. The role includes the new key which should be installed
