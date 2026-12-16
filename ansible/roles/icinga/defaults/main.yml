@@ -459,6 +459,15 @@ icinga__director_deploy_api_password: '{{ lookup("password", secret + "/icinga_w
 # DebOps PKI support [[[
 # ----------------------
 
+# .. envvar:: icinga__cert_path [[[
+#
+# The directory where the Icinga 2 node TLS certificates are stored. This
+# matches the ``CertPath`` constant of the ``icinga2`` package; the
+# certificate authority is created in the ``/var/lib/icinga2/ca``
+# directory by default and its public certificate is copied here.
+icinga__cert_path: '/var/lib/icinga2/certs'
+
+                                                                   # ]]]
 # .. envvar:: icinga__pki_enabled [[[
 #
 # Enable or disable support for DebOps PKI. If disabled, Icinga will be
