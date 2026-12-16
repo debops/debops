@@ -681,10 +681,22 @@
   schedule: 'saturday'
 
 - name: 'elasticsearch'
-  playbook: 'service/elasticsearch'
-  groups: [ 'debops_service_elasticsearch' ]
+  playbook:
+    - 'service/elastic_co'
+    - 'service/elasticsearch'
+  groups: [ 'debops_service_elasticsearch', 'debops_service_elastic_co' ]
   idempotency: 'advisory'
   schedule: 'sunday'
+  # The extrepo role enables the Elastic APT repository only on Debian
+  # hosts; the CI runners run Ubuntu, so the repository is provided by
+  # the 'elastic_co' playbook and the extrepo sources are disabled
+  # through the inventory.
+  inventoryspec:
+    files:
+      group_vars/all/elasticsearch_extrepo.yml: |
+        ---
+        elasticsearch__extrepo__dependent_sources: []
+        java__extrepo__dependent_sources: []
 
 - name: 'opensearch'
   playbook: 'service/opensearch'
@@ -693,10 +705,17 @@
   schedule: 'monday'
 
 - name: 'kibana'
-  playbook: 'service/kibana'
-  groups: [ 'debops_service_kibana' ]
+  playbook:
+    - 'service/elastic_co'
+    - 'service/kibana'
+  groups: [ 'debops_service_kibana', 'debops_service_elastic_co' ]
   idempotency: 'advisory'
   schedule: 'tuesday'
+  inventoryspec:
+    files:
+      group_vars/all/kibana_extrepo.yml: |
+        ---
+        kibana__extrepo__dependent_sources: []
 
 - name: 'postgresql'
   playbook: 'service/postgresql'
