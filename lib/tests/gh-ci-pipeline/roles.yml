@@ -924,6 +924,14 @@
   groups: [ 'debops_service_salt' ]
   idempotency: 'advisory'
   schedule: 'saturday'
+  # The Salt Project APT repository moved to the Broadcom artifactory and
+  # the distribution archives no longer ship the packages; install from
+  # the upstream repository.
+  inventoryspec:
+    files:
+      group_vars/all/salt_upstream.yml: |
+        ---
+        salt__upstream: True
 
 - name: 'samba'
   playbook: 'service/samba'
@@ -1000,7 +1008,9 @@
     sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
   playbook:
     - 'service/postgresql_server'
+    - 'service/icinga'
     - 'service/icinga_db'
-  groups: [ 'debops_service_icinga_db', 'debops_service_postgresql_server' ]
+  groups: [ 'debops_service_icinga_db', 'debops_service_postgresql_server',
+            'debops_service_icinga' ]
   idempotency: 'advisory'
   schedule: 'monday'
