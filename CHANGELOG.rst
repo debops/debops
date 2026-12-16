@@ -200,6 +200,15 @@ General
   ``\1`` in its name instead of the parent directory of the
   credentials.
 
+:ref:`debops.nginx` role
+''''''''''''''''''''''''
+
+- The role sets the ``server_names_hash_bucket_size`` directive to 128
+  bytes. The previous fixed 64 byte value was too small for hosts whose
+  nginx server names include long domain names, for example the random
+  internal hostnames of the hosted CI runners. Hosts with server names
+  longer than 126 characters need to override the variable.
+
 :ref:`debops.postgresql` role
 '''''''''''''''''''''''''''''
 
