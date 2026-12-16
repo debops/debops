@@ -9,8 +9,4 @@
                                          if (ansible_local.mcli.release_tag | d() and
                                              ansible_local.mcli.release_tag.startswith("RELEASE.") and
                                              not mcli__upstream_upgrade | bool)
-                                         else (lookup("url",
-                                                      (mcli__upstream_url_mirror + mcli__upstream_platform
-                                                       + "/mc.sha256sum"))
-                                               | regex_search("mc\.RELEASE\..+$")
-                                               | regex_replace("^mc\.", "")) }}'
+                                         else mcli__upstream_git_release }}'
