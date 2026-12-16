@@ -798,6 +798,13 @@
   groups: [ 'debops_service_etesync' ]
   idempotency: 'advisory'
   schedule: 'wednesday'
+  excluded: True
+  reason: |
+    The upstream 'etesync/server' repository is now the Etebase server -
+    the EteSync 2.0 server, renamed and rewritten in late 2020 - and the
+    role pins a 2020-era revision whose Django version does not work on
+    Python 3.12. The role needs a migration to the current upstream;
+    re-enable the entry after the migration.
 
 - name: 'miniflux'
   pre_script: |
