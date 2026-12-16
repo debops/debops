@@ -308,6 +308,16 @@ General
 :ref:`debops.rabbitmq_server` role
 ''''''''''''''''''''''''''''''''''
 
+- The role permits the Erlang distribution traffic (TCP ports 4369 and
+  25672) from the local host in the firewall configuration. The local
+  'rabbitmqctl' commands connect to the RabbitMQ node through the
+  interface that resolves the local hostname, which on hosts without a
+  loopback hostname entry is a regular network interface; without the
+  permit the RabbitMQ Ansible modules failed with 'Could not determine
+  the version of the RabbitMQ server'. Remote cluster peers are
+  configured through the ``rabbitmq_server__cluster_allow`` variable as
+  before.
+
 - The role waits for the RabbitMQ server node to start before the
   tasks that configure it over the Erlang distribution. Without the
   wait, the first tasks that talk to the node could fail with 'Could
