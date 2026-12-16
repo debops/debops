@@ -180,6 +180,18 @@ General
   class and other interfaces removed from Icinga Web 2.12, which broke the
   Director web interface with a fatal error.
 
+:ref:`debops.influxdb` role
+'''''''''''''''''''''''''''
+
+- The role works again on Ansible versions which require task conditions
+  to evaluate to boolean values. The condition of the local server
+  detection task evaluated to the version string instead of a boolean,
+  which aborts the role on ``ansible-core`` 2.19 or newer.
+
+- The condition of the database contents task evaluated to the server
+  name string instead of a boolean, which aborts the role on
+  ``ansible-core`` 2.19 or newer.
+
 :ref:`debops.java` role
 '''''''''''''''''''''''
 
