@@ -152,6 +152,15 @@ General
 :ref:`debops.icinga` role
 '''''''''''''''''''''''''
 
+- The role creates the Icinga 2 node TLS certificates in the PKI-less
+  mode using the documented ``icinga2 pki`` command flow: the
+  certificate authority is created in :file:`/var/lib/icinga2/ca` and
+  the node certificate signed by it is stored in
+  :file:`/var/lib/icinga2/certs`. Previously the role relied on the
+  package installation to create the certificates, which does not
+  happen reliably, and the Icinga 2 configuration check failed on the
+  missing node certificate.
+
 - The role sets the 'installed' key of the :command:`icinga2` Ansible
   local facts based on the ``dpkg-query`` status of the package instead
   of the command lookup in the ``PATH``. The previous check reported
