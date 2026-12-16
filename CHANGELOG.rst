@@ -279,6 +279,15 @@ General
   class and other interfaces removed from Icinga Web 2.12, which broke the
   Director web interface with a fatal error.
 
+:ref:`debops.etherpad` role
+'''''''''''''''''''''''''''
+
+- The role installs Etherpad 1.8.18 by default on current distribution
+  releases, the last release compatible with the packaging of the role.
+  The newer Etherpad releases (1.9 and later) restructured the source
+  tree and moved to a different package manager. Migrating the role to
+  them is tracked separately.
+
 :ref:`debops.influxdb` role
 '''''''''''''''''''''''''''
 
