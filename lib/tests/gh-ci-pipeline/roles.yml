@@ -31,10 +31,6 @@
   schedule: 'thursday'
 
 - name: 'mariadb_server'
-  playbook: 'service/mariadb_server'
-  groups: [ 'debops_service_mariadb_server' ]
-  idempotency: 'advisory'
-  schedule: 'wednesday'
   # The runner images ship MySQL and PostgreSQL packages with the database
   # services disabled. Remove them so that the server role rebuilds the
   # database from scratch instead of adapting to the preinstalled one.
@@ -44,18 +40,22 @@
          'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
     sudo apt-get autoremove -y 2>/dev/null || true
     sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
+  playbook: 'service/mariadb_server'
+  groups: [ 'debops_service_mariadb_server' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
 
 - name: 'postgresql_server'
-  playbook: 'service/postgresql_server'
-  groups: [ 'debops_service_postgresql_server' ]
-  idempotency: 'advisory'
-  schedule: 'thursday'
   pre_script: |
     sudo systemctl stop mysql postgresql 2>/dev/null || true
     sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
          'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
     sudo apt-get autoremove -y 2>/dev/null || true
     sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
+  playbook: 'service/postgresql_server'
+  groups: [ 'debops_service_postgresql_server' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
 
 - name: 'python'
   playbook: 'service/python'
@@ -727,12 +727,6 @@
         kibana__extrepo__dependent_sources: []
 
 - name: 'postgresql'
-  playbook:
-    - 'service/postgresql_server'
-    - 'service/postgresql'
-  groups: [ 'debops_service_postgresql', 'debops_service_postgresql_server' ]
-  idempotency: 'advisory'
-  schedule: 'wednesday'
   # The client role is tested against the local database server deployed
   # by the first playbook; the environment is cleaned up first for the
   # same reason as the 'postgresql_server' entry.
@@ -742,20 +736,26 @@
          'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
     sudo apt-get autoremove -y 2>/dev/null || true
     sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
+  playbook:
+    - 'service/postgresql_server'
+    - 'service/postgresql'
+  groups: [ 'debops_service_postgresql', 'debops_service_postgresql_server' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
 
 - name: 'mariadb'
-  playbook:
-    - 'service/mariadb_server'
-    - 'service/mariadb'
-  groups: [ 'debops_service_mariadb', 'debops_service_mariadb_server' ]
-  idempotency: 'advisory'
-  schedule: 'thursday'
   pre_script: |
     sudo systemctl stop mysql postgresql 2>/dev/null || true
     sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
          'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
     sudo apt-get autoremove -y 2>/dev/null || true
     sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
+  playbook:
+    - 'service/mariadb_server'
+    - 'service/mariadb'
+  groups: [ 'debops_service_mariadb', 'debops_service_mariadb_server' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
 
 - name: 'rabbitmq_server'
   playbook: 'service/rabbitmq_server'
@@ -794,20 +794,26 @@
   schedule: 'wednesday'
 
 - name: 'miniflux'
-  playbook:
-    - 'service/postgresql_server'
-    - 'service/miniflux'
-  groups: [ 'debops_service_miniflux', 'debops_service_postgresql_server' ]
-  idempotency: 'advisory'
-  schedule: 'thursday'
   pre_script: |
     sudo systemctl stop mysql postgresql 2>/dev/null || true
     sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
          'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
     sudo apt-get autoremove -y 2>/dev/null || true
     sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
+  playbook:
+    - 'service/postgresql_server'
+    - 'service/miniflux'
+  groups: [ 'debops_service_miniflux', 'debops_service_postgresql_server' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
 
 - name: 'netbox'
+  pre_script: |
+    sudo systemctl stop mysql postgresql 2>/dev/null || true
+    sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
+         'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
+    sudo apt-get autoremove -y 2>/dev/null || true
+    sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
   playbook:
     - 'service/redis_server'
     - 'service/postgresql_server'
@@ -815,26 +821,20 @@
   groups: [ 'debops_service_netbox', 'debops_service_redis_server', 'debops_service_postgresql_server' ]
   idempotency: 'advisory'
   schedule: 'friday'
+
+- name: 'phpipam'
   pre_script: |
     sudo systemctl stop mysql postgresql 2>/dev/null || true
     sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
          'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
     sudo apt-get autoremove -y 2>/dev/null || true
     sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
-
-- name: 'phpipam'
   playbook:
     - 'service/mariadb_server'
     - 'service/phpipam'
   groups: [ 'debops_service_phpipam', 'debops_service_mariadb_server' ]
   idempotency: 'advisory'
   schedule: 'saturday'
-  pre_script: |
-    sudo systemctl stop mysql postgresql 2>/dev/null || true
-    sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
-         'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
-    sudo apt-get autoremove -y 2>/dev/null || true
-    sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
 
 - name: 'phpmyadmin'
   playbook: 'service/phpmyadmin'
@@ -962,15 +962,15 @@
   schedule: 'sunday'
 
 - name: 'icinga_db'
-  playbook:
-    - 'service/postgresql_server'
-    - 'service/icinga_db'
-  groups: [ 'debops_service_icinga_db', 'debops_service_postgresql_server' ]
-  idempotency: 'advisory'
-  schedule: 'monday'
   pre_script: |
     sudo systemctl stop mysql postgresql 2>/dev/null || true
     sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
          'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
     sudo apt-get autoremove -y 2>/dev/null || true
     sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
+  playbook:
+    - 'service/postgresql_server'
+    - 'service/icinga_db'
+  groups: [ 'debops_service_icinga_db', 'debops_service_postgresql_server' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
