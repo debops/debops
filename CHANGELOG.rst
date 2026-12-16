@@ -286,6 +286,15 @@ General
   the ``community.postgresql`` 5.0.0 release and broke the affected tasks at
   runtime.
 
+:ref:`debops.rabbitmq_server` role
+''''''''''''''''''''''''''''''''''
+
+- The role waits for the RabbitMQ server node to start before the
+  tasks that configure it over the Erlang distribution. Without the
+  wait, the first tasks that talk to the node could fail with 'Could
+  not determine the version of the RabbitMQ server' when the node was
+  still booting.
+
 :ref:`debops.redis_sentinel` role
 '''''''''''''''''''''''''''''''''
 

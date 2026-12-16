@@ -134,6 +134,15 @@
   loop: '{{ q("flattened", rabbitmq_server__combined_plugins) }}'
   tags: [ 'role::rabbitmq_server:config' ]
 
+- name: Wait for the RabbitMQ server to start
+  ansible.builtin.command: rabbitmq-diagnostics -q ping
+  register: rabbitmq_server__register_ping
+  retries: 30
+  delay: 2
+  until: rabbitmq_server__register_ping.rc == 0
+  changed_when: False
+  tags: [ 'role::rabbitmq_server:config' ]
+
 - name: Manage RabbitMQ virtual hosts
   community.rabbitmq.rabbitmq_vhost:
     name:    '{{ item.name | d(item) }}'
