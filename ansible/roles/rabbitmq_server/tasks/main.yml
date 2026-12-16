@@ -71,6 +71,15 @@
   register: rabbitmq_server__register_packages
   until: rabbitmq_server__register_packages is succeeded
 
+- name: Wait for the RabbitMQ server to start
+  ansible.builtin.command: rabbitmq-diagnostics -q ping
+  register: rabbitmq_server__register_ping
+  retries: 30
+  delay: 2
+  until: rabbitmq_server__register_ping.rc == 0
+  changed_when: False
+  tags: [ 'role::rabbitmq_server:config' ]
+
 - name: Check if the dependent config file exists
   ansible.builtin.stat:
     path: '{{ secret + "/rabbitmq_server/dependent_config/" + inventory_hostname + "/config.json" }}'
@@ -132,15 +141,6 @@
     prefix: '{{ item.prefix | d(omit) }}'
     new_only: True
   loop: '{{ q("flattened", rabbitmq_server__combined_plugins) }}'
-  tags: [ 'role::rabbitmq_server:config' ]
-
-- name: Wait for the RabbitMQ server to start
-  ansible.builtin.command: rabbitmq-diagnostics -q ping
-  register: rabbitmq_server__register_ping
-  retries: 30
-  delay: 2
-  until: rabbitmq_server__register_ping.rc == 0
-  changed_when: False
   tags: [ 'role::rabbitmq_server:config' ]
 
 - name: Manage RabbitMQ virtual hosts
