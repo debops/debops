@@ -96,6 +96,24 @@ General
   by default, for the same reasons as the :ref:`debops.minio` role. The
   source is pinned by the commit identifier.
 
+:ref:`debops.miniflux` role
+'''''''''''''''''''''''''''
+
+- The role builds the Miniflux binary from the pinned source revision by
+  default (the ``upstream_type`` variable defaults to ``git``). The
+  upstream project does not sign its release tags, the commits, the
+  release binaries or its APT repository metadata, therefore the
+  authenticity of the pre-built artifacts cannot be verified. The source
+  is pinned by the commit identifier of the 2.3.6 release.
+
+- The role no longer configures the upstream APT repository: it moved to
+  ``https://repo.miniflux.app/apt/`` and does not provide a signed
+  ``Release`` file, so the repository contents cannot be verified. The
+  repository configuration deployed by the previous role releases
+  pointed at the retired ``apt.miniflux.app`` host and is removed.
+  Hosts which want to install Miniflux via APT configure the repository
+  separately.
+
 :ref:`debops.minio` role
 ''''''''''''''''''''''''
 
@@ -281,6 +299,26 @@ General
   detection, client configuration and database contents tasks evaluated
   to the server name string instead of a boolean, which aborts the role
   on ``ansible-core`` 2.19 or newer.
+
+:ref:`debops.miniflux` role
+'''''''''''''''''''''''''''
+
+- The ``git`` installation method works again: the configured source
+  repository URL pointed at a nonexistent repository, the binary path in
+  the built source tree did not match the upstream build output and the
+  default source version was several years out of date. The ``url``
+  installation method was unusable due to a malformed destination path;
+  it now also verifies the downloaded binary against the SHA256 checksum
+  published by the upstream alongside the release.
+
+- The role no longer pre-creates the ``hstore`` extension in the
+  application database. The Miniflux database migrations create and drop
+  the required extensions themselves, and extensions pre-created by the
+  :ref:`debops.postgresql` role are owned by the PostgreSQL admin
+  account, which aborts the migrations. Hosts with the pre-created
+  extension need to remove it before upgrading Miniflux, for example
+  with ``DROP EXTENSION hstore;`` executed by the PostgreSQL admin
+  account in the Miniflux database.
 
 :ref:`debops.nginx` role
 ''''''''''''''''''''''''
