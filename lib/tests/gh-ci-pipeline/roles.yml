@@ -1084,12 +1084,30 @@
   groups: [ 'debops_service_mcli' ]
   idempotency: 'advisory'
   schedule: 'friday'
+  # The MinIO upstream download server removed the release binaries and
+  # the checksum files; the role builds the client from the cloned
+  # source repository instead, pinned to a release tag.
+  inventoryspec:
+    files:
+      group_vars/all/mcli_upstream.yml: |
+        ---
+        mcli__upstream_type: 'git'
+        mcli__upstream_url_release: 'RELEASE.2025-08-13T08-35-41Z'
 
 - name: 'minio'
   playbook: 'service/minio'
   groups: [ 'debops_service_minio' ]
   idempotency: 'advisory'
   schedule: 'saturday'
+  # The MinIO upstream download server removed the release binaries and
+  # the checksum files; the role builds the server from the cloned
+  # source repository instead, pinned to a release tag.
+  inventoryspec:
+    files:
+      group_vars/all/minio_upstream.yml: |
+        ---
+        minio__upstream_type: 'git'
+        minio__upstream_url_release: 'RELEASE.2025-10-15T17-29-55Z'
 
 - name: 'icinga'
   playbook: 'service/icinga'
