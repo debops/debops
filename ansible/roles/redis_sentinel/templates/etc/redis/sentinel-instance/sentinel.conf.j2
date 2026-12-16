@@ -13,6 +13,9 @@
 {%       set element_prefix = element.prefix | d('') %}
 {%     endif %}
 {%     if element.state | d('present') not in [ 'absent', 'ignore', 'init' ] %}
+{%       if element.comment | d() %}
+{{         element.comment | comment }}
+{%       endif %}
 {%       if (element.separator | d()) | bool %}
 
 {%       endif %}
