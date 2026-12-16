@@ -99,10 +99,13 @@ etherpad_log_to_file: False
 
 # .. envvar:: etherpad_version [[[
 #
-# Etherpad git version to install.
+# Etherpad git version to install. The 1.8.18 release is the last one
+# which works with the packaging of the role; the newer Etherpad
+# releases (1.9 and later) restructured the source tree and the
+# installation flow.
 etherpad_version: '{{ "1.7.0"
                       if (ansible_local.nodejs.npm_version | d() is version("6.4.0", "<"))
-                      else "1.7.5" }}'
+                      else "1.8.18" }}'
 
                                                                    # ]]]
 # .. envvar:: etherpad_source_address [[[
