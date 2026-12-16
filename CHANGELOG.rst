@@ -706,6 +706,20 @@ General
 - Fixed wrong ordering of the ``reprepro-incoming@.{path,service}`` systemd
   unit dependencies which caused stalled boot sequences.
 
+:ref:`debops.redis_sentinel` role
+'''''''''''''''''''''''''''''''''
+
+- The role enables the 'resolve-hostnames' Sentinel configuration
+  option by default. Redis 6.2 and newer refuse to start when a
+  monitored Redis master is defined by a hostname, for example
+  'localhost', unless the option is enabled. The option comments
+  defined in the instance variables are included in the generated
+  configuration.
+
+- The role no longer generates invalid 'sentinel first_index ...'
+  configuration entries from the internal metadata of the monitored
+  master definitions.
+
 :ref:`debops.resolvconf` role
 '''''''''''''''''''''''''''''
 
