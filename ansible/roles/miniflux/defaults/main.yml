@@ -132,30 +132,37 @@ miniflux__database_password: '{{ lookup("password", secret + "/postgresql/" +
 # installation definition can be found in the
 # :envvar:`miniflux__golang__dependent_packages` variable.
 
-# .. envvar:: miniflux__upstream_gpg_key [[[
-#
-# The fingerprint of the GPG key which is used to sign the Miniflux
-# releases. It will be used to verify the downloaded signature file as
-# well as the :command:`git` tags in the source repository.
-miniflux__upstream_gpg_key: '5A7A 89AC F055 24CA A0F3  6F9B AEB7 A164 0710 8DB5'
-
-                                                                   # ]]]
 # .. envvar:: miniflux__upstream_type [[[
 #
-# Specify the method which should be used to install Miniflux binary.  The
-# ``apt`` method will install Miniflux via the configured APT repository, if
-# it's available. The ``url`` method will download the :command:`miniflux`
-# compiled binary and install it directly after verification with the official
-# GPG key. The ``git`` method will download Miniflux source code and compile it
-# locally (this method doesn't work on Debian Bullseye due to missing "embed"
-# Go library).
-miniflux__upstream_type: 'apt'
+# Specify the method which should be used to install the Miniflux binary.
+# Either ``git`` to clone the Miniflux source repository and build the
+# binary from source - the default - or ``url`` to download the release
+# binary and verify it against the SHA256 checksum published by the
+# upstream alongside the release, or ``apt`` to install the package from
+# an APT repository configured separately on the host.
+#
+# The ``git`` method is the default: the upstream project does not sign
+# its release tags, the commits, the release binaries or its APT
+# repository metadata, therefore the authenticity of the pre-built
+# artifacts cannot be verified. Building the binary from a source
+# revision pinned by the commit identifier provides an auditable,
+# content-addressed installation instead.
+miniflux__upstream_type: 'git'
 
                                                                    # ]]]
 # .. envvar:: miniflux__upstream_version [[[
 #
-# Version of the Miniflux upstream.
-miniflux__upstream_version: '2.0.35'
+# The Miniflux release used by the ``url`` installation method.
+miniflux__upstream_version: '2.3.6'
+
+                                                                   # ]]]
+# .. envvar:: miniflux__upstream_git_release [[[
+#
+# The commit identifier of the Miniflux source to build on a given host.
+# The release tags in the Miniflux source repository are unsigned, so
+# the commit identifier is used as the pin instead of a tag name;
+# ``git`` verifies the checked-out source tree against it.
+miniflux__upstream_git_release: '520f3000055349fc224174a2eac0172e3ee37441'
 
                                                                    # ]]]
 # .. envvar:: miniflux__upstream_url_mirror [[[
@@ -177,7 +184,7 @@ miniflux__upstream_platform: 'linux-amd64'
 #
 # The URL of the upstream :command:`git` repository which contains
 # Miniflux source code.
-miniflux__upstream_git_repository: 'https://github.com/miniflux/miniflux'
+miniflux__upstream_git_repository: 'https://github.com/miniflux/v2'
 
                                                                    # ]]]
 # .. envvar:: miniflux__binary [[[
@@ -253,13 +260,14 @@ miniflux__combined_configuration: '{{ miniflux__default_configuration
 
 miniflux__keyring__dependent_apt_keys:
 
-  - id: '{{ miniflux__upstream_gpg_key }}'
-    keyring: 'miniflux.asc'
-    url: 'https://apt.miniflux.app/KEY.gpg'
-    repo: 'deb [signed-by=/etc/apt/keyrings/miniflux.asc] https://apt.miniflux.app/ /'
-    state: '{{ "present"
-               if (miniflux__upstream_type == "apt")
-               else "absent" }}'
+  # The Miniflux upstream APT repository is not signed (it does not
+  # provide a signed 'Release' file), therefore the role does not
+  # configure it. Remove the repository configuration deployed by the
+  # previous role releases, which pointed at the retired
+  # 'apt.miniflux.app' host. Hosts which want to install Miniflux from
+  # an APT repository configure it separately.
+  - repo: 'deb [signed-by=/etc/apt/keyrings/miniflux.asc] https://apt.miniflux.app/ /'
+    state: 'absent'
 
                                                                    # ]]]
 # .. envvar:: miniflux__postgresql__dependent_roles [[[
@@ -308,10 +316,13 @@ miniflux__postgresql__dependent_pgpass:
 #
 # Configuration of PostgreSQL extensions for the
 # :ref:`debops.postgresql` Ansible role.
-miniflux__postgresql__dependent_extensions:
-
-  - database: '{{ miniflux__database_name }}'
-    extension: 'hstore'
+#
+# The list is empty by default: the Miniflux database migrations create
+# and drop the required extensions themselves. Extensions pre-created by
+# the :ref:`debops.postgresql` role are owned by the PostgreSQL admin
+# account which cannot modify them, therefore pre-created extensions
+# break the database migrations of the application.
+miniflux__postgresql__dependent_extensions: []
 
                                                                    # ]]]
 # .. envvar:: miniflux__golang__dependent_packages [[[
@@ -322,23 +333,21 @@ miniflux__golang__dependent_packages:
   - name: 'miniflux'
     upstream_type: '{{ miniflux__upstream_type }}'
     apt_packages: [ 'miniflux' ]
-    gpg:
-      - id: '{{ miniflux__upstream_gpg_key }}'
-        url: 'https://apt.miniflux.app/KEY.gpg'
     url:
       - src: '{{ miniflux__upstream_url_mirror + "download/" + miniflux__upstream_version + "/miniflux-" + miniflux__upstream_platform }}'
-        dest: 'releases/{{ miniflux__upstream_platform }}/miniflux/miniflux/" + miniflux__upstream_version + "/miniflux_" + miniflux__upstream_version + "_linux_amd64'
+        dest: 'releases/{{ miniflux__upstream_platform }}/miniflux/miniflux-{{ miniflux__upstream_platform }}'
+        checksum: 'sha256:{{ miniflux__upstream_url_mirror + "download/" + miniflux__upstream_version + "/miniflux-" + miniflux__upstream_platform + ".sha256" }}'
     url_binaries:
-      - src: 'releases/{{ miniflux__upstream_platform }}/miniflux/miniflux/" + miniflux__upstream_version + "/miniflux_" + miniflux__upstream_version + "_linux_amd64'
+      - src: 'releases/{{ miniflux__upstream_platform }}/miniflux/miniflux-{{ miniflux__upstream_platform }}'
         dest: 'miniflux'
         notify: [ 'Restart miniflux' ]
     git:
       - repo: '{{ miniflux__upstream_git_repository }}'
-        version: '{{ miniflux__upstream_version }}'
+        version: '{{ miniflux__upstream_git_release }}'
         build_script: |
           make clean linux-amd64
     git_binaries:
-      - src: 'github.com/miniflux/v2/bin/miniflux.app'
+      - src: 'github.com/miniflux/v2/miniflux-linux-amd64'
         dest: 'miniflux'
         notify: [ 'Restart miniflux' ]
 
