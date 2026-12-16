@@ -715,6 +715,14 @@ General
   not determine the version of the RabbitMQ server' when the node was
   still booting.
 
+:ref:`debops.salt` role
+'''''''''''''''''''''''
+
+- The Salt Project APT repository moved to the Broadcom artifactory and
+  the repository signing key was rotated. The role configures the new
+  repository location and key; the previous repository server stopped
+  providing packages for the current OS releases.
+
 :ref:`debops.redis_sentinel` role
 '''''''''''''''''''''''''''''''''
 
