@@ -819,6 +819,17 @@ rabbitmq_server__combined_global_parameters: '{{ rabbitmq_server__global_paramet
 # RabbitMQ cluster configuration [[[
 # ----------------------------------
 
+# .. envvar:: rabbitmq_server__cluster_default_allow [[[
+#
+# List of IP addresses or CIDR subnets which are allowed to communicate with
+# the RabbitMQ service over the Erlang distribution ports (TCP ports 4369,
+# 25672) by default. The local host is included so that local
+# 'rabbitmqctl' commands can reach the node through the interface that
+# resolves the local hostname - on hosts without a loopback hostname entry
+# that is a regular network interface.
+rabbitmq_server__cluster_default_allow: '{{ [ansible_default_ipv4.address | d("127.0.0.1")] }}'
+
+                                                                   # ]]]
 # .. envvar:: rabbitmq_server__cluster_allow [[[
 #
 # List of IP addresses or CIDR subnets which are allowed to communicate with
@@ -1024,7 +1035,8 @@ rabbitmq_server__ferm__dependent_rules:
 
   - name: 'rabbitmq-cluster'
     type: 'accept'
-    saddr: '{{ rabbitmq_server__cluster_allow }}'
+    saddr: '{{ rabbitmq_server__cluster_default_allow
+              + rabbitmq_server__cluster_allow }}'
     dport: [ 'epmd', 'einc' ]
     accept_any: False
                                                                    # ]]]
