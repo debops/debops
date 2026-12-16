@@ -615,6 +615,12 @@ General
   through the ``bool`` filter, which ansible-core 2.19 and later report as
   an invalid boolean value.
 
+- The role sets the ``server_names_hash_bucket_size`` directive to 128
+  bytes. The previous fixed 64 byte value was too small for hosts whose
+  nginx server names include long domain names, for example the random
+  internal hostnames of the hosted CI runners. Hosts with server names
+  longer than 126 characters need to override the variable.
+
 :ref:`debops.postgresql` role
 '''''''''''''''''''''''''''''
 
