@@ -786,6 +786,15 @@
   groups: [ 'debops_service_etherpad' ]
   idempotency: 'advisory'
   schedule: 'tuesday'
+  excluded: True
+  reason: |
+    The role pins the 2018-era Etherpad releases whose dependency tree
+    is not compatible with the npm version bundled with Node.js 18 on
+    Debian trixie and Ubuntu noble: 'npm ls' reports the application
+    self-link as extraneous and the server aborts during the plugin
+    enumeration. The role needs a migration to the current Etherpad
+    releases (1.9+, pnpm-based); re-enable the entry after the
+    migration.
 
 - name: 'etesync'
   playbook: 'service/etesync'
