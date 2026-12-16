@@ -149,6 +149,16 @@ General
   evaluated to an empty list when no HashiCorp applications were
   defined, which aborts the role on ``ansible-core`` 2.19 or newer.
 
+:ref:`debops.icinga` role
+'''''''''''''''''''''''''
+
+- The role sets the 'installed' key of the :command:`icinga2` Ansible
+  local facts based on the ``dpkg-query`` status of the package instead
+  of the command lookup in the ``PATH``. The previous check reported
+  the Icinga 2 installation as absent when the fact script was
+  executed by an unprivileged user account, which skipped the
+  :ref:`debops.icinga_db` role configuration.
+
 :ref:`debops.icinga_db` role
 ''''''''''''''''''''''''''''
 

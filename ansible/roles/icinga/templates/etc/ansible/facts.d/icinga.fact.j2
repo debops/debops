@@ -14,24 +14,17 @@ import subprocess
 import os
 
 
-def cmd_exists(cmd):
-    return any(
-        os.access(os.path.join(path, cmd), os.X_OK)
-        for path in os.environ["PATH"].split(os.pathsep)
-    )
-
-
 output = loads('''{{ {"installed": False,
                       "configured": True}
                      | to_nice_json }}''')
 
-output['installed'] = cmd_exists('icinga2')
-
 try:
     icinga_version_stdout = subprocess.check_output(
-            ["dpkg-query", "-W", "-f=${Version}",
-             "icinga2"]).decode('utf-8').split('-')[0]
-    output['version'] = icinga_version_stdout
+            ["dpkg-query", "-W", "-f=${Status} ${Version}",
+             "icinga2"]).decode('utf-8')
+    output['installed'] = ("install ok installed"
+                           in icinga_version_stdout)
+    output['version'] = icinga_version_stdout.split('-')[0].split()[-1]
 
 except Exception:
     pass
