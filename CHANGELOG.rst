@@ -133,6 +133,14 @@ General
   previously unconditional and required the group to exist, which
   aborted the role on hosts without a :ref:`debops.pki` deployment.
 
+:ref:`debops.etherpad` role
+'''''''''''''''''''''''''''
+
+- The role works again on Ansible versions which require task conditions
+  to evaluate to boolean values. The condition of the session key task
+  evaluated to the secret directory path string instead of a boolean,
+  which aborts the role on ``ansible-core`` 2.19 or newer.
+
 :ref:`debops.hashicorp` role
 ''''''''''''''''''''''''''''
 
