@@ -588,6 +588,23 @@ General
 
 - Corrected options which configure Docker containers used by the runner.
 
+:ref:`debops.golang` role
+'''''''''''''''''''''''''
+
+- The role builds a Go application from source again when its
+  configuration specifies both the APT packages and the source
+  repository and the ``upstream_type`` parameter is set to ``git``.
+  Previously the presence of an installed or installable APT package
+  from the ``apt_packages`` list silently skipped the source build and
+  the preparation of the build environment, which prevented migrations
+  from package repositories retired by their upstreams.
+
+- The role rebuilds the application when the built binary is missing
+  from the source tree, for example after a failed build in a previous
+  run. Previously the build ran only after a changed source checkout,
+  which kept the application uninstallable until the source revision
+  changed.
+
 :ref:`debops.hashicorp` role
 ''''''''''''''''''''''''''''
 
