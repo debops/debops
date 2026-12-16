@@ -728,6 +728,14 @@ General
   internal hostnames of the hosted CI runners. Hosts with server names
   longer than 126 characters need to override the variable.
 
+:ref:`debops.pgbadger` role
+'''''''''''''''''''''''''''
+
+- The role does not gather facts from the PostgreSQL server hosts when
+  the configured Ansible inventory group is empty. Previously the
+  ``delegate_to`` task argument referenced the loop variable with an
+  empty loop, which aborts the role on ``ansible-core`` 2.19 or newer.
+
 debops.phpmyadmin role
 ''''''''''''''''''''''
 

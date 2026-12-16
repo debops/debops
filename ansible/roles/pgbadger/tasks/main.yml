@@ -55,7 +55,8 @@
   delegate_facts: True
   loop: '{{ groups[pgbadger__ssh_inventory_group] }}'
   when: pgbadger__ssh_accounts_enabled | bool and
-        pgbadger__ssh_inventory_group in groups
+        pgbadger__ssh_inventory_group in groups and
+        (groups[pgbadger__ssh_inventory_group] | length > 0)
   tags: [ 'role::pgbadger:ssh' ]
 
 - name: Set up remote SSH access for pgBadger
