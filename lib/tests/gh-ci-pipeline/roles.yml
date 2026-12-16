@@ -642,3 +642,270 @@
   schedule: 'wednesday'
   excluded: True
   reason: 'Requires a GSM modem device to send SMS messages'
+
+# Batch 3: database and application stack service roles.
+- name: 'redis_server'
+  playbook: 'service/redis_server'
+  groups: [ 'debops_service_redis_server' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+
+- name: 'redis_sentinel'
+  playbook: 'service/redis_sentinel'
+  groups: [ 'debops_service_redis_sentinel' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+
+- name: 'memcached'
+  playbook: 'service/memcached'
+  groups: [ 'debops_service_memcached' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+
+- name: 'influxdb'
+  playbook: 'service/influxdb'
+  groups: [ 'debops_service_influxdb' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+
+- name: 'influxdb2'
+  playbook: 'service/influxdb2'
+  groups: [ 'debops_service_influxdb2' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+
+- name: 'influxdb_server'
+  playbook: 'service/influxdb_server'
+  groups: [ 'debops_service_influxdb_server' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+
+- name: 'elasticsearch'
+  playbook: 'service/elasticsearch'
+  groups: [ 'debops_service_elasticsearch' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+
+- name: 'opensearch'
+  playbook: 'service/opensearch'
+  groups: [ 'debops_service_opensearch' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+
+- name: 'kibana'
+  playbook: 'service/kibana'
+  groups: [ 'debops_service_kibana' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+
+- name: 'postgresql'
+  playbook: 'service/postgresql'
+  groups: [ 'debops_service_postgresql' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+
+- name: 'mariadb'
+  playbook: 'service/mariadb'
+  groups: [ 'debops_service_mariadb' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+
+- name: 'rabbitmq_server'
+  playbook: 'service/rabbitmq_server'
+  groups: [ 'debops_service_rabbitmq_server' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+
+- name: 'rabbitmq_management'
+  playbook: 'service/rabbitmq_management'
+  groups: [ 'debops_service_rabbitmq_management' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+
+- name: 'slapd'
+  playbook: 'service/slapd'
+  groups: [ 'debops_service_slapd' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+
+- name: 'dokuwiki'
+  playbook: 'service/dokuwiki'
+  groups: [ 'debops_service_dokuwiki' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+
+- name: 'etherpad'
+  playbook: 'service/etherpad'
+  groups: [ 'debops_service_etherpad' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+
+- name: 'etesync'
+  playbook: 'service/etesync'
+  groups: [ 'debops_service_etesync' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+
+- name: 'miniflux'
+  playbook:
+    - 'service/postgresql_server'
+    - 'service/miniflux'
+  groups: [ 'debops_service_miniflux', 'debops_service_postgresql_server' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+
+- name: 'netbox'
+  playbook:
+    - 'service/redis_server'
+    - 'service/postgresql_server'
+    - 'service/netbox'
+  groups: [ 'debops_service_netbox', 'debops_service_redis_server', 'debops_service_postgresql_server' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+
+- name: 'phpipam'
+  playbook:
+    - 'service/mariadb_server'
+    - 'service/phpipam'
+  groups: [ 'debops_service_phpipam', 'debops_service_mariadb_server' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+
+- name: 'phpmyadmin'
+  playbook: 'service/phpmyadmin'
+  groups: [ 'debops_service_phpmyadmin' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+
+- name: 'roundcube'
+  playbook: 'service/roundcube'
+  groups: [ 'debops_service_roundcube' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+
+- name: 'gunicorn'
+  playbook: 'service/gunicorn'
+  groups: [ 'debops_service_gunicorn' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+
+- name: 'fcgiwrap'
+  playbook: 'service/fcgiwrap'
+  groups: [ 'debops_service_fcgiwrap' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+
+- name: 'minidlna'
+  playbook: 'service/minidlna'
+  groups: [ 'debops_service_minidlna' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+
+- name: 'tinyproxy'
+  playbook: 'service/tinyproxy'
+  groups: [ 'debops_service_tinyproxy' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+
+- name: 'fail2ban'
+  playbook: 'service/fail2ban'
+  groups: [ 'debops_service_fail2ban' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+
+- name: 'snmpd'
+  playbook: 'service/snmpd'
+  groups: [ 'debops_service_snmpd' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+
+- name: 'prosody'
+  playbook: 'service/prosody'
+  groups: [ 'debops_service_prosody' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+
+- name: 'imapproxy'
+  playbook: 'service/imapproxy'
+  groups: [ 'debops_service_imapproxy' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+
+- name: 'sks'
+  playbook: 'service/sks'
+  groups: [ 'debops_service_sks' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+
+- name: 'tftpd'
+  playbook: 'service/tftpd'
+  groups: [ 'debops_service_tftpd' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+
+- name: 'rsyslog'
+  playbook: 'service/rsyslog'
+  idempotency: 'advisory'
+  schedule: 'friday'
+
+- name: 'salt'
+  playbook: 'service/salt'
+  groups: [ 'debops_service_salt' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+
+- name: 'samba'
+  playbook: 'service/samba'
+  groups: [ 'debops_service_samba' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+
+- name: 'freeradius'
+  playbook: 'service/freeradius'
+  groups: [ 'debops_service_freeradius' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+
+- name: 'wpcli'
+  playbook: 'service/wpcli'
+  groups: [ 'debops_service_wpcli' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+
+- name: 'pgbadger'
+  playbook: 'service/pgbadger'
+  groups: [ 'debops_service_pgbadger' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+
+- name: 'reprepro'
+  playbook: 'service/reprepro'
+  groups: [ 'debops_service_reprepro' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+
+- name: 'mcli'
+  playbook: 'service/mcli'
+  groups: [ 'debops_service_mcli' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+
+- name: 'minio'
+  playbook: 'service/minio'
+  groups: [ 'debops_service_minio' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+
+- name: 'icinga'
+  playbook: 'service/icinga'
+  groups: [ 'debops_service_icinga' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+
+- name: 'icinga_db'
+  playbook:
+    - 'service/postgresql_server'
+    - 'service/icinga_db'
+  groups: [ 'debops_service_icinga_db', 'debops_service_postgresql_server' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
