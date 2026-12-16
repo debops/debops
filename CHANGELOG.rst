@@ -152,6 +152,14 @@ General
   previously unconditional and required the group to exist, which
   aborted the role on hosts without a :ref:`debops.pki` deployment.
 
+:ref:`debops.dokuwiki` role
+'''''''''''''''''''''''''''
+
+- The role works again on Ansible versions which require task conditions
+  to evaluate to boolean values. The conditions of the DokuWiki farm
+  tasks evaluated to the farm animals list instead of a boolean, which
+  aborts the role on ``ansible-core`` 2.19 or newer.
+
 :ref:`debops.etherpad` role
 '''''''''''''''''''''''''''
 
