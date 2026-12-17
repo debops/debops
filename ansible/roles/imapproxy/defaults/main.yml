@@ -45,7 +45,7 @@ imapproxy__domain: '{{ ansible_domain }}'
 #
 # List which contains the result of the DNS query for IMAP server ``SRV``
 # resource records in the host's domain. See :rfc:`6186` for details.
-imapproxy__imap_srv_rr: '{{ q("dig_srv", "_imap._tcp." + imapproxy__domain,
+imapproxy__imap_srv_rr: '{{ q("debops.debops.dig_srv", "_imap._tcp." + imapproxy__domain,
                               "imap." + imapproxy__domain, 143) }}'
 
                                                                    # ]]]
@@ -53,7 +53,7 @@ imapproxy__imap_srv_rr: '{{ q("dig_srv", "_imap._tcp." + imapproxy__domain,
 #
 # List which contains the result of the DNS query for IMAPS server ``SRV``
 # resource records in the host's domain. See :rfc:`6186` for details.
-imapproxy__imaps_srv_rr: '{{ q("dig_srv", "_imaps._tcp." + imapproxy__domain,
+imapproxy__imaps_srv_rr: '{{ q("debops.debops.dig_srv", "_imaps._tcp." + imapproxy__domain,
                                "imap." + imapproxy__domain, 993) }}'
 
                                                                    # ]]]
@@ -327,9 +327,13 @@ imapproxy__default_configuration:
 
   - name: 'protocol_log_filename'
     comment: |
-      protocol logging may only be turned on for one user at a time.  All
-      protocol logging data is written to the file specified by this path.
-    value: '/dev/null'
+      All protocol logging data is written to the file specified by
+      this path. The protocol logging is enabled at runtime with the
+      ``XPROXY_TRACE <username>`` administrative command, sent as an
+      IMAP command to the proxy; only one user can be traced at a
+      time. The administrative commands need to be enabled with the
+      ``enable_admin_commands`` option first.
+    value: '/var/log/imapproxy_protocol.log'
 
   - name: 'syslog_facility'
     comment: |
@@ -529,6 +533,26 @@ imapproxy__combined_configuration: '{{ imapproxy__default_configuration
 # Configuration for other Ansible roles [[[
 # -----------------------------------------
 
+# .. envvar:: imapproxy__logrotate__dependent_config [[[
+#
+# Log rotation configuration for the IMAP proxy protocol log, managed
+# through the :ref:`debops.logrotate` Ansible role.
+imapproxy__logrotate__dependent_config:
+
+  - filename: 'debops-imapproxy'
+    sections:
+
+      - logs: '/var/log/imapproxy_protocol.log'
+        options: |
+          notifempty
+          missingok
+          monthly
+          rotate 6
+          compress
+          copytruncate
+        comment: 'IMAP proxy protocol logs'
+
+                                                                   # ]]]
 # .. envvar:: imapproxy__etc_services__dependent_list [[[
 #
 # Configuration for the :ref:`debops.etc_services` Ansible role.

@@ -21,6 +21,11 @@
       etc_services__dependent_list:
         - '{{ imapproxy__etc_services__dependent_list }}'
 
+    - role: logrotate
+      tags: [ 'role::logrotate', 'skip::logrotate' ]
+      logrotate__dependent_config:
+        - '{{ imapproxy__logrotate__dependent_config }}'
+
     - role: ferm
       tags: [ 'role::ferm', 'skip::ferm' ]
       ferm__dependent_rules:
