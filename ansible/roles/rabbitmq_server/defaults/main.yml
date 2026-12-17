@@ -950,7 +950,8 @@ rabbitmq_server__keyfile: '{{ rabbitmq_server__pki_path
 # the TLS policy published by the :ref:`debops.tls` role; without the
 # policy facts the default is the ``modern`` profile of the guideline
 # (TLS 1.3 only).
-rabbitmq_server__ssl_versions: '{{ ansible_local.tls.tls_versions | d(["TLSv1.3"]) | lower }}'
+rabbitmq_server__ssl_versions: '{{ ansible_local.tls.tls_versions
+                                   | d(["TLSv1.3"]) | map("lower") | list }}'
 
                                                                    # ]]]
 # .. envvar:: rabbitmq_server__ssl_ciphers [[[
