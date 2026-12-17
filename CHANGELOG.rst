@@ -418,6 +418,15 @@ debops.phpmyadmin role
   configuration entries from the internal metadata of the monitored
   master definitions.
 
+:ref:`debops.reprepro` role
+'''''''''''''''''''''''''''
+
+- The role does not add the ``sshusers`` UNIX group to the
+  :command:`reprepro` account when the :ref:`debops.system_groups` role
+  has not been executed on the host. The group membership was previously
+  unconditional and required the group to exist, which aborted the role
+  on hosts without a :ref:`debops.system_groups` deployment.
+
 :ref:`debops.resolvconf` role
 '''''''''''''''''''''''''''''
 
