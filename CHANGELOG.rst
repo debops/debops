@@ -613,6 +613,15 @@ General
   evaluated to an empty list when no HashiCorp applications were
   defined, which aborts the role on ``ansible-core`` 2.19 or newer.
 
+:ref:`debops.imapproxy` role
+''''''''''''''''''''''''''''
+
+- The ``protocol_log_filename`` option points at
+  ``/var/log/imapproxy_protocol.log`` (the upstream default) instead of
+  ``/dev/null``, which aborted the service in environments that cannot
+  change the ownership of device nodes. The log file is rotated through
+  the :ref:`debops.logrotate` role.
+
 :ref:`debops.icinga_db` role
 ''''''''''''''''''''''''''''
 
