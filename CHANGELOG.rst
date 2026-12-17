@@ -448,6 +448,12 @@ debops.phpmyadmin role
   configured through the ``rabbitmq_server__cluster_allow`` variable as
   before.
 
+- The role waits for the RabbitMQ server to answer again after the
+  handler flush restarts it. The server management tasks previously
+  raced the restarting service and failed with 'Could not determine
+  the version of the RabbitMQ server' when the server did not answer
+  in time.
+
 - The role waits for the RabbitMQ server node to start before the
   tasks that configure it over the Erlang distribution. Without the
   wait, the first tasks that talk to the node could fail with 'Could
