@@ -19,7 +19,7 @@
 {%       else %}
 {{         'Name: {}'.format(section.Name | d(section.name)) }}
 {%         for key, value in section | dictsort %}
-{%           if key not in [ 'name', 'Name', 'value', 'id', 'comment', 'state', 'weight', 'real_weight', 'separator', 'section' ] %}
+{%           if key not in [ 'name', 'Name', 'value', 'id', 'comment', 'state', 'weight', 'real_weight', 'separator', 'section', 'first_index', 'anchor_to' ] %}
 {%             set section_value = value %}
 {%             if value is not string and value is not mapping and value is iterable %}
 {%               set section_value = (value | join(' ')) %}
