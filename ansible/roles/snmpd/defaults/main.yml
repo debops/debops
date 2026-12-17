@@ -27,20 +27,17 @@ snmpd_packages: []
                                                                    # ]]]
 # .. envvar:: snmpd_user [[[
 #
-# The user account used by the :command:`snmpd` daemon.
-snmpd_user: '{{ "snmp"
-                if (ansible_distribution == "Ubuntu" and
-                    ansible_distribution_release not in ["bionic"])
-                else "Debian-snmp" }}'
+# The user account used by the :command:`snmpd` daemon. The current
+# Debian and Ubuntu releases create the ``Debian-snmp`` account in the
+# package installation; older releases used different account names
+# and can override this variable.
+snmpd_user: 'Debian-snmp'
 
                                                                    # ]]]
 # .. envvar:: snmpd_group [[[
 #
 # The group used by the :command:`snmpd` daemon.
-snmpd_group: '{{ "snmp"
-                 if (ansible_distribution == "Ubuntu" and
-                     ansible_distribution_release not in ["bionic"])
-                 else "Debian-snmp" }}'
+snmpd_group: 'Debian-snmp'
 
                                                                    # ]]]
 # .. envvar:: snmpd_logging_options [[[
