@@ -25,6 +25,21 @@
     system: True
     append: True
 
+# The Erlang runtime looks up the '.erlang' startup script in the
+# service account home directory and in the XDG configuration
+# directory of the invoking user at startup; when the lookup fails
+# with a permission error it prints an error report on standard output
+# which breaks the JSON parsers of the RabbitMQ Ansible modules. An
+# existing startup script stops the lookup before the failing path.
+- name: Deploy an empty Erlang startup script
+  ansible.builtin.copy:
+    content: |
+      %% DebOps: an empty Erlang startup script.
+    dest: '{{ rabbitmq_server__home + "/.erlang" }}'
+    owner: '{{ rabbitmq_server__user }}'
+    group: '{{ rabbitmq_server__group }}'
+    mode: '0644'
+
   # Without this, first Erlang cookie lookup on each host
   # returns different values.
 - name: Initialize Erlang cookie on the Ansible Controller

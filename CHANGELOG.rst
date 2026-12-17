@@ -429,6 +429,15 @@ debops.phpmyadmin role
   the version of the RabbitMQ server' when the server did not answer
   in time.
 
+- The role deploys an empty Erlang startup script into the service
+  account home directory. The Erlang runtime prints an error report on
+  standard output when the ``.erlang`` startup script lookup fails
+  with a permission error, for example when the XDG configuration
+  directory of the invoking user is not readable by the service
+  account. The error report prefixed the JSON output of the
+  ``rabbitmqctl`` commands and broke the version detection of the
+  RabbitMQ Ansible modules.
+
 - The TLS protocol versions of the RabbitMQ server configuration render
   as a valid Erlang atom list again. The protocol version list was
   stringified before the rendering, which produced an invalid
