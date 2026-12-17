@@ -89,6 +89,14 @@ are:
   active after the playbook applications, used to test the service
   behavior. A non-zero exit status of the script fails the job.
 
+``diagnostics``
+  Shell commands executed when the job fails, used to dump the state of
+  the service under test: health checks, the service journal,
+  service-specific status queries. The output lands in the job log
+  next to the failure. Generic system diagnostics - the failed systemd
+  units, the journal tail, the disk and memory state, the listening
+  ports - are collected for every job automatically.
+
 ``vars``
   Reserved for per-entry Ansible variable overrides. Not consumed yet;
   entries that define it are rejected by the :command:`matrix.py` script
