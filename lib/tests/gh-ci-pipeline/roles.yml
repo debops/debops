@@ -895,6 +895,14 @@
   groups: [ 'debops_service_pki', 'debops_service_rabbitmq_server' ]
   idempotency: 'advisory'
   schedule: 'friday'
+  # The RabbitMQ broker state on failure: the health checks and the
+  # service journal pinpoint the boot and authentication issues.
+  diagnostics: |
+    systemctl status rabbitmq-server --no-pager || true
+    journalctl -u rabbitmq-server --no-pager | tail -60 || true
+    rabbitmqctl status 2>&1 | tail -30 || true
+    rabbitmq-diagnostics -q check_running || true
+    rabbitmq-diagnostics -q ping || true
   # The DNS domain of the hosted runners is unusually long; use a short
   # domain for the PKI realm and the certificate requests.
   inventoryspec:
@@ -909,6 +917,12 @@
   groups: [ 'debops_service_pki', 'debops_service_rabbitmq_management' ]
   idempotency: 'advisory'
   schedule: 'saturday'
+  diagnostics: |
+    systemctl status rabbitmq-server --no-pager || true
+    journalctl -u rabbitmq-server --no-pager | tail -60 || true
+    rabbitmqctl status 2>&1 | tail -30 || true
+    rabbitmq-diagnostics -q check_running || true
+    rabbitmq-diagnostics -q ping || true
   inventoryspec:
     files:
       group_vars/all/pki_domains.yml: |

@@ -96,6 +96,26 @@ jobs:
             debops run "${playbook}" --diff
           done
 
+      - name: Dump diagnostics on failure
+        if: failure()
+        env:
+          CI_DIAGNOSTICS: '${{ matrix.diagnostics }}'
+        run: |
+          echo '=== failed systemd units ==='
+          systemctl list-units --state=failed --no-pager || true
+          echo '=== journal tail ==='
+          sudo journalctl -xn 100 --no-pager || true
+          echo '=== disk space ==='
+          df -h || true
+          echo '=== memory ==='
+          free -h || true
+          echo '=== listening ports ==='
+          sudo ss -tlnp || true
+          if [ -n "${CI_DIAGNOSTICS}" ]; then
+            echo '=== service diagnostics ==='
+            printf '%s\n' "${CI_DIAGNOSTICS}" | bash -s
+          fi
+
       - name: Verify idempotency
         env:
           PY_COLORS: 1
