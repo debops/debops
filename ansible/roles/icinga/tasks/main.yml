@@ -37,7 +37,7 @@
 
 - name: Create the Icinga 2 node certificate signing request
   ansible.builtin.command:
-    cmd: 'icinga2 pki new-cert --cn {{ ansible_fqdn }}
+    cmd: 'icinga2 pki new-cert --cn {{ icinga__cert_cn }}
           --key {{ icinga__cert_path }}/{{ ansible_fqdn }}.key
           --csr {{ icinga__cert_path }}/{{ ansible_fqdn }}.csr'
     creates: '{{ icinga__cert_path }}/{{ ansible_fqdn }}.csr'
