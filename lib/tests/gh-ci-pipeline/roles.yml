@@ -843,7 +843,9 @@
   schedule: 'saturday'
 
 - name: 'phpmyadmin'
-  playbook: 'service/phpmyadmin'
+  # The phpMyAdmin role requires a MariaDB server on the host; deploy it
+  # in the same entry.
+  playbook: 'service/mariadb_server service/phpmyadmin'
   groups: [ 'debops_service_phpmyadmin' ]
   idempotency: 'advisory'
   schedule: 'sunday'

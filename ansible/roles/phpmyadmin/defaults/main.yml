@@ -37,7 +37,7 @@ phpmyadmin_password_length: '20'
 # .. envvar:: phpmyadmin_control_password [[[
 #
 # Default PHPMyAdmin control password
-phpmyadmin_control_password: "{{ lookup('password', secret + '/mariadb/' + ansible_local['mariadb'].delegate_to + '/credentials/' + phpmyadmin_control_user + '/password length=' + phpmyadmin_password_length) }}"
+phpmyadmin_control_password: "{{ lookup('password', secret + '/mariadb/' + (ansible_local['mariadb'].delegate_to | d('localhost')) + '/credentials/' + phpmyadmin_control_user + '/password length=' + phpmyadmin_password_length) }}"
 
 
                                                                    # ]]]

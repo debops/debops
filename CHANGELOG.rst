@@ -346,6 +346,14 @@ General
   internal hostnames of the hosted CI runners. Hosts with server names
   longer than 126 characters need to override the variable.
 
+debops.phpmyadmin role
+''''''''''''''''''''''
+
+- The role works again on hosts without a deployed MariaDB server: the
+  control account password lookup accessed the MariaDB Ansible local
+  fact directly, which aborted the role when the fact was not present.
+  The fact path falls back to ``localhost`` now.
+
 :ref:`debops.postgresql` role
 '''''''''''''''''''''''''''''
 
