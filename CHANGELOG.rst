@@ -768,6 +768,13 @@ General
   ``delegate_to`` task argument referenced the loop variable with an
   empty loop, which aborts the role on ``ansible-core`` 2.19 or newer.
 
+:ref:`debops.phpipam` role
+''''''''''''''''''''''''''
+
+- The phpIPAM scripts task installs the Python 3 MySQL database
+  bindings (``python3-mysqldb``) instead of the Python 2 package
+  name, which does not exist on the supported distribution releases.
+
 debops.phpmyadmin role
 ''''''''''''''''''''''
 
