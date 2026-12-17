@@ -67,6 +67,7 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday",
 
 DEFAULT_FIELDS: dict[str, Any] = {
     "always": False,
+    "diagnostics": "",
     "excluded": False,
     "groups": [],
     "idempotency": "strict",
@@ -165,6 +166,12 @@ def load_manifest(path: Path) -> list[dict[str, Any]]:
             raise SystemExit(
                 f"Error: entry '{name}' field 'post_script' must be a "
                 f"string with the shell commands to test the service"
+            )
+        if not isinstance(fields["diagnostics"], str):
+            raise SystemExit(
+                f"Error: entry '{name}' field 'diagnostics' must be a "
+                f"string with the shell commands to dump the state of "
+                f"the service"
             )
         if not isinstance(fields["inventoryspec"], dict):
             raise SystemExit(
@@ -375,6 +382,7 @@ def build_matrix(
             "inventoryspec": entry["inventoryspec"],
             "post_script": entry["post_script"],
             "pre_script": entry["pre_script"],
+            "diagnostics": entry["diagnostics"],
             "runner": entry["runner"],
             "timeout": entry["timeout"],
             "idempotency": entry["idempotency"],
