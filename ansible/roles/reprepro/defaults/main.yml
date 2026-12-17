@@ -50,15 +50,13 @@ reprepro__group: 'reprepro'
 #
 # List of additional UNIX groups which the :command:`reprepro` account should
 # be a member of.
-# List of additional UNIX groups which the :command:`reprepro` account should
-# be a member of.
 #
 # Allow direct SSH logins for administrators. The group name is managed
 # by the :ref:`debops.system_groups` Ansible role; the group is not
 # configured when the role has not been executed on the host and the
 # Ansible local fact is not available.
-reprepro__additional_groups: '{{ [ (ansible_local.system_groups.local_prefix
-                                    | d("")) + "sshusers" ]
+reprepro__additional_groups: '{{ [(ansible_local.system_groups.local_prefix
+                                   | d("")) + "sshusers"]
                                  if (ansible_local.system_groups.local_prefix | d())
                                  else [] }}'
 

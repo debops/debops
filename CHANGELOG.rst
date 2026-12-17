@@ -452,6 +452,12 @@ debops.phpmyadmin role
   unconditional and required the group to exist, which aborted the role
   on hosts without a :ref:`debops.system_groups` deployment.
 
+- The rendered repository configuration files no longer include the
+  internal ``first_index`` and ``anchor_to`` keys of the
+  ``parse_kv_items`` filter as configuration headers, which made the
+  :command:`reprepro export` command fail with an 'Unknown header'
+  error.
+
 :ref:`debops.resolvconf` role
 '''''''''''''''''''''''''''''
 
