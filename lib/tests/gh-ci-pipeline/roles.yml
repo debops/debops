@@ -758,16 +758,33 @@
   schedule: 'thursday'
 
 - name: 'rabbitmq_server'
-  playbook: 'service/rabbitmq_server'
-  groups: [ 'debops_service_rabbitmq_server' ]
+  # The RabbitMQ TLS configuration section is rendered when the PKI
+  # support is deployed; deploy it to exercise the TLS configuration
+  # path of the role.
+  playbook: [ 'service/pki', 'service/rabbitmq_server' ]
+  groups: [ 'debops_service_pki', 'debops_service_rabbitmq_server' ]
   idempotency: 'advisory'
   schedule: 'friday'
+  # The DNS domain of the hosted runners is unusually long; use a short
+  # domain for the PKI realm and the certificate requests.
+  inventoryspec:
+    files:
+      group_vars/all/pki_domains.yml: |
+        ---
+        pki_ca_domain: 'example.org'
+        pki_default_domain: 'example.org'
 
 - name: 'rabbitmq_management'
-  playbook: 'service/rabbitmq_management'
-  groups: [ 'debops_service_rabbitmq_management' ]
+  playbook: [ 'service/pki', 'service/rabbitmq_management' ]
+  groups: [ 'debops_service_pki', 'debops_service_rabbitmq_management' ]
   idempotency: 'advisory'
   schedule: 'saturday'
+  inventoryspec:
+    files:
+      group_vars/all/pki_domains.yml: |
+        ---
+        pki_ca_domain: 'example.org'
+        pki_default_domain: 'example.org'
 
 - name: 'slapd'
   playbook: 'service/slapd'
@@ -816,12 +833,25 @@
          'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
     sudo apt-get autoremove -y 2>/dev/null || true
     sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
+  # The PostgreSQL server enables TLS when the PKI support is deployed;
+  # without it the Go PostgreSQL driver defaults to 'sslmode=require'
+  # and the application cannot connect.
   playbook:
+    - 'service/pki'
     - 'service/postgresql_server'
     - 'service/miniflux'
-  groups: [ 'debops_service_miniflux', 'debops_service_postgresql_server' ]
+  groups: [ 'debops_service_miniflux', 'debops_service_pki',
+            'debops_service_postgresql_server' ]
   idempotency: 'advisory'
   schedule: 'thursday'
+  # The DNS domain of the hosted runners is unusually long; use a short
+  # domain for the PKI realm and the certificate requests.
+  inventoryspec:
+    files:
+      group_vars/all/pki_domains.yml: |
+        ---
+        pki_ca_domain: 'example.org'
+        pki_default_domain: 'example.org'
 
 - name: 'netbox'
   pre_script: |
@@ -854,9 +884,10 @@
 
 - name: 'phpmyadmin'
   # The phpMyAdmin role requires a MariaDB server on the host; deploy it
-  # in the same entry.
+  # in the same entry. The host joins both service groups so that both
+  # playbook plays target it.
   playbook: 'service/mariadb_server service/phpmyadmin'
-  groups: [ 'debops_service_phpmyadmin' ]
+  groups: [ 'debops_service_mariadb_server', 'debops_service_phpmyadmin' ]
   idempotency: 'advisory'
   schedule: 'sunday'
 
@@ -909,10 +940,24 @@
   schedule: 'monday'
 
 - name: 'imapproxy'
-  playbook: 'service/imapproxy'
-  groups: [ 'debops_service_imapproxy' ]
+  # The IMAP proxy resolves its upstream IMAP server at startup and
+  # aborts when the hostname does not resolve; deploy the PKI support
+  # and the Dovecot server in the same entry as the local upstream.
+  # Without a PKI deployment Dovecot listens on the loopback interfaces
+  # only and the proxy cannot reach it over the host's domain name.
+  playbook: 'service/pki service/dovecot service/imapproxy'
+  groups: [ 'debops_service_pki', 'debops_service_dovecot',
+            'debops_service_imapproxy' ]
   idempotency: 'advisory'
   schedule: 'tuesday'
+  # The DNS domain of the hosted runners is unusually long; use a short
+  # domain for the PKI realm and the certificate requests.
+  inventoryspec:
+    files:
+      group_vars/all/pki_domains.yml: |
+        ---
+        pki_ca_domain: 'example.org'
+        pki_default_domain: 'example.org'
 
 - name: 'sks'
   playbook: 'service/sks'
@@ -986,6 +1031,15 @@
   groups: [ 'debops_service_icinga' ]
   idempotency: 'advisory'
   schedule: 'sunday'
+  # The hosted runners use long internal domain names (over 64
+  # characters) which the 'icinga2 pki sign-csr' command of Icinga 2
+  # 2.14 cannot handle; the node certificate falls back to the short
+  # hostname.
+  inventoryspec:
+    files:
+      group_vars/all/icinga_cert_cn.yml: |
+        ---
+        icinga__cert_cn: '{{ ansible_hostname }}'
 
 - name: 'icinga_db'
   pre_script: |
@@ -1002,3 +1056,12 @@
             'debops_service_icinga' ]
   idempotency: 'advisory'
   schedule: 'monday'
+  # The hosted runners use long internal domain names (over 64
+  # characters) which the 'icinga2 pki sign-csr' command of Icinga 2
+  # 2.14 cannot handle; the node certificate falls back to the short
+  # hostname.
+  inventoryspec:
+    files:
+      group_vars/all/icinga_cert_cn.yml: |
+        ---
+        icinga__cert_cn: '{{ ansible_hostname }}'
