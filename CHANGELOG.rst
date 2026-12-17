@@ -795,6 +795,12 @@ debops.phpmyadmin role
 - Fixed wrong ordering of the ``reprepro-incoming@.{path,service}`` systemd
   unit dependencies which caused stalled boot sequences.
 
+- The role does not add the ``sshusers`` UNIX group to the
+  :command:`reprepro` account when the :ref:`debops.system_groups` role
+  has not been executed on the host. The group membership was previously
+  unconditional and required the group to exist, which aborted the role
+  on hosts without a :ref:`debops.system_groups` deployment.
+
 :ref:`debops.rabbitmq_server` role
 ''''''''''''''''''''''''''''''''''
 
