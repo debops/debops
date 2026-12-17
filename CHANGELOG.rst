@@ -879,6 +879,12 @@ debops.phpmyadmin role
   the version of the RabbitMQ server' when the server did not answer
   in time.
 
+- The TLS protocol versions of the RabbitMQ server configuration render
+  as a valid Erlang atom list again. The protocol version list was
+  stringified before the rendering, which produced an invalid
+  configuration file and prevented the server from starting on hosts
+  with the PKI deployment.
+
 - The role waits for the RabbitMQ server node to start before the
   tasks that configure it over the Erlang distribution. Without the
   wait, the first tasks that talk to the node could fail with 'Could
