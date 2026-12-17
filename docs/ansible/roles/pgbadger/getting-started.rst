@@ -29,6 +29,15 @@ If pgBadger is managed on the same host as a PostgreSQL server, the role will
 create a simple :file:`local` Bash script which will parse local PostgreSQL log
 files via the ``adm`` UNIX group access.
 
+When the pgBadger host runs a local PostgreSQL server, enable the
+:envvar:`postgresql_server__pgbadger_logs` variable of the
+:ref:`debops.postgresql_server` role on that host. The variable switches the
+PostgreSQL log destination to separate files in the :file:`/var/log/postgresql/`
+directory and sets a ``log_line_prefix`` value that pgBadger reads without
+special options. Without the variable, PostgreSQL logs go to ``syslog``, and
+the default pgBadger script parses only the cluster startup messages. Verbose
+logging can increase the log volume quickly.
+
 By default, the generated Bash scripts are executed periodically using the
 :command:`cron` service. The period can be changed, or entire :command:`cron`
 job can be disabled to allow fine-grained control using the :ref:`debops.cron`
