@@ -29,6 +29,18 @@
     system: True
     generate_ssh_key: True
 
+# The newer distribution releases create service account home
+# directories with mode 0700 (the HOME_MODE setting of
+# /etc/login.defs); the execute permissions allow the webserver to
+# traverse the home directory to reach the webroot.
+- name: Grant webserver traversal access to the pgBadger home directory
+  ansible.builtin.file:
+    path: '{{ pgbadger__home }}'
+    state: 'directory'
+    owner: '{{ pgbadger__user }}'
+    group: '{{ pgbadger__group }}'
+    mode: '0751'
+
 - name: Create webroot directory for pgBadger
   ansible.builtin.file:
     path: '{{ item }}'
@@ -47,16 +59,18 @@
   when: pgbadger__ssh_accounts_enabled | bool
   tags: [ 'role::pgbadger:ssh' ]
 
+# The 'delegate_to' task argument references the loop variable, which
+# 'ansible-core' 2.19 and later template before the task conditions are
+# evaluated. With an empty loop the variable is unbound and the task
+# aborts. The loop is attached to the 'include_tasks' statement instead,
+# which skips the instantiation for an empty list.
 - name: Gather facts from remote hosts
-  ansible.builtin.setup:
-    gather_subset: '!all'
-    fact_path: '/dev/null'
-  delegate_to: '{{ item }}'
-  delegate_facts: True
-  loop: '{{ groups[pgbadger__ssh_inventory_group] }}'
+  ansible.builtin.include_tasks: 'gather_facts.yml'
+  loop: '{{ groups[pgbadger__ssh_inventory_group] | d([]) }}'
+  loop_control:
+    loop_var: 'pgbadger__gather_host'
   when: pgbadger__ssh_accounts_enabled | bool and
-        pgbadger__ssh_inventory_group in groups and
-        (groups[pgbadger__ssh_inventory_group] | length > 0)
+        pgbadger__ssh_inventory_group in groups
   tags: [ 'role::pgbadger:ssh' ]
 
 - name: Set up remote SSH access for pgBadger
