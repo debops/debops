@@ -1827,6 +1827,17 @@ General
 
   .. __: https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1023656
 
+- The role uses the ``Debian-snmp`` UNIX account on all the supported
+  distribution releases. The previous distribution conditional selected
+  the ``snmp`` account name on Ubuntu releases, an account which the
+  current packages do not create, and the daemon aborted with a
+  'Bad user id: snmp' error.
+
+- The local account credentials check does not access the missing
+  ``username`` attribute of the role's Ansible local fact anymore,
+  which aborted the role on ``ansible-core`` 2.19 or newer on hosts
+  where the local fact did not contain the account yet.
+
 :ref:`debops.yadm` role
 '''''''''''''''''''''''
 
