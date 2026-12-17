@@ -72,11 +72,11 @@
   until: rabbitmq_server__register_packages is succeeded
 
 - name: Wait for the RabbitMQ server to start
-  ansible.builtin.command: rabbitmq-diagnostics -q ping
-  register: rabbitmq_server__register_ping
+  ansible.builtin.command: rabbitmq-diagnostics -q check_running
+  register: rabbitmq_server__register_wait_start
   retries: 30
   delay: 2
-  until: rabbitmq_server__register_ping.rc == 0
+  until: rabbitmq_server__register_wait_start.rc == 0
   changed_when: False
   tags: [ 'role::rabbitmq_server:config' ]
 
@@ -123,6 +123,18 @@
 
 - name: Update Ansible facts if they were modified
   ansible.builtin.meta: 'flush_handlers'
+
+# The flush above restarts the RabbitMQ server when the configuration
+# was changed; the server management tasks below require a running
+# service.
+- name: Wait for the RabbitMQ server to restart
+  ansible.builtin.command: rabbitmq-diagnostics -q check_running
+  register: rabbitmq_server__register_wait_restart
+  retries: 60
+  delay: 2
+  until: rabbitmq_server__register_wait_restart.rc == 0
+  changed_when: False
+  tags: [ 'role::rabbitmq_server:config' ]
 
 - name: Generate RabbitMQ configuration
   ansible.builtin.template:
