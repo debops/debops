@@ -160,7 +160,7 @@ miniflux__upstream_version: '2.3.6'
 #
 # The commit identifier of the Miniflux source to build on a given host.
 # The release tags in the Miniflux source repository are unsigned, so
-# the commit identifier is used as the pin instead of a tag name;
+# the commit identifier is used as the pin instead of a tag name.
 # ``git`` verifies the checked-out source tree against it.
 miniflux__upstream_git_release: '520f3000055349fc224174a2eac0172e3ee37441'
 
@@ -262,8 +262,8 @@ miniflux__keyring__dependent_apt_keys:
 
   # The Miniflux upstream APT repository is not signed (it does not
   # provide a signed 'Release' file), therefore the role does not
-  # configure it. Remove the repository configuration deployed by the
-  # previous role releases, which pointed at the retired
+  # configure it. The role removes the repository configuration deployed
+  # by the previous role releases, which pointed at the retired
   # 'apt.miniflux.app' host. Hosts which want to install Miniflux from
   # an APT repository configure it separately.
   - repo: 'deb [signed-by=/etc/apt/keyrings/miniflux.asc] https://apt.miniflux.app/ /'
@@ -318,10 +318,9 @@ miniflux__postgresql__dependent_pgpass:
 # :ref:`debops.postgresql` Ansible role.
 #
 # The list is empty by default: the Miniflux database migrations create
-# and drop the required extensions themselves. Extensions pre-created by
-# the :ref:`debops.postgresql` role are owned by the PostgreSQL admin
-# account which cannot modify them, therefore pre-created extensions
-# break the database migrations of the application.
+# and drop the required extensions themselves. Extensions pre-created
+# by the :ref:`debops.postgresql` role are owned by the PostgreSQL
+# admin account which cannot modify them, which breaks the migrations.
 miniflux__postgresql__dependent_extensions: []
 
                                                                    # ]]]
