@@ -288,6 +288,15 @@ General
   tree and moved to a different package manager. Migrating the role to
   them is tracked separately.
 
+:ref:`debops.imapproxy` role
+''''''''''''''''''''''''''''
+
+- The ``protocol_log_filename`` option points at
+  ``/var/log/imapproxy_protocol.log`` (the upstream default) instead of
+  ``/dev/null``, which aborted the service in environments that cannot
+  change the ownership of device nodes. The log file is rotated through
+  the :ref:`debops.logrotate` role.
+
 :ref:`debops.influxdb` role
 '''''''''''''''''''''''''''
 
