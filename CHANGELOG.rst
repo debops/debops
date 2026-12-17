@@ -372,6 +372,13 @@ General
   ``delegate_to`` task argument referenced the loop variable with an
   empty loop, which aborts the role on ``ansible-core`` 2.19 or newer.
 
+- The pgBadger home directory is set to mode ``0751`` after the
+  account creation, which allows the webserver to traverse the home
+  directory to reach the webroot with the generated reports. The newer
+  distribution releases create service account home directories with
+  mode ``0700`` (the ``HOME_MODE`` setting in ``/etc/login.defs``),
+  which made the site return ``404`` responses.
+
 :ref:`debops.phpipam` role
 ''''''''''''''''''''''''''
 
