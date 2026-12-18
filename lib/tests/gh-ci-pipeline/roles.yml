@@ -873,10 +873,10 @@
 - name: 'opensearch'
   playbook: 'service/opensearch'
   groups: [ 'debops_service_opensearch' ]
-  idempotency: 'advisory'
+  idempotency: 'strict'
   schedule: 'monday'
   post_script: |
-    curl --fail --silent http://127.0.0.1:9200/ | grep -q '"cluster_name"'
+    timeout 120 bash -c 'until curl -fs http://127.0.0.1:9200/ 2>/dev/null | grep -q cluster_name; do sleep 2; done'
 
 - name: 'kibana'
   playbook:
