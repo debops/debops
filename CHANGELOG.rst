@@ -1491,6 +1491,12 @@ General
   check if the service is available before trying to stop it for the first
   time.
 
+- The role detects the installed OpenSearch version from the manifest file
+  correctly again. The version detection regex expected a three-part version
+  number at the end of the line, while the OpenSearch manifest file uses a
+  four-part version number, which prevented the local fact from being set and
+  broke the idempotency of the installation tasks.
+
 - Fixed an issue with :file:`/etc/opensearch/` directory lacking the execution
   bit, which prevented access to the configuration by the service and broke
   installation.
