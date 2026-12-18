@@ -364,6 +364,15 @@ General
   internal hostnames of the hosted CI runners. Hosts with server names
   longer than 126 characters need to override the variable.
 
+:ref:`debops.opensearch` role
+'''''''''''''''''''''''''''''
+
+- The role detects the installed OpenSearch version from the manifest file
+  correctly again. The version detection regex expected a three-part version
+  number at the end of the line, while the OpenSearch manifest file uses a
+  four-part version number, which prevented the local fact from being set and
+  broke the idempotency of the installation tasks.
+
 :ref:`debops.pgbadger` role
 '''''''''''''''''''''''''''
 

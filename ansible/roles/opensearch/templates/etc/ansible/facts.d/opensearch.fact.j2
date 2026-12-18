@@ -15,7 +15,7 @@ output = {}
 try:
     # Search the manifest file for the version number. Return on first match.
     for line in open('{{ opensearch__installation_directory }}/manifest.yml'):
-        match = re.search(r"^\s*version: (\d+\.\d+\.\d+)$", line)
+        match = re.search(r"^\s*version: (\d+\.\d+\.\d+)", line)
         if match:
             output['version'] = match.group(1)
             break
