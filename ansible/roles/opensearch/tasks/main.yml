@@ -3,18 +3,6 @@
 # Copyright (C) 2022 DebOps <https://debops.org/>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-- name: Create directories
-  ansible.builtin.file:
-    path: '{{ item }}'
-    state: 'directory'
-    owner: '{{ opensearch__user }}'
-    group: '{{ opensearch__group }}'
-    mode: '0750'
-  loop:
-    - '/etc/opensearch'
-    - '/var/local/opensearch'
-    - '/var/log/opensearch'
-
 - name: Install OpenSearch from upstream release
   when: ansible_local.opensearch.version | d("0.0.0") != opensearch__version
   block:
@@ -75,6 +63,23 @@
         owner: 'root'
         group: '{{ opensearch__group }}'
         mode: '0750'
+
+# Re-assert the directory ownership after the installation. The
+# 'copy' task above sets the owner of the destination directory to
+# 'root', but the OpenSearch service needs to write its keystore into
+# the configuration directory at boot and therefore requires the
+# directory to be owned by the 'opensearch' user.
+- name: Create directories
+  ansible.builtin.file:
+    path: '{{ item }}'
+    state: 'directory'
+    owner: '{{ opensearch__user }}'
+    group: '{{ opensearch__group }}'
+    mode: '0750'
+  loop:
+    - '/etc/opensearch'
+    - '/var/local/opensearch'
+    - '/var/log/opensearch'
 
 - name: Configure OpenSearch and the JVM
   ansible.builtin.template:

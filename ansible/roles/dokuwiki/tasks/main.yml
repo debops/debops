@@ -214,13 +214,13 @@
     mode: '0750'
     force: False
   with_items: '{{ dokuwiki__farm_animals }}'
-  when: (dokuwiki__farm | bool and dokuwiki__farm_animals)
+  when: (dokuwiki__farm | bool and dokuwiki__farm_animals | length > 0)
 
 - name: Disable DokuWiki farm if not enabled
   ansible.builtin.file:
     path: '{{ dokuwiki__git_checkout + "/inc/preload.php" }}'
     state: 'absent'
-  when: (not dokuwiki__farm | bool or not dokuwiki__farm_animals)
+  when: (not dokuwiki__farm | bool or dokuwiki__farm_animals | length == 0)
 
 - name: Configure DokuWiki farm preload script
   ansible.builtin.template:
@@ -229,7 +229,7 @@
     owner: '{{ dokuwiki__user }}'
     group: '{{ dokuwiki__group }}'
     mode: '0644'
-  when: (dokuwiki__farm | bool and dokuwiki__farm_animals)
+  when: (dokuwiki__farm | bool and dokuwiki__farm_animals | length > 0)
 
 - name: Download initial anti-spam blacklist
   ansible.builtin.command: /etc/cron.weekly/dokuwiki-wikipedia-blacklist

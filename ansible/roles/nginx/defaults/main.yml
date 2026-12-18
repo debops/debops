@@ -268,17 +268,20 @@ nginx__http_auth_htpasswd:
                                                                    # ]]]
 # .. envvar:: nginx_http_server_names_hash_bucket_size [[[
 #
-# The default value of 'server_names_hash_bucket_size' depends on the size
-# of the processor’s cache line. If a large number of server names are
-# defined, or unusually long server names are defined,
-# tuning the 'server_names_hash_max_size' and
-# 'server_names_hash_bucket_size' directives at the http level may
-# become necessary.
+# The size of the :command:`nginx` server names hash bucket. The value
+# depends on the size of the processor's cache line and on the length
+# of the server names managed by the role: a bucket smaller than the
+# longest server name prevents :command:`nginx` from building the
+# server names hash and aborts the configuration test. The 128 byte
+# value covers server names up to 126 characters, including the names
+# generated from wildcard and subdomain definitions whose length is not
+# known upfront. Hosts with longer server names need to override this
+# variable.
 # More information can be found at:
 #
 # - https://nginx.org/en/docs/http/ngx_http_core_module.html#server_names_hash_bucket_size
 #
-nginx_http_server_names_hash_bucket_size: 64
+nginx_http_server_names_hash_bucket_size: '128'
 
                                                                    # ]]]
 # .. envvar:: nginx_http_server_names_hash_max_size [[[

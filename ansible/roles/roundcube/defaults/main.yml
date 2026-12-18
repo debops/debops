@@ -131,8 +131,12 @@ roundcube__shell: '/usr/sbin/nologin'
 
 # .. envvar:: roundcube__git_gpg_key [[[
 #
-# The GPG key used to sign Roundcube releases.
-roundcube__git_gpg_key: '4295 5C9D 6F2A CA9D 3E96  D55F 3E54 28D0 262C 54F8'
+# The GPG key used to sign Roundcube releases. The current releases are
+# signed by the key of the Roundcube lead developer; the previous
+# release signing key is kept in the
+# :envvar:`roundcube__git_additional_gpg_keys` list for deployments of
+# the older releases.
+roundcube__git_gpg_key: 'BB22 EF71 9C96 A86E EF4C  DAD1 BEE6 74A0 1935 9DC1'
 
                                                                    # ]]]
 # .. envvar:: roundcube__git_additional_gpg_keys [[[
@@ -141,7 +145,9 @@ roundcube__git_gpg_key: '4295 5C9D 6F2A CA9D 3E96  D55F 3E54 28D0 262C 54F8'
 # be needed if multiple people/organizations sign :command:`git` commits or
 # tags in the Roundcube repository, or installation from a private repository
 # is used instead of a public one.
-roundcube__git_additional_gpg_keys: []
+roundcube__git_additional_gpg_keys:
+
+  - '4295 5C9D 6F2A CA9D 3E96  D55F 3E54 28D0 262C 54F8'
 
                                                                    # ]]]
 # .. envvar:: roundcube__git_repo [[[
@@ -163,8 +169,11 @@ roundcube__git_dir: '{{ roundcube__src + "/"
                                                                    # ]]]
 # .. envvar:: roundcube__git_version [[[
 #
-# Roundcube release tag to deploy.
-roundcube__git_version: '1.6.0'
+# Roundcube release tag to deploy. The 1.6.10 release fetches the
+# TinyMCE packages from the current upstream download endpoints; the
+# endpoints used by the previous releases were retired by TinyCloud and
+# served HTML error pages instead of the archive files.
+roundcube__git_version: '1.6.10'
 
                                                                    # ]]]
 # .. envvar:: roundcube__git_dest [[[

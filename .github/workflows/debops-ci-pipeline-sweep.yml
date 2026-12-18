@@ -142,32 +142,29 @@ jobs:
   report:
     name: 'Report the sweep outcome'
     needs: ['prepare', 'sweep']
-    if: always() && github.repository == 'debops/debops' && github.ref == 'refs/heads/master'
+    if: failure() && github.repository == 'debops/debops' && github.ref == 'refs/heads/master'
     runs-on: 'ubuntu-24.04'
     env:
       GH_TOKEN: '${{ github.token }}'
+      GH_REPO: '${{ github.repository }}'
       CI_DAY: '${{ needs.prepare.outputs.day }}'
       CI_RUN_URL: '${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'
     steps:
 
-      - name: Report failures or close the digest
+      - name: File or update the digest issue
         run: |
           failed="$(gh api \
             "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
             --paginate \
-            --jq '[.jobs[] | select(.conclusion == "failure") | .name] | sort | .[]')"
-          digest="CI sweep failure: ${CI_DAY}"
+            --jq '[.jobs[] | select(.conclusion != null and .conclusion != "success" and .conclusion != "skipped") | .name] | sort | .[]')"
+          digest="CI sweep failure: ${CI_DAY:-unknown}"
           issue="$(gh issue list --label 'ci-failure' --state open --json number,title \
             --jq ".[] | select(.title == \"${digest}\") | .number")"
           if [ -z "${failed}" ]; then
-            if [ -n "${issue}" ]; then
-              gh issue close "${issue}" \
-                --comment "The '${CI_DAY}' sweep passed."
-            fi
             exit 0
           fi
           {
-            echo "The scheduled CI sweep of the '${CI_DAY}' shard failed."
+            echo "The scheduled CI sweep of the '${CI_DAY:-unknown}' shard failed."
             echo
             echo 'Failed jobs:'
             echo
