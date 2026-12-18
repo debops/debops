@@ -1496,6 +1496,15 @@ General
   four-part version number, which prevented the local fact from being set and
   broke the idempotency of the installation tasks.
 
+- The role re-applies the ownership of the :file:`/etc/opensearch/`
+  configuration directory after installing the upstream release files. The
+  installation block's :command:`copy` task sets the ownership of the
+  destination directory to 'root', while the OpenSearch service needs to
+  write its keystore into the configuration directory at boot. This broke
+  the service start on a fresh installation and made the second playbook
+  run non-idempotent, since the directory creation task restored the
+  ownership each time.
+
 - Fixed an issue with :file:`/etc/opensearch/` directory lacking the execution
   bit, which prevented access to the configuration by the service and broke
   installation.
