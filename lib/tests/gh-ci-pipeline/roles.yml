@@ -44,6 +44,8 @@
   groups: [ 'debops_service_mariadb_server' ]
   idempotency: 'advisory'
   schedule: 'wednesday'
+  post_script: |
+    sudo mariadb --socket /run/mysqld/mysqld.sock -e 'SELECT VERSION();'
 
 - name: 'postgresql_server'
   pre_script: |
@@ -56,6 +58,8 @@
   groups: [ 'debops_service_postgresql_server' ]
   idempotency: 'advisory'
   schedule: 'thursday'
+  post_script: |
+    sudo -u postgres psql -Atc 'SELECT version();'
 
 - name: 'python'
   playbook: 'service/python'
@@ -285,6 +289,8 @@
   playbook: 'service/yadm'
   idempotency: 'advisory'
   schedule: 'wednesday'
+  post_script: |
+    yadm --version
 
 - name: 'apt_install'
   playbook: 'service/apt_install'
@@ -383,12 +389,16 @@
   groups: [ 'debops_service_java' ]
   idempotency: 'advisory'
   schedule: 'tuesday'
+  post_script: |
+    java -version 2>&1 | grep -q version
 
 - name: 'golang'
   playbook: 'service/golang'
   groups: [ 'debops_service_golang' ]
   idempotency: 'advisory'
   schedule: 'wednesday'
+  post_script: |
+    dpkg -l golang-go 2>/dev/null | grep -q '^ii'
 
 - name: 'ruby'
   playbook: 'service/ruby'
@@ -401,12 +411,16 @@
   groups: [ 'debops_service_cran' ]
   idempotency: 'advisory'
   schedule: 'friday'
+  post_script: |
+    R --version > /dev/null
 
 - name: 'nodejs'
   playbook: 'service/nodejs'
   groups: [ 'debops_service_nodejs' ]
   idempotency: 'advisory'
   schedule: 'saturday'
+  post_script: |
+    node --version
 
 - name: 'php'
   playbook: 'service/php'
@@ -535,6 +549,8 @@
   groups: [ 'debops_service_postconf' ]
   idempotency: 'advisory'
   schedule: 'tuesday'
+  post_script: |
+    postconf mail_version
 
 - name: 'postfix'
   playbook: 'service/postfix'
@@ -664,36 +680,51 @@
   groups: [ 'debops_service_redis_server' ]
   idempotency: 'advisory'
   schedule: 'monday'
+  post_script: |
+    redis-cli --no-auth-warning -a "$(sudo redis-password)" ping | grep -q PONG
 
 - name: 'redis_sentinel'
   playbook: 'service/redis_sentinel'
   groups: [ 'debops_service_redis_sentinel' ]
   idempotency: 'advisory'
   schedule: 'tuesday'
+  post_script: |
+    redis-cli -p 26379 ping | grep -q PONG
 
 - name: 'memcached'
   playbook: 'service/memcached'
   groups: [ 'debops_service_memcached' ]
   idempotency: 'advisory'
   schedule: 'wednesday'
+  post_script: |
+    systemctl is-active memcached.service
+    timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/11211'
 
 - name: 'influxdb'
-  playbook: 'service/influxdb'
-  groups: [ 'debops_service_influxdb' ]
+  # The 'influxdb' role configures the client bridge against the local
+  # InfluxDB server; deploy the server first.
+  playbook: [ 'service/influxdb_server', 'service/influxdb' ]
+  groups: [ 'debops_service_influxdb_server', 'debops_service_influxdb' ]
   idempotency: 'advisory'
   schedule: 'thursday'
+  post_script: |
+    curl --fail --silent http://127.0.0.1:8086/health | grep -q '"status":"pass"'
 
 - name: 'influxdb2'
   playbook: 'service/influxdb2'
   groups: [ 'debops_service_influxdb2' ]
   idempotency: 'advisory'
   schedule: 'friday'
+  post_script: |
+    curl --fail --silent http://127.0.0.1:8086/health | grep -q '"status":"pass"'
 
 - name: 'influxdb_server'
   playbook: 'service/influxdb_server'
   groups: [ 'debops_service_influxdb_server' ]
   idempotency: 'advisory'
   schedule: 'saturday'
+  post_script: |
+    curl --fail --silent http://127.0.0.1:8086/health | grep -q '"status":"pass"'
 
 - name: 'elasticsearch'
   playbook:
@@ -712,12 +743,16 @@
         ---
         elasticsearch__extrepo__dependent_sources: []
         java__extrepo__dependent_sources: []
+  post_script: |
+    curl --fail --silent http://127.0.0.1:9200/ | grep -q '"cluster_name"'
 
 - name: 'opensearch'
   playbook: 'service/opensearch'
   groups: [ 'debops_service_opensearch' ]
   idempotency: 'advisory'
   schedule: 'monday'
+  post_script: |
+    curl --fail --silent http://127.0.0.1:9200/ | grep -q '"cluster_name"'
 
 - name: 'kibana'
   playbook:
@@ -731,6 +766,8 @@
       group_vars/all/kibana_extrepo.yml: |
         ---
         kibana__extrepo__dependent_sources: []
+  post_script: |
+    systemctl is-active kibana
 
 - name: 'postgresql'
   # The client role is tested against the local database server deployed
@@ -811,6 +848,8 @@
   groups: [ 'debops_service_slapd' ]
   idempotency: 'advisory'
   schedule: 'sunday'
+  post_script: |
+    ldapsearch -x -H ldap://localhost/ -b '' -s base -LLL > /dev/null
 
 - name: 'dokuwiki'
   playbook: 'service/dokuwiki'
@@ -872,6 +911,8 @@
         ---
         pki_ca_domain: 'example.org'
         pki_default_domain: 'example.org'
+  post_script: |
+    curl --fail --silent http://127.0.0.1:3366/healthcheck
 
 - name: 'netbox'
   pre_script: |
@@ -946,6 +987,8 @@
   groups: [ 'debops_service_fail2ban' ]
   idempotency: 'advisory'
   schedule: 'saturday'
+  post_script: |
+    sudo fail2ban-client ping
 
 - name: 'snmpd'
   playbook: 'service/snmpd'
@@ -958,6 +1001,8 @@
   groups: [ 'debops_service_prosody' ]
   idempotency: 'advisory'
   schedule: 'monday'
+  post_script: |
+    systemctl is-active prosody
 
 - name: 'imapproxy'
   # The IMAP proxy resolves its upstream IMAP server at startup and
@@ -978,6 +1023,8 @@
         ---
         pki_ca_domain: 'example.org'
         pki_default_domain: 'example.org'
+  post_script: |
+    systemctl is-active imapproxy
 
 - name: 'sks'
   playbook: 'service/sks'
@@ -990,11 +1037,15 @@
   groups: [ 'debops_service_tftpd' ]
   idempotency: 'advisory'
   schedule: 'thursday'
+  post_script: |
+    systemctl is-active tftpd-hpa
 
 - name: 'rsyslog'
   playbook: 'service/rsyslog'
   idempotency: 'advisory'
   schedule: 'friday'
+  post_script: |
+    systemctl is-active rsyslog
 
 - name: 'salt'
   playbook: 'service/salt'
@@ -1009,18 +1060,24 @@
       group_vars/all/salt_upstream.yml: |
         ---
         salt__upstream: True
+  post_script: |
+    systemctl is-active salt-master salt-minion
 
 - name: 'samba'
   playbook: 'service/samba'
   groups: [ 'debops_service_samba' ]
   idempotency: 'advisory'
   schedule: 'sunday'
+  post_script: |
+    systemctl is-active smbd nmbd
 
 - name: 'freeradius'
   playbook: 'service/freeradius'
   groups: [ 'debops_service_freeradius' ]
   idempotency: 'advisory'
   schedule: 'monday'
+  post_script: |
+    systemctl is-active freeradius
 
 - name: 'wpcli'
   playbook: 'service/wpcli'
@@ -1052,18 +1109,24 @@
   groups: [ 'debops_service_reprepro' ]
   idempotency: 'advisory'
   schedule: 'thursday'
+  post_script: |
+    reprepro --version
 
 - name: 'mcli'
   playbook: 'service/mcli'
   groups: [ 'debops_service_mcli' ]
   idempotency: 'advisory'
   schedule: 'friday'
+  post_script: |
+    mcli --version
 
 - name: 'minio'
   playbook: 'service/minio'
   groups: [ 'debops_service_minio' ]
   idempotency: 'advisory'
   schedule: 'saturday'
+  post_script: |
+    curl --fail --silent http://127.0.0.1:9000/minio/health/live
 
 - name: 'icinga'
   playbook: 'service/icinga'
@@ -1079,6 +1142,9 @@
       group_vars/all/icinga_cert_cn.yml: |
         ---
         icinga__cert_cn: '{{ ansible_hostname }}'
+  post_script: |
+    icinga2 daemon -C
+    systemctl is-active icinga2
 
 - name: 'icinga_db'
   pre_script: |
@@ -1104,3 +1170,6 @@
       group_vars/all/icinga_cert_cn.yml: |
         ---
         icinga__cert_cn: '{{ ansible_hostname }}'
+
+  post_script: |
+    systemctl is-active icinga2 icingadb
