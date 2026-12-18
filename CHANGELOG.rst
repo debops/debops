@@ -674,6 +674,12 @@ General
 - Fixed wrong ordering of the ``reprepro-incoming@.{path,service}`` systemd
   unit dependencies which caused stalled boot sequences.
 
+- The :file:`conf/distributions`, :file:`conf/incoming`, :file:`conf/pulls`
+  and :file:`conf/updates` files no longer contain the ``first_index`` and
+  ``anchor_to`` keys added by the ``parse_kv_items`` filter for item
+  ordering. :command:`reprepro` rejected them as unknown headers, so the
+  role failed on every repository instance with configured distributions.
+
 :ref:`debops.resolvconf` role
 '''''''''''''''''''''''''''''
 
