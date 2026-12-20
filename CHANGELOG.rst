@@ -186,6 +186,15 @@ General
   ``2775`` mode of the :file:`/var/run/postgresql` directory mounted to
   reach the PostgreSQL socket.
 
+:ref:`debops.etherpad` role
+'''''''''''''''''''''''''''
+
+- The role installs Etherpad 1.8.18 by default on current distribution
+  releases, the last release compatible with the packaging of the role.
+  The newer Etherpad releases (1.9 and later) restructured the source
+  tree and moved to a different package manager. Migrating the role to
+  them is tracked separately.
+
 :ref:`debops.gitlab_runner` role
 ''''''''''''''''''''''''''''''''
 
@@ -273,15 +282,6 @@ General
   2.12. The previously installed releases used the ``Icinga\Util\Translator``
   class and other interfaces removed from Icinga Web 2.12, which broke the
   Director web interface with a fatal error.
-
-:ref:`debops.etherpad` role
-'''''''''''''''''''''''''''
-
-- The role installs Etherpad 1.8.18 by default on current distribution
-  releases, the last release compatible with the packaging of the role.
-  The newer Etherpad releases (1.9 and later) restructured the source
-  tree and moved to a different package manager. Migrating the role to
-  them is tracked separately.
 
 :ref:`debops.imapproxy` role
 ''''''''''''''''''''''''''''
@@ -441,14 +441,6 @@ debops.phpmyadmin role
   script removal task could never match, so the script rendered by an earlier
   run kept running daily backups for the cluster.
 
-:ref:`debops.rails_deploy` role
-'''''''''''''''''''''''''''''''
-
-- The role's ``community.postgresql`` module calls use the current
-  ``login_port`` parameter name. The ``port`` parameter name was removed in
-  the ``community.postgresql`` 5.0.0 release and broke the affected tasks at
-  runtime.
-
 :ref:`debops.rabbitmq_server` role
 ''''''''''''''''''''''''''''''''''
 
@@ -487,6 +479,14 @@ debops.phpmyadmin role
   not determine the version of the RabbitMQ server' when the node was
   still booting.
 
+:ref:`debops.rails_deploy` role
+'''''''''''''''''''''''''''''''
+
+- The role's ``community.postgresql`` module calls use the current
+  ``login_port`` parameter name. The ``port`` parameter name was removed in
+  the ``community.postgresql`` 5.0.0 release and broke the affected tasks at
+  runtime.
+
 :ref:`debops.redis_sentinel` role
 '''''''''''''''''''''''''''''''''
 
@@ -501,8 +501,34 @@ debops.phpmyadmin role
   configuration entries from the internal metadata of the monitored
   master definitions.
 
+:ref:`debops.roundcube` role
+''''''''''''''''''''''''''''
+
+- The role deploys the Roundcube 1.6.10 release by default. The
+  dependency download endpoints of the previous releases were retired
+  by TinyCloud and served HTML error pages instead of the archive
+  files; the 1.6.10 release fetches the packages from the current
+  upstream endpoints.
+
+- The current Roundcube releases are signed by the key of the Roundcube
+  lead developer. The role verifies the release signatures with the new
+  key and keeps the previous release signing key for deployments of the
+  older releases.
+
+- The service playbook no longer passes the ``db`` parameter in the
+  :envvar:`postgresql__dependent_roles` entry. The parameter was inert and
+  the :ref:`debops.postgresql` role now aborts the play with a deprecation
+  error when role entries use it.
+
+- The ``show_folder_size`` plugin is not installed by default anymore. The
+  upstream repository is gone and its releases require PHP 7, which cannot
+  be satisfied on the supported releases.
+
 :ref:`debops.reprepro` role
 '''''''''''''''''''''''''''
+
+- Fixed wrong ordering of the ``reprepro-incoming@.{path,service}`` systemd
+  unit dependencies which caused stalled boot sequences.
 
 - The role does not add the ``sshusers`` UNIX group to the
   :command:`reprepro` account when the :ref:`debops.system_groups` role
