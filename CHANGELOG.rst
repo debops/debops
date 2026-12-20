@@ -531,6 +531,13 @@ General
   :ref:`debops.telegraf` role. Such "unsafe" strings are now converted to
   plain strings before serialization.
 
+- The :ref:`debops.dokuwiki`, :ref:`debops.etherpad`, :ref:`debops.influxdb`,
+  :ref:`debops.mariadb`, :ref:`debops.pgbadger` and :ref:`debops.snmpd`
+  roles work again on ``ansible-core`` 2.19 or newer, which requires task
+  conditions to evaluate to boolean values. The affected conditions and
+  task keyword references evaluated to strings, lists or values of missing
+  variables instead, which aborted the roles.
+
 :ref:`debops.apache` role
 '''''''''''''''''''''''''
 
@@ -556,22 +563,6 @@ General
   group only when the PKI support is enabled. The membership was
   previously unconditional and required the group to exist, which
   aborted the role on hosts without a :ref:`debops.pki` deployment.
-
-:ref:`debops.dokuwiki` role
-'''''''''''''''''''''''''''
-
-- The role works again on Ansible versions which require task conditions
-  to evaluate to boolean values. The conditions of the DokuWiki farm
-  tasks evaluated to the farm animals list instead of a boolean, which
-  aborts the role on ``ansible-core`` 2.19 or newer.
-
-:ref:`debops.etherpad` role
-'''''''''''''''''''''''''''
-
-- The role works again on Ansible versions which require task conditions
-  to evaluate to boolean values. The condition of the session key task
-  evaluated to the secret directory path string instead of a boolean,
-  which aborts the role on ``ansible-core`` 2.19 or newer.
 
 :ref:`debops.docker_service` role
 ''''''''''''''''''''''''''''''''''
@@ -684,18 +675,6 @@ General
   key and keeps the previous release signing key for deployments of the
   older releases.
 
-:ref:`debops.influxdb` role
-'''''''''''''''''''''''''''
-
-- The role works again on Ansible versions which require task conditions
-  to evaluate to boolean values. The condition of the local server
-  detection task evaluated to the version string instead of a boolean,
-  which aborts the role on ``ansible-core`` 2.19 or newer.
-
-- The condition of the database contents task evaluated to the server
-  name string instead of a boolean, which aborts the role on
-  ``ansible-core`` 2.19 or newer.
-
 :ref:`debops.java` role
 '''''''''''''''''''''''
 
@@ -715,12 +694,6 @@ General
   the backreference, which resulted in a directory with a literal
   ``\1`` in its name instead of the parent directory of the
   credentials.
-
-- The role works again on Ansible versions which require task conditions
-  to evaluate to boolean values. The conditions of the local server
-  detection, client configuration and database contents tasks evaluated
-  to the server name string instead of a boolean, which aborts the role
-  on ``ansible-core`` 2.19 or newer.
 
 :ref:`debops.miniflux` role
 '''''''''''''''''''''''''''
@@ -765,9 +738,7 @@ General
 '''''''''''''''''''''''''''
 
 - The role does not gather facts from the PostgreSQL server hosts when
-  the configured Ansible inventory group is empty. Previously the
-  ``delegate_to`` task argument referenced the loop variable with an
-  empty loop, which aborts the role on ``ansible-core`` 2.19 or newer.
+  the configured Ansible inventory group is empty.
 
 - The pgBadger home directory is set to mode ``0751`` after the
   account creation, which allows the webserver to traverse the home
@@ -1865,11 +1836,6 @@ General
   the ``snmp`` account name on Ubuntu releases, an account which the
   current packages do not create, and the daemon aborted with a
   'Bad user id: snmp' error.
-
-- The local account credentials check does not access the missing
-  ``username`` attribute of the role's Ansible local fact anymore,
-  which aborted the role on ``ansible-core`` 2.19 or newer on hosts
-  where the local fact did not contain the account yet.
 
 :ref:`debops.yadm` role
 '''''''''''''''''''''''
