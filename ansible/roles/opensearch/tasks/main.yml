@@ -68,11 +68,15 @@
       notify: [ 'Refresh host facts', 'Restart opensearch' ]
 
     - name: Install new configuration files
+      # The 'copy' module sets the ownership of the destination directory as
+      # well as of the copied files. The OpenSearch service writes its
+      # keystore file into the configuration directory at boot, therefore
+      # the directory needs to be owned by the service user.
       ansible.builtin.copy:
         src: '{{ opensearch__installation_directory }}/config/'
         dest: '/etc/opensearch'
         remote_src: True
-        owner: 'root'
+        owner: '{{ opensearch__user }}'
         group: '{{ opensearch__group }}'
         mode: '0750'
 
