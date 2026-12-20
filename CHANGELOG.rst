@@ -574,6 +574,15 @@ General
   ``2775`` mode of the :file:`/var/run/postgresql` directory mounted to
   reach the PostgreSQL socket.
 
+:ref:`debops.etherpad` role
+'''''''''''''''''''''''''''
+
+- The role installs Etherpad 1.8.18 by default on current distribution
+  releases, the last release compatible with the packaging of the role.
+  The newer Etherpad releases (1.9 and later) restructured the source
+  tree and moved to a different package manager. Migrating the role to
+  them is tracked separately.
+
 :ref:`debops.gitlab_runner` role
 ''''''''''''''''''''''''''''''''
 
@@ -623,15 +632,6 @@ General
   executed by an unprivileged user account, which skipped the
   :ref:`debops.icinga_db` role configuration.
 
-:ref:`debops.imapproxy` role
-''''''''''''''''''''''''''''
-
-- The ``protocol_log_filename`` option points at
-  ``/var/log/imapproxy_protocol.log`` (the upstream default) instead of
-  ``/dev/null``, which aborted the service in environments that cannot
-  change the ownership of device nodes. The log file is rotated through
-  the :ref:`debops.logrotate` role.
-
 :ref:`debops.icinga_db` role
 ''''''''''''''''''''''''''''
 
@@ -671,17 +671,14 @@ General
   class and other interfaces removed from Icinga Web 2.12, which broke the
   Director web interface with a fatal error.
 
-:ref:`debops.etherpad` role
-'''''''''''''''''''''''''''
-
-- The role installs Etherpad 1.8.18 by default on current distribution
-  releases, the last release compatible with the packaging of the role.
-  The newer Etherpad releases (1.9 and later) restructured the source
-  tree and moved to a different package manager. Migrating the role to
-  them is tracked separately.
-
-:ref:`debops.roundcube` role
+:ref:`debops.imapproxy` role
 ''''''''''''''''''''''''''''
+
+- The ``protocol_log_filename`` option points at
+  ``/var/log/imapproxy_protocol.log`` (the upstream default) instead of
+  ``/dev/null``, which aborted the service in environments that cannot
+  change the ownership of device nodes. The log file is rotated through
+  the :ref:`debops.logrotate` role.
 
 :ref:`debops.java` role
 '''''''''''''''''''''''
@@ -803,6 +800,44 @@ debops.phpmyadmin role
   script removal task could never match, so the script rendered by an earlier
   run kept running daily backups for the cluster.
 
+:ref:`debops.rabbitmq_server` role
+''''''''''''''''''''''''''''''''''
+
+- The role permits the Erlang distribution traffic (TCP ports 4369 and
+  25672) from the local host in the firewall configuration. Without the
+  permit, the local :command:`rabbitmqctl` commands and the RabbitMQ
+  Ansible modules failed with 'Could not determine the version of the
+  RabbitMQ server' on hosts without a loopback hostname entry. Remote
+  cluster peers are configured through the
+  ``rabbitmq_server__cluster_allow`` variable as before.
+
+- The role waits for the RabbitMQ server to answer again after the
+  handler flush restarts it. The server management tasks previously
+  raced the restarting service and failed with 'Could not determine
+  the version of the RabbitMQ server' when the server did not answer
+  in time.
+
+- The role deploys an empty Erlang startup script into the service
+  account home directory. The Erlang runtime prints an error report on
+  standard output when the ``.erlang`` startup script lookup fails
+  with a permission error, for example when the XDG configuration
+  directory of the invoking user is not readable by the service
+  account. The error report prefixed the JSON output of the
+  ``rabbitmqctl`` commands and broke the version detection of the
+  RabbitMQ Ansible modules.
+
+- The TLS protocol versions of the RabbitMQ server configuration render
+  as a valid Erlang atom list again. The protocol version list was
+  stringified before the rendering, which produced an invalid
+  configuration file and prevented the server from starting on hosts
+  with the PKI deployment.
+
+- The role waits for the RabbitMQ server node to start before the
+  tasks that configure it over the Erlang distribution. Without the
+  wait, the first tasks that talk to the node could fail with 'Could
+  not determine the version of the RabbitMQ server' when the node was
+  still booting.
+
 :ref:`debops.rails_deploy` role
 '''''''''''''''''''''''''''''''
 
@@ -810,6 +845,20 @@ debops.phpmyadmin role
   ``login_port`` parameter name. The ``port`` parameter name was removed in
   the ``community.postgresql`` 5.0.0 release and broke the affected tasks at
   runtime.
+
+:ref:`debops.redis_sentinel` role
+'''''''''''''''''''''''''''''''''
+
+- The role enables the 'resolve-hostnames' Sentinel configuration
+  option by default. Redis 6.2 and newer refuse to start when a
+  monitored Redis master is defined by a hostname, for example
+  'localhost', unless the option is enabled. The option comments
+  defined in the instance variables are included in the generated
+  configuration.
+
+- The role no longer generates invalid 'sentinel first_index ...'
+  configuration entries from the internal metadata of the monitored
+  master definitions.
 
 :ref:`debops.roundcube` role
 ''''''''''''''''''''''''''''
@@ -852,66 +901,6 @@ debops.phpmyadmin role
   :command:`reprepro export` command fail with an 'Unknown header'
   error.
 
-:ref:`debops.rabbitmq_server` role
-''''''''''''''''''''''''''''''''''
-
-- The role permits the Erlang distribution traffic (TCP ports 4369 and
-  25672) from the local host in the firewall configuration. Without the
-  permit, the local :command:`rabbitmqctl` commands and the RabbitMQ
-  Ansible modules failed with 'Could not determine the version of the
-  RabbitMQ server' on hosts without a loopback hostname entry. Remote
-  cluster peers are configured through the
-  ``rabbitmq_server__cluster_allow`` variable as before.
-
-- The role waits for the RabbitMQ server to answer again after the
-  handler flush restarts it. The server management tasks previously
-  raced the restarting service and failed with 'Could not determine
-  the version of the RabbitMQ server' when the server did not answer
-  in time.
-
-- The role deploys an empty Erlang startup script into the service
-  account home directory. The Erlang runtime prints an error report on
-  standard output when the ``.erlang`` startup script lookup fails
-  with a permission error, for example when the XDG configuration
-  directory of the invoking user is not readable by the service
-  account. The error report prefixed the JSON output of the
-  ``rabbitmqctl`` commands and broke the version detection of the
-  RabbitMQ Ansible modules.
-
-- The TLS protocol versions of the RabbitMQ server configuration render
-  as a valid Erlang atom list again. The protocol version list was
-  stringified before the rendering, which produced an invalid
-  configuration file and prevented the server from starting on hosts
-  with the PKI deployment.
-
-- The role waits for the RabbitMQ server node to start before the
-  tasks that configure it over the Erlang distribution. Without the
-  wait, the first tasks that talk to the node could fail with 'Could
-  not determine the version of the RabbitMQ server' when the node was
-  still booting.
-
-:ref:`debops.salt` role
-'''''''''''''''''''''''
-
-- The Salt Project APT repository moved to the Broadcom artifactory and
-  the repository signing key was rotated. The role configures the new
-  repository location and key; the previous repository server stopped
-  providing packages for the current OS releases.
-
-:ref:`debops.redis_sentinel` role
-'''''''''''''''''''''''''''''''''
-
-- The role enables the 'resolve-hostnames' Sentinel configuration
-  option by default. Redis 6.2 and newer refuse to start when a
-  monitored Redis master is defined by a hostname, for example
-  'localhost', unless the option is enabled. The option comments
-  defined in the instance variables are included in the generated
-  configuration.
-
-- The role no longer generates invalid 'sentinel first_index ...'
-  configuration entries from the internal metadata of the monitored
-  master definitions.
-
 :ref:`debops.resolvconf` role
 '''''''''''''''''''''''''''''
 
@@ -932,6 +921,14 @@ debops.phpmyadmin role
   integration but did not create the controller-side directories,
   which aborted the playbook on hosts where Postfix was not configured
   beforehand.
+
+:ref:`debops.salt` role
+'''''''''''''''''''''''
+
+- The Salt Project APT repository moved to the Broadcom artifactory and
+  the repository signing key was rotated. The role configures the new
+  repository location and key; the previous repository server stopped
+  providing packages for the current OS releases.
 
 :ref:`debops.snmpd` role
 ''''''''''''''''''''''''
