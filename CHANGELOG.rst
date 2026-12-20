@@ -604,6 +604,25 @@ General
   evaluated to an empty list when no HashiCorp applications were
   defined, which aborts the role on ``ansible-core`` 2.19 or newer.
 
+:ref:`debops.icinga` role
+'''''''''''''''''''''''''
+
+- The role creates the Icinga 2 node TLS certificates in the PKI-less
+  mode using the documented ``icinga2 pki`` command flow: the
+  certificate authority is created in :file:`/var/lib/icinga2/ca` and
+  the node certificate signed by it is stored in
+  :file:`/var/lib/icinga2/certs`. Previously the role relied on the
+  package installation to create the certificates, which does not
+  happen reliably, and the Icinga 2 configuration check failed on the
+  missing node certificate.
+
+- The role sets the 'installed' key of the :command:`icinga2` Ansible
+  local facts based on the ``dpkg-query`` status of the package instead
+  of the command lookup in the ``PATH``. The previous check reported
+  the Icinga 2 installation as absent when the fact script was
+  executed by an unprivileged user account, which skipped the
+  :ref:`debops.icinga_db` role configuration.
+
 :ref:`debops.imapproxy` role
 ''''''''''''''''''''''''''''
 
@@ -663,17 +682,6 @@ General
 
 :ref:`debops.roundcube` role
 ''''''''''''''''''''''''''''
-
-- The role deploys the Roundcube 1.6.10 release by default. The
-  dependency download endpoints of the previous releases were retired
-  by TinyCloud and served HTML error pages instead of the archive
-  files; the 1.6.10 release fetches the packages from the current
-  upstream endpoints.
-
-- The current Roundcube releases are signed by the key of the Roundcube
-  lead developer. The role verifies the release signatures with the new
-  key and keeps the previous release signing key for deployments of the
-  older releases.
 
 :ref:`debops.java` role
 '''''''''''''''''''''''
@@ -806,6 +814,17 @@ debops.phpmyadmin role
 :ref:`debops.roundcube` role
 ''''''''''''''''''''''''''''
 
+- The role deploys the Roundcube 1.6.10 release by default. The
+  dependency download endpoints of the previous releases were retired
+  by TinyCloud and served HTML error pages instead of the archive
+  files; the 1.6.10 release fetches the packages from the current
+  upstream endpoints.
+
+- The current Roundcube releases are signed by the key of the Roundcube
+  lead developer. The role verifies the release signatures with the new
+  key and keeps the previous release signing key for deployments of the
+  older releases.
+
 - The service playbook no longer passes the ``db`` parameter in the
   :envvar:`postgresql__dependent_roles` entry. The parameter was inert and
   the :ref:`debops.postgresql` role now aborts the play with a deprecation
@@ -913,6 +932,15 @@ debops.phpmyadmin role
   integration but did not create the controller-side directories,
   which aborted the playbook on hosts where Postfix was not configured
   beforehand.
+
+:ref:`debops.snmpd` role
+''''''''''''''''''''''''
+
+- The role uses the ``Debian-snmp`` UNIX account on all the supported
+  distribution releases. The previous distribution conditional selected
+  the ``snmp`` account name on Ubuntu releases, an account which the
+  current packages do not create, and the daemon aborted with a
+  'Bad user id: snmp' error.
 
 :ref:`debops.sshd` role
 '''''''''''''''''''''''
@@ -1831,12 +1859,6 @@ General
 
   .. __: https://bugs.debian.org/cgi-bin/bugreport.cgi?bug=1023656
 
-- The role uses the ``Debian-snmp`` UNIX account on all the supported
-  distribution releases. The previous distribution conditional selected
-  the ``snmp`` account name on Ubuntu releases, an account which the
-  current packages do not create, and the daemon aborted with a
-  'Bad user id: snmp' error.
-
 :ref:`debops.yadm` role
 '''''''''''''''''''''''
 
@@ -2024,22 +2046,6 @@ Security
 
 :ref:`debops.icinga` role
 '''''''''''''''''''''''''
-- The role creates the Icinga 2 node TLS certificates in the PKI-less
-  mode using the documented ``icinga2 pki`` command flow: the
-  certificate authority is created in :file:`/var/lib/icinga2/ca` and
-  the node certificate signed by it is stored in
-  :file:`/var/lib/icinga2/certs`. Previously the role relied on the
-  package installation to create the certificates, which does not
-  happen reliably, and the Icinga 2 configuration check failed on the
-  missing node certificate.
-
-- The role sets the 'installed' key of the :command:`icinga2` Ansible
-  local facts based on the ``dpkg-query`` status of the package instead
-  of the command lookup in the ``PATH``. The previous check reported
-  the Icinga 2 installation as absent when the fact script was
-  executed by an unprivileged user account, which skipped the
-  :ref:`debops.icinga_db` role configuration.
-
 
 - The GPG key of the Icinga upstream APT repository `has been replaced`__ on
   30th September 2024. The role includes the new key which should be installed
