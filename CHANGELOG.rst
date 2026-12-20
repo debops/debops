@@ -99,26 +99,25 @@ General
 :ref:`debops.miniflux` role
 '''''''''''''''''''''''''''
 
-- The role builds the Miniflux binary from the pinned source revision by
-  default (the ``upstream_type`` variable defaults to ``git``). The
-  upstream project does not sign its release tags, the commits, the
-  release binaries or its APT repository metadata, therefore the
-  authenticity of the pre-built artifacts cannot be verified. The source
-  is pinned by the commit identifier of the 2.3.6 release.
+- The role builds the Miniflux binary from the source repository by
+  default (the ``miniflux__upstream_type`` variable defaults to ``git``),
+  pinned by the commit identifier of the 2.3.6 release. The upstream
+  project does not sign its release tags, binaries or APT repository
+  metadata, so the authenticity of the pre-built artifacts cannot be
+  verified.
 
-- The role no longer configures the upstream APT repository: it moved to
-  ``https://repo.miniflux.app/apt/`` and does not provide a signed
-  ``Release`` file, so the repository contents cannot be verified. The
-  repository configuration deployed by the previous role releases
-  pointed at the retired ``apt.miniflux.app`` host and is removed.
-  Hosts which want to install Miniflux via APT configure the repository
-  separately.
+- The role no longer configures the upstream APT repository. The
+  repository moved to ``https://repo.miniflux.app/apt/`` and does not
+  provide a signed ``Release`` file, so its contents cannot be verified;
+  the configuration deployed by the previous role releases pointed at
+  the retired ``apt.miniflux.app`` host. Hosts which want to install
+  Miniflux via APT configure the repository separately.
 
 :ref:`debops.minio` role
 ''''''''''''''''''''''''
 
 - The role installs MinIO from the cloned source repository by default
-  (the ``upstream_type`` variable defaults to ``git``), built by the
+  (the ``minio__upstream_type`` variable defaults to ``git``), built by the
   :ref:`debops.golang` role. The upstream download server removed the
   release binaries and the checksum files, and the release tags are
   unsigned, so the source is pinned by the commit identifier.
@@ -191,7 +190,7 @@ General
 
 - The role builds a Go application from source again when its
   configuration specifies both the APT packages and the source
-  repository and the ``upstream_type`` parameter is set to ``git``.
+  repository and the ``upstream_type`` parameter is not set to ``apt``.
   Previously the presence of an installed or installable APT package
   from the ``apt_packages`` list silently skipped the source build and
   the preparation of the build environment, which prevented migrations
@@ -352,7 +351,8 @@ General
   bytes. The previous fixed 64 byte value was too small for hosts whose
   nginx server names include long domain names, for example the random
   internal hostnames of the hosted CI runners. Hosts with server names
-  longer than 126 characters need to override the variable.
+  longer than 126 characters need to override the
+  ``nginx_http_server_names_hash_bucket_size`` variable.
 
 :ref:`debops.opensearch` role
 '''''''''''''''''''''''''''''
@@ -431,14 +431,12 @@ debops.phpmyadmin role
 ''''''''''''''''''''''''''''''''''
 
 - The role permits the Erlang distribution traffic (TCP ports 4369 and
-  25672) from the local host in the firewall configuration. The local
-  'rabbitmqctl' commands connect to the RabbitMQ node through the
-  interface that resolves the local hostname, which on hosts without a
-  loopback hostname entry is a regular network interface; without the
-  permit the RabbitMQ Ansible modules failed with 'Could not determine
-  the version of the RabbitMQ server'. Remote cluster peers are
-  configured through the ``rabbitmq_server__cluster_allow`` variable as
-  before.
+  25672) from the local host in the firewall configuration. Without the
+  permit, the local :command:`rabbitmqctl` commands and the RabbitMQ
+  Ansible modules failed with 'Could not determine the version of the
+  RabbitMQ server' on hosts without a loopback hostname entry. Remote
+  cluster peers are configured through the
+  ``rabbitmq_server__cluster_allow`` variable as before.
 
 - The role waits for the RabbitMQ server to answer again after the
   handler flush restarts it. The server management tasks previously
