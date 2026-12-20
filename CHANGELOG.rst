@@ -143,6 +143,13 @@ General
   the Docker Hub, and additionally on the GitHub Container Registry;
   the published image manifests are signed with ``cosign``.
 
+- The :ref:`debops.dokuwiki`, :ref:`debops.etherpad`, :ref:`debops.influxdb`,
+  :ref:`debops.mariadb`, :ref:`debops.pgbadger` and :ref:`debops.snmpd`
+  roles work again on ``ansible-core`` 2.19 or newer, which requires task
+  conditions to evaluate to boolean values. The affected conditions and
+  task keyword references evaluated to strings, lists or values of missing
+  variables instead, which aborted the roles.
+
 :ref:`debops.apache` role
 '''''''''''''''''''''''''
 
@@ -169,21 +176,10 @@ General
   previously unconditional and required the group to exist, which
   aborted the role on hosts without a :ref:`debops.pki` deployment.
 
-:ref:`debops.dokuwiki` role
-'''''''''''''''''''''''''''
+:ref:`debops.gitlab_runner` role
+''''''''''''''''''''''''''''''''
 
-- The role works again on Ansible versions which require task conditions
-  to evaluate to boolean values. The conditions of the DokuWiki farm
-  tasks evaluated to the farm animals list instead of a boolean, which
-  aborts the role on ``ansible-core`` 2.19 or newer.
-
-:ref:`debops.etherpad` role
-'''''''''''''''''''''''''''
-
-- The role works again on Ansible versions which require task conditions
-  to evaluate to boolean values. The condition of the session key task
-  evaluated to the secret directory path string instead of a boolean,
-  which aborts the role on ``ansible-core`` 2.19 or newer.
+- Corrected options which configure Docker containers used by the runner.
 
 :ref:`debops.golang` role
 '''''''''''''''''''''''''
@@ -286,18 +282,6 @@ General
   change the ownership of device nodes. The log file is rotated through
   the :ref:`debops.logrotate` role.
 
-:ref:`debops.influxdb` role
-'''''''''''''''''''''''''''
-
-- The role works again on Ansible versions which require task conditions
-  to evaluate to boolean values. The condition of the local server
-  detection task evaluated to the version string instead of a boolean,
-  which aborts the role on ``ansible-core`` 2.19 or newer.
-
-- The condition of the database contents task evaluated to the server
-  name string instead of a boolean, which aborts the role on
-  ``ansible-core`` 2.19 or newer.
-
 :ref:`debops.java` role
 '''''''''''''''''''''''
 
@@ -317,12 +301,6 @@ General
   the backreference, which resulted in a directory with a literal
   ``\1`` in its name instead of the parent directory of the
   credentials.
-
-- The role works again on Ansible versions which require task conditions
-  to evaluate to boolean values. The conditions of the local server
-  detection, client configuration and database contents tasks evaluated
-  to the server name string instead of a boolean, which aborts the role
-  on ``ansible-core`` 2.19 or newer.
 
 :ref:`debops.miniflux` role
 '''''''''''''''''''''''''''
