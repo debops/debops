@@ -856,9 +856,9 @@ debops.phpmyadmin role
   defined in the instance variables are included in the generated
   configuration.
 
-- The role no longer generates invalid 'sentinel first_index ...'
-  configuration entries from the internal metadata of the monitored
-  master definitions.
+- The role no longer generates invalid 'sentinel first_index ...' and
+  'sentinel anchor_to ...' configuration entries from the item metadata
+  of the monitored master definitions.
 
 :ref:`debops.roundcube` role
 ''''''''''''''''''''''''''''
