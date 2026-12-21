@@ -19,12 +19,17 @@
   register: docker_compose_service__register_packages
   until: docker_compose_service__register_packages is succeeded
 
+# Loops below use 'docker_compose_service__loop_services', which leaves out the
+# parameters that can contain secrets. Do not loop over
+# 'docker_compose_service__combined_services' directly: Ansible prints the loop
+# items on errors and in the verbose mode.
+
 - name: Create Compose project directories
   ansible.builtin.file:
     path: '{{ item.compose_dir | d(docker_compose_service__data_path + "/" + item.name) }}'
     state: 'directory'
     mode: '0755'
-  loop: '{{ docker_compose_service__combined_services | d([]) }}'
+  loop: '{{ docker_compose_service__loop_services }}'
   loop_control:
     label: '{{ item.name }}'
   when: item.state | d('present') not in ['absent', 'ignore']
@@ -37,7 +42,7 @@
     owner: '{{ item.1.owner | d(omit) }}'
     group: '{{ item.1.group | d(omit) }}'
     mode: '{{ item.1.mode | d("0755") }}'
-  loop: '{{ docker_compose_service__combined_services | d([])
+  loop: '{{ docker_compose_service__loop_services
             | subelements("data_dirs", skip_missing=True) }}'
   loop_control:
     label: '{{ item.0.name }}: {{ item.1.path }}'
@@ -54,7 +59,7 @@
     owner: 'root'
     group: 'root'
     mode: '0644'
-  loop: '{{ docker_compose_service__combined_services | d([]) }}'
+  loop: '{{ docker_compose_service__loop_services }}'
   loop_control:
     label: '{{ item.name }}'
   when:
@@ -65,17 +70,21 @@
 
 - name: Generate docker-compose.yml from inline content
   ansible.builtin.copy:
-    content: '{{ item.compose_content }}'
+    content: '{{ docker_compose_service__service.compose_content }}'
     dest: '{{ item.compose_dir | d(docker_compose_service__data_path + "/" + item.name) }}/docker-compose.yml'
     owner: 'root'
     group: 'root'
     mode: '0644'
-  loop: '{{ docker_compose_service__combined_services | d([]) }}'
+  loop: '{{ docker_compose_service__loop_services }}'
   loop_control:
+    index_var: 'docker_compose_service__index'
     label: '{{ item.name }}'
+  vars:
+    docker_compose_service__service: '{{ docker_compose_service__combined_services[docker_compose_service__index] }}'
   when:
     - item.state | d('present') not in ['absent', 'ignore']
-    - item.compose_content is defined and item.compose_content is truthy
+    - docker_compose_service__service.compose_content is defined
+    - docker_compose_service__service.compose_content is truthy
     - not (item.compose_src is defined and item.compose_src is truthy)
   register: docker_compose_service__register_compose_content
   tags: [ 'role::docker_compose_service:config' ]
@@ -86,7 +95,7 @@
               + "/" + (item.1.dest | d(item.1.src | basename) | dirname) }}'
     state: 'directory'
     mode: '0755'
-  loop: '{{ docker_compose_service__combined_services | d([])
+  loop: '{{ docker_compose_service__loop_services
             | subelements("compose_files", skip_missing=True) }}'
   loop_control:
     label: '{{ item.0.name }}: {{ item.1.dest | d(item.1.src | basename) | dirname }}'
@@ -106,7 +115,7 @@
     owner: 'root'
     group: 'root'
     mode: '0644'
-  loop: '{{ docker_compose_service__combined_services | d([])
+  loop: '{{ docker_compose_service__loop_services
             | subelements("compose_files", skip_missing=True) }}'
   loop_control:
     label: '{{ item.0.name }}: {{ item.1.dest | d(item.1.src | basename) }}'
@@ -126,7 +135,7 @@
     owner: 'root'
     group: 'root'
     mode: '0600'
-  loop: '{{ docker_compose_service__combined_services | d([]) }}'
+  loop: '{{ docker_compose_service__loop_services }}'
   loop_control:
     label: '{{ item.name }}'
   when:
@@ -140,19 +149,22 @@
   ansible.builtin.copy:
     content: |
       # Managed by Ansible -- do not edit
-      {% for key, value in item.env.items() %}
+      {% for key, value in docker_compose_service__service.env.items() %}
       {{ key }}={{ value }}
       {% endfor %}
     dest: '{{ item.compose_dir | d(docker_compose_service__data_path + "/" + item.name) }}/.env'
     owner: 'root'
     group: 'root'
     mode: '0600'
-  loop: '{{ docker_compose_service__combined_services | d([]) }}'
+  loop: '{{ docker_compose_service__loop_services }}'
   loop_control:
+    index_var: 'docker_compose_service__index'
     label: '{{ item.name }}'
+  vars:
+    docker_compose_service__service: '{{ docker_compose_service__combined_services[docker_compose_service__index] }}'
   when:
     - item.state | d('present') not in ['absent', 'ignore']
-    - item.env | d({}) | length > 0
+    - docker_compose_service__service.env | d({}) | length > 0
     - not (item.env_file_src is defined and item.env_file_src is truthy)
   register: docker_compose_service__register_env_dict
   diff: false
@@ -163,7 +175,7 @@
     path: '{{ item.1.dest | dirname }}'
     state: 'directory'
     mode: '0755'
-  loop: '{{ docker_compose_service__combined_services | d([])
+  loop: '{{ docker_compose_service__loop_services
             | subelements("config_files", skip_missing=True) }}'
   loop_control:
     label: '{{ item.0.name }}: {{ item.1.dest }}'
@@ -172,18 +184,23 @@
 
 - name: Generate config files with inline content
   ansible.builtin.copy:
-    content: '{{ item.1.content }}'
+    content: '{{ docker_compose_service__config_file.content }}'
     dest: '{{ item.1.dest }}'
     owner: '{{ item.1.owner | d("root") }}'
     group: '{{ item.1.group | d("root") }}'
     mode: '{{ item.1.mode | d("0644") }}'
-  loop: '{{ docker_compose_service__combined_services | d([])
+  loop: '{{ docker_compose_service__loop_services
             | subelements("config_files", skip_missing=True) }}'
   loop_control:
+    index_var: 'docker_compose_service__index'
     label: '{{ item.0.name }}: {{ item.1.dest }}'
+  vars:
+    docker_compose_service__config_file: '{{ (docker_compose_service__combined_services
+                                              | subelements("config_files", skip_missing=True)
+                                             )[docker_compose_service__index].1 }}'
   when:
     - item.0.state | d('present') not in ['absent', 'ignore']
-    - item.1.content is defined
+    - docker_compose_service__config_file.content is defined
   register: docker_compose_service__register_config_content
   tags: [ 'role::docker_compose_service:config' ]
 
@@ -197,7 +214,7 @@
     owner: '{{ item.1.owner | d("root") }}'
     group: '{{ item.1.group | d("root") }}'
     mode: '{{ item.1.mode | d("0644") }}'
-  loop: '{{ docker_compose_service__combined_services | d([])
+  loop: '{{ docker_compose_service__loop_services
             | subelements("config_files", skip_missing=True) }}'
   loop_control:
     label: '{{ item.0.name }}: {{ item.1.dest }}'
@@ -210,7 +227,7 @@
 - name: Manage config directory trees
   ansible.builtin.include_tasks:
     file: 'manage_config_dir.yml'
-  loop: '{{ docker_compose_service__combined_services | d([])
+  loop: '{{ docker_compose_service__loop_services
             | selectattr("config_dir", "defined") | list }}'
   loop_control:
     loop_var: 'docker_compose_service__config_dir_service'
@@ -249,7 +266,7 @@
 - name: Pull Compose project images
   community.docker.docker_compose_v2_pull:
     project_src: '{{ item.compose_dir | d(docker_compose_service__data_path + "/" + item.name) }}'
-  loop: '{{ docker_compose_service__combined_services | d([]) }}'
+  loop: '{{ docker_compose_service__loop_services }}'
   loop_control:
     label: '{{ item.name }}'
   when:
@@ -268,7 +285,7 @@
                   if (item.name in (docker_compose_service__changed_services | d([])
                                     + docker_compose_service__restart_services | d([])))
                   else "auto" }}'
-  loop: '{{ docker_compose_service__combined_services | d([]) }}'
+  loop: '{{ docker_compose_service__loop_services }}'
   loop_control:
     label: '{{ item.name }}'
   when: item.state | d('present') != 'ignore'

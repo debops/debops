@@ -521,6 +521,15 @@ General
   previously unconditional and required the group to exist, which
   aborted the role on hosts without a :ref:`debops.pki` deployment.
 
+:ref:`debops.docker_compose_service` role
+'''''''''''''''''''''''''''''''''''''''''
+
+- The role no longer reveals the ``env`` values, the inline Compose files and
+  the inline contents of the configuration files in the Ansible output when
+  a task fails or when the verbose mode is enabled. If a failed run of the role
+  was stored or shared, for example in a CI log, consider changing the
+  passwords used by the affected services.
+
 :ref:`debops.docker_service` role
 ''''''''''''''''''''''''''''''''''
 

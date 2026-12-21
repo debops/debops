@@ -89,6 +89,17 @@ docker_compose_service__combined_services: '{{ docker_compose_service__default_s
                                                + docker_compose_service__services
                                                + docker_compose_service__group_services
                                                + docker_compose_service__host_services }}'
+
+                                                                   # ]]]
+# .. envvar:: docker_compose_service__loop_services [[[
+#
+# The combined list of services limited to the parameters which are safe to
+# display. Role tasks loop over this list, because Ansible prints the whole loop
+# item when a task fails or in the verbose mode. Environment variables and inline
+# file contents, which often contain passwords, are not included.
+docker_compose_service__loop_services: '{{ lookup("template",
+                                           "lookup/docker_compose_service__loop_services.j2")
+                                           | from_json }}'
                                                                    # ]]]
                                                                    # ]]]
 # Configuration for other Ansible roles [[[

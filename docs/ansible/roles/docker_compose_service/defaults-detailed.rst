@@ -169,6 +169,11 @@ parameters:
   ``lookup("password", secret + "/docker_compose_service/<name>/...")``
   pattern. Mutually exclusive with ``env_file_src``.
 
+  The values are not displayed in the Ansible output. The same applies to
+  ``compose_content`` and to the ``content`` of the ``config_files`` entries,
+  except when Ansible is executed with the ``--diff`` option, which shows the
+  changes in these files.
+
 ``env_file_src``
   Optional, string. Path to a Jinja2 template for the ``.env`` file,
   relative to the Ansible ``templates/`` search path. Use this instead of
