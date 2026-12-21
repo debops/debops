@@ -690,6 +690,13 @@ General
   security policy files on the host and manages the one which matches the
   detected Java version.
 
+:ref:`debops.kmod` role
+'''''''''''''''''''''''
+
+- The role does not render the internal ``first_index`` and
+  ``anchor_to`` keys of the ``parse_kv_items`` filter as module options
+  in the :file:`/etc/modprobe.d/` configuration files.
+
 :ref:`debops.mariadb` role
 ''''''''''''''''''''''''''
 
@@ -856,9 +863,9 @@ debops.phpmyadmin role
   defined in the instance variables are included in the generated
   configuration.
 
-- The role no longer generates invalid 'sentinel first_index ...'
-  configuration entries from the internal metadata of the monitored
-  master definitions.
+- The role no longer generates invalid 'sentinel first_index ...' and
+  'sentinel anchor_to ...' configuration entries from the item metadata
+  of the monitored master definitions.
 
 :ref:`debops.roundcube` role
 ''''''''''''''''''''''''''''

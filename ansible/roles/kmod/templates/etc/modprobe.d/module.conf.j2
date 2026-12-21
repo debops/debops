@@ -54,7 +54,9 @@
 {%       endif %}
 {%     else %}
 {%       for key, value in element.items() %}
+{%         if key not in [ 'first_index', 'anchor_to' ] %}
 {{ 'options {} {}={}'.format(module.name, key, print_value(value)) -}}
+{%         endif %}
 {%       endfor %}
 {%     endif %}
 {%   endfor %}
