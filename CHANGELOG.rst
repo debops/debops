@@ -690,6 +690,13 @@ General
   security policy files on the host and manages the one which matches the
   detected Java version.
 
+:ref:`debops.kmod` role
+'''''''''''''''''''''''
+
+- The role does not render the internal ``first_index`` and
+  ``anchor_to`` keys of the ``parse_kv_items`` filter as module options
+  in the :file:`/etc/modprobe.d/` configuration files.
+
 :ref:`debops.mariadb` role
 ''''''''''''''''''''''''''
 
