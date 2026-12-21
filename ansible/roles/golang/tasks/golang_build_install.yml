@@ -23,15 +23,15 @@
   register: golang__register_install_apt_packages
   until: golang__register_install_apt_packages is succeeded
   when: (not (build.upstream | d()) | bool and
+         build.upstream_type | d('apt') == 'apt' and
          (build.apt_packages is defined and
           ((([build.apt_packages] if (build.apt_packages is string) else build.apt_packages)
             | intersect(golang__register_build_apt_packages.stdout_lines)) is truthy)))
 
 - name: Prepare Go UNIX environment
-  when: ((build.git is defined and build.git is truthy) or (build.url is defined and build.url is truthy) and ((build.upstream | d()) | bool or
-         (build.apt_packages is undefined or
-          (not (([build.apt_packages] if (build.apt_packages is string) else build.apt_packages)
-                | intersect(golang__register_build_apt_packages.stdout_lines))))))
+  when: (((build.git is defined and build.git is truthy) or
+          (build.url is defined and build.url is truthy)) and
+         build.upstream_type | d('git') != 'apt')
   block:
 
     - name: Ensure that the UNIX group for Go environment exists
@@ -56,16 +56,12 @@
     state: 'present'
   register: golang__register_install_apt_required_packages
   until: golang__register_install_apt_required_packages is succeeded
-  when: (build.url is defined and build.url is truthy and build.upstream_type | d('git') == 'url' and (((build.upstream | d()) | bool or
-         (build.apt_packages is undefined or
-          (not (([build.apt_packages] if (build.apt_packages is string) else build.apt_packages)
-                | intersect(golang__register_build_apt_packages.stdout_lines)))))))
+  when: (build.url is defined and build.url is truthy and
+         build.upstream_type | d('git') == 'url')
 
 - name: Download Go binaries directly
-  when: (build.url is defined and build.url is truthy and build.upstream_type | d('git') == 'url' and ((build.upstream | d()) | bool or
-         (build.apt_packages is undefined or
-          (not (([build.apt_packages] if (build.apt_packages is string) else build.apt_packages)
-                | intersect(golang__register_build_apt_packages.stdout_lines))))))
+  when: (build.url is defined and build.url is truthy and
+         build.upstream_type | d('git') == 'url')
   become: True
   become_user: '{{ golang__user }}'
   block:
@@ -132,10 +128,8 @@
   loop: '{{ build.url_binaries | d([]) }}'
   loop_control:
     loop_var: 'binary_item'
-  when: (build.url_binaries is defined and build.url_binaries is truthy and build.upstream_type | d('git') == 'url' and ((build.upstream | d()) | bool or
-         (build.apt_packages is undefined or
-          (not (([build.apt_packages] if (build.apt_packages is string) else build.apt_packages)
-                | intersect(golang__register_build_apt_packages.stdout_lines))))))
+  when: (build.url_binaries is defined and build.url_binaries is truthy and
+         build.upstream_type | d('git') == 'url')
 
 - name: Install dev packages for {{ build.name }}
   ansible.builtin.package:
@@ -143,16 +137,12 @@
     state: 'present'
   register: golang__register_install_apt_dev_packages
   until: golang__register_install_apt_dev_packages is succeeded
-  when: (build.git is defined and build.git is truthy and build.upstream_type | d('git') == 'git' and (((build.upstream | d()) | bool or
-         (build.apt_packages is undefined or
-          (not (([build.apt_packages] if (build.apt_packages is string) else build.apt_packages)
-                | intersect(golang__register_build_apt_packages.stdout_lines)))))))
+  when: (build.git is defined and build.git is truthy and
+         build.upstream_type | d('git') == 'git')
 
 - name: Build Go applications from source
-  when: (build.git is defined and build.git is truthy and build.upstream_type | d('git') == 'git' and (((build.upstream | d()) | bool or
-         (build.apt_packages is undefined or
-          (not (([build.apt_packages] if (build.apt_packages is string) else build.apt_packages)
-                | intersect(golang__register_build_apt_packages.stdout_lines)))))))
+  when: (build.git is defined and build.git is truthy and
+         build.upstream_type | d('git') == 'git')
   become: True
   become_user: '{{ golang__user }}'
   block:
@@ -169,6 +159,15 @@
         loop_var: 'git_item'
       register: golang__register_build_source
 
+    - name: Check for the built binaries for {{ build.name }}
+      ansible.builtin.stat:
+        path: '{{ golang__gosrc + "/" + binary_item.src }}'
+      loop: '{{ build.git_binaries | d([]) }}'
+      loop_control:
+        loop_var: 'binary_item'
+      register: golang__register_build_stat
+      changed_when: False
+
     - name: Build binaries for {{ build.name }}
       environment:
         GOPATH: '{{ golang__env_gopath }}'
@@ -183,7 +182,10 @@
       loop_control:
         loop_var: 'git_item'
       when: git_item.build_script is defined and git_item.build_script is truthy and
-            golang__register_build_source is changed
+            (golang__register_build_source is changed or
+             (golang__register_build_stat.results
+              | map(attribute='stat.exists') | select('equalto', False) | list
+              | length > 0))
       register: golang__register_build
       changed_when: golang__register_build.changed | bool
 
@@ -204,10 +206,8 @@
   loop: '{{ build.git_binaries | d([]) }}'
   loop_control:
     loop_var: 'binary_item'
-  when: (build.git_binaries is defined and build.git_binaries is truthy and build.upstream_type | d('git') == 'git' and ((build.upstream | d()) | bool or
-         (build.apt_packages is undefined or
-          (not (([build.apt_packages] if (build.apt_packages is string) else build.apt_packages)
-                | intersect(golang__register_build_apt_packages.stdout_lines))))))
+  when: (build.git_binaries is defined and build.git_binaries is truthy and
+         build.upstream_type | d('git') == 'git')
 
 - name: Create the initial Go binaries database file
   ansible.builtin.copy:

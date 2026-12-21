@@ -459,6 +459,26 @@ icinga__director_deploy_api_password: '{{ lookup("password", secret + "/icinga_w
 # DebOps PKI support [[[
 # ----------------------
 
+# .. envvar:: icinga__cert_cn [[[
+#
+# The Common Name of the Icinga 2 node certificate, used for the node
+# certificate generation and as the local endpoint identity in the
+# generated zone configuration. The node FQDN is used by default.
+# Hosts with a domain name longer than 64 characters need to override
+# this variable: the ``icinga2 pki sign-csr`` command of Icinga 2 2.14
+# aborts on longer certificate subjects.
+icinga__cert_cn: '{{ ansible_fqdn }}'
+
+                                                                   # ]]]
+# .. envvar:: icinga__cert_path [[[
+#
+# The directory where the Icinga 2 node TLS certificates are stored. This
+# matches the ``CertPath`` constant of the ``icinga2`` package; the
+# certificate authority is created in the ``/var/lib/icinga2/ca``
+# directory by default and its public certificate is copied here.
+icinga__cert_path: '/var/lib/icinga2/certs'
+
+                                                                   # ]]]
 # .. envvar:: icinga__pki_enabled [[[
 #
 # Enable or disable support for DebOps PKI. If disabled, Icinga will be
@@ -655,12 +675,12 @@ icinga__default_configuration:
 
       - name: 'object_node'
         value: |
-          object Endpoint NodeName {
-            host = NodeName
+          object Endpoint "{{ icinga__cert_cn }}" {
+            host = "{{ icinga__cert_cn }}"
           }
 
           object Zone ZoneName {
-            endpoints = [ NodeName ]
+            endpoints = [ "{{ icinga__cert_cn }}" ]
           {% if (icinga__director_enabled | bool and icinga__node_type != 'master') %}
             parent = "master"
           {% endif %}

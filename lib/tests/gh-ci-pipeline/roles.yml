@@ -137,16 +137,35 @@
     curl -fsS http://127.0.0.1:9100/metrics | grep -q '^node_exporter_build_info'
 
 - name: 'mariadb_server'
+  # The runner images ship MySQL and PostgreSQL packages with the database
+  # services disabled. Remove them so that the server role rebuilds the
+  # database from scratch instead of adapting to the preinstalled one.
+  pre_script: |
+    sudo systemctl stop mysql postgresql 2>/dev/null || true
+    sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
+         'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
+    sudo apt-get autoremove -y 2>/dev/null || true
+    sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
   playbook: 'service/mariadb_server'
   groups: [ 'debops_service_mariadb_server' ]
   idempotency: 'advisory'
   schedule: 'wednesday'
+  post_script: |
+    sudo mariadb --socket /run/mysqld/mysqld.sock -e 'SELECT VERSION();'
 
 - name: 'postgresql_server'
+  pre_script: |
+    sudo systemctl stop mysql postgresql 2>/dev/null || true
+    sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
+         'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
+    sudo apt-get autoremove -y 2>/dev/null || true
+    sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
   playbook: 'service/postgresql_server'
   groups: [ 'debops_service_postgresql_server' ]
   idempotency: 'advisory'
   schedule: 'thursday'
+  post_script: |
+    sudo -u postgres psql -Atc 'SELECT version();'
 
 - name: 'python'
   playbook: 'service/python'
@@ -394,6 +413,8 @@
   playbook: 'service/yadm'
   idempotency: 'advisory'
   schedule: 'wednesday'
+  post_script: |
+    yadm --version
 
 - name: 'apt_install'
   playbook: 'service/apt_install'
@@ -492,12 +513,16 @@
   groups: [ 'debops_service_java' ]
   idempotency: 'advisory'
   schedule: 'tuesday'
+  post_script: |
+    java -version 2>&1 | grep -q version
 
 - name: 'golang'
   playbook: 'service/golang'
   groups: [ 'debops_service_golang' ]
   idempotency: 'advisory'
   schedule: 'wednesday'
+  post_script: |
+    dpkg -l golang-go 2>/dev/null | grep -q '^ii'
 
 - name: 'ruby'
   playbook: 'service/ruby'
@@ -510,12 +535,16 @@
   groups: [ 'debops_service_cran' ]
   idempotency: 'advisory'
   schedule: 'friday'
+  post_script: |
+    R --version > /dev/null
 
 - name: 'nodejs'
   playbook: 'service/nodejs'
   groups: [ 'debops_service_nodejs' ]
   idempotency: 'advisory'
   schedule: 'saturday'
+  post_script: |
+    node --version
 
 - name: 'php'
   playbook: 'service/php'
@@ -644,6 +673,8 @@
   groups: [ 'debops_service_postconf' ]
   idempotency: 'advisory'
   schedule: 'tuesday'
+  post_script: |
+    postconf mail_version
 
 - name: 'postfix'
   playbook: 'service/postfix'
@@ -766,3 +797,503 @@
   schedule: 'wednesday'
   excluded: True
   reason: 'Requires a GSM modem device to send SMS messages'
+
+# Batch 3: database and application stack service roles.
+- name: 'redis_server'
+  playbook: 'service/redis_server'
+  groups: [ 'debops_service_redis_server' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+  post_script: |
+    redis-cli --no-auth-warning -a "$(sudo redis-password)" ping | grep -q PONG
+
+- name: 'redis_sentinel'
+  playbook: 'service/redis_sentinel'
+  groups: [ 'debops_service_redis_sentinel' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  post_script: |
+    redis-cli -p 26379 ping | grep -q PONG
+
+- name: 'memcached'
+  playbook: 'service/memcached'
+  groups: [ 'debops_service_memcached' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  post_script: |
+    systemctl is-active memcached.service
+    timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/11211'
+
+- name: 'influxdb'
+  # The 'influxdb' role configures the client bridge against the local
+  # InfluxDB server; deploy the server first.
+  playbook: [ 'service/influxdb_server', 'service/influxdb' ]
+  groups: [ 'debops_service_influxdb_server', 'debops_service_influxdb' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  post_script: |
+    curl --fail --silent http://127.0.0.1:8086/health | grep -q '"status":"pass"'
+
+- name: 'influxdb2'
+  playbook: 'service/influxdb2'
+  groups: [ 'debops_service_influxdb2' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+  post_script: |
+    curl --fail --silent http://127.0.0.1:8086/health | grep -q '"status":"pass"'
+
+- name: 'influxdb_server'
+  playbook: 'service/influxdb_server'
+  groups: [ 'debops_service_influxdb_server' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+  post_script: |
+    curl --fail --silent http://127.0.0.1:8086/health | grep -q '"status":"pass"'
+
+- name: 'elasticsearch'
+  playbook:
+    - 'service/elastic_co'
+    - 'service/elasticsearch'
+  groups: [ 'debops_service_elasticsearch', 'debops_service_elastic_co' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+  # The extrepo role enables the Elastic APT repository only on Debian
+  # hosts; the CI runners run Ubuntu, so the repository is provided by
+  # the 'elastic_co' playbook and the extrepo sources are disabled
+  # through the inventory.
+  inventoryspec:
+    files:
+      group_vars/all/elasticsearch_extrepo.yml: |
+        ---
+        elasticsearch__extrepo__dependent_sources: []
+        java__extrepo__dependent_sources: []
+  post_script: |
+    curl --fail --silent http://127.0.0.1:9200/ | grep -q '"cluster_name"'
+
+- name: 'opensearch'
+  playbook: 'service/opensearch'
+  groups: [ 'debops_service_opensearch' ]
+  idempotency: 'strict'
+  schedule: 'monday'
+  post_script: |
+    timeout 120 bash -c 'until curl -fs http://127.0.0.1:9200/ 2>/dev/null | grep -q cluster_name; do sleep 2; done'
+
+- name: 'kibana'
+  playbook:
+    - 'service/elastic_co'
+    - 'service/kibana'
+  groups: [ 'debops_service_kibana', 'debops_service_elastic_co' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  inventoryspec:
+    files:
+      group_vars/all/kibana_extrepo.yml: |
+        ---
+        kibana__extrepo__dependent_sources: []
+  post_script: |
+    systemctl is-active kibana
+
+- name: 'postgresql'
+  # The client role is tested against the local database server deployed
+  # by the first playbook; the environment is cleaned up first for the
+  # same reason as the 'postgresql_server' entry.
+  pre_script: |
+    sudo systemctl stop mysql postgresql 2>/dev/null || true
+    sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
+         'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
+    sudo apt-get autoremove -y 2>/dev/null || true
+    sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
+  playbook:
+    - 'service/postgresql_server'
+    - 'service/postgresql'
+  groups: [ 'debops_service_postgresql', 'debops_service_postgresql_server' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+
+- name: 'mariadb'
+  pre_script: |
+    sudo systemctl stop mysql postgresql 2>/dev/null || true
+    sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
+         'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
+    sudo apt-get autoremove -y 2>/dev/null || true
+    sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
+  playbook:
+    - 'service/mariadb_server'
+    - 'service/mariadb'
+  groups: [ 'debops_service_mariadb', 'debops_service_mariadb_server' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+
+- name: 'rabbitmq_server'
+  # The RabbitMQ TLS configuration section is rendered when the PKI
+  # support is deployed; deploy it to exercise the TLS configuration
+  # path of the role.
+  playbook: [ 'service/pki', 'service/rabbitmq_server' ]
+  groups: [ 'debops_service_pki', 'debops_service_rabbitmq_server' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+  # The RabbitMQ broker state on failure: the health checks and the
+  # service journal pinpoint the boot and authentication issues.
+  diagnostics: |
+    systemctl status rabbitmq-server --no-pager || true
+    journalctl -u rabbitmq-server --no-pager | tail -60 || true
+    rabbitmqctl status 2>&1 | tail -30 || true
+    rabbitmq-diagnostics -q check_running || true
+    rabbitmq-diagnostics -q ping || true
+  # The DNS domain of the hosted runners is unusually long; use a short
+  # domain for the PKI realm and the certificate requests.
+  inventoryspec:
+    files:
+      group_vars/all/pki_domains.yml: |
+        ---
+        pki_ca_domain: 'example.org'
+        pki_default_domain: 'example.org'
+
+- name: 'rabbitmq_management'
+  playbook: [ 'service/pki', 'service/rabbitmq_management' ]
+  groups: [ 'debops_service_pki', 'debops_service_rabbitmq_management' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+  diagnostics: |
+    systemctl status rabbitmq-server --no-pager || true
+    journalctl -u rabbitmq-server --no-pager | tail -60 || true
+    rabbitmqctl status 2>&1 | tail -30 || true
+    rabbitmq-diagnostics -q check_running || true
+    rabbitmq-diagnostics -q ping || true
+  inventoryspec:
+    files:
+      group_vars/all/pki_domains.yml: |
+        ---
+        pki_ca_domain: 'example.org'
+        pki_default_domain: 'example.org'
+
+- name: 'slapd'
+  playbook: 'service/slapd'
+  groups: [ 'debops_service_slapd' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+  post_script: |
+    ldapsearch -x -H ldap://localhost/ -b '' -s base -LLL > /dev/null
+
+- name: 'dokuwiki'
+  playbook: 'service/dokuwiki'
+  groups: [ 'debops_service_dokuwiki' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+
+- name: 'etherpad'
+  playbook: 'service/etherpad'
+  groups: [ 'debops_service_etherpad' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  excluded: True
+  reason: |
+    The role pins the 2018-era Etherpad releases whose dependency tree
+    is not compatible with the npm version bundled with Node.js 18 on
+    Debian trixie and Ubuntu noble: 'npm ls' reports the application
+    self-link as extraneous and the server aborts during the plugin
+    enumeration. The role needs a migration to the current Etherpad
+    releases (1.9+, pnpm-based); re-enable the entry after the
+    migration.
+
+- name: 'etesync'
+  playbook: 'service/etesync'
+  groups: [ 'debops_service_etesync' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  excluded: True
+  reason: |
+    The upstream 'etesync/server' repository is now the Etebase server -
+    the EteSync 2.0 server, renamed and rewritten in late 2020 - and the
+    role pins a 2020-era revision whose Django version does not work on
+    Python 3.12. The role needs a migration to the current upstream;
+    re-enable the entry after the migration.
+
+- name: 'miniflux'
+  pre_script: |
+    sudo systemctl stop mysql postgresql 2>/dev/null || true
+    sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
+         'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
+    sudo apt-get autoremove -y 2>/dev/null || true
+    sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
+  # The PostgreSQL server enables TLS when the PKI support is deployed;
+  # without it the Go PostgreSQL driver defaults to 'sslmode=require'
+  # and the application cannot connect.
+  playbook:
+    - 'service/pki'
+    - 'service/postgresql_server'
+    - 'service/miniflux'
+  groups: [ 'debops_service_miniflux', 'debops_service_pki',
+            'debops_service_postgresql_server' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  # The DNS domain of the hosted runners is unusually long; use a short
+  # domain for the PKI realm and the certificate requests.
+  inventoryspec:
+    files:
+      group_vars/all/pki_domains.yml: |
+        ---
+        pki_ca_domain: 'example.org'
+        pki_default_domain: 'example.org'
+  post_script: |
+    curl --fail --silent http://127.0.0.1:3366/healthcheck
+
+- name: 'netbox'
+  pre_script: |
+    sudo systemctl stop mysql postgresql 2>/dev/null || true
+    sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
+         'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
+    sudo apt-get autoremove -y 2>/dev/null || true
+    sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
+  playbook:
+    - 'service/redis_server'
+    - 'service/postgresql_server'
+    - 'service/netbox'
+  groups: [ 'debops_service_netbox', 'debops_service_redis_server', 'debops_service_postgresql_server' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+
+- name: 'phpipam'
+  pre_script: |
+    sudo systemctl stop mysql postgresql 2>/dev/null || true
+    sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
+         'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
+    sudo apt-get autoremove -y 2>/dev/null || true
+    sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
+  playbook:
+    - 'service/mariadb_server'
+    - 'service/phpipam'
+  groups: [ 'debops_service_phpipam', 'debops_service_mariadb_server' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+
+- name: 'phpmyadmin'
+  # The phpMyAdmin role requires a MariaDB server on the host; deploy it
+  # in the same entry. The host joins both service groups so that both
+  # playbook plays target it.
+  playbook: 'service/mariadb_server service/phpmyadmin'
+  groups: [ 'debops_service_mariadb_server', 'debops_service_phpmyadmin' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+
+- name: 'roundcube'
+  playbook: 'service/roundcube'
+  groups: [ 'debops_service_roundcube' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+
+- name: 'gunicorn'
+  playbook: 'service/gunicorn'
+  groups: [ 'debops_service_gunicorn' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+
+- name: 'fcgiwrap'
+  playbook: 'service/fcgiwrap'
+  groups: [ 'debops_service_fcgiwrap' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+
+- name: 'minidlna'
+  playbook: 'service/minidlna'
+  groups: [ 'debops_service_minidlna' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+
+- name: 'tinyproxy'
+  playbook: 'service/tinyproxy'
+  groups: [ 'debops_service_tinyproxy' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+
+- name: 'fail2ban'
+  playbook: 'service/fail2ban'
+  groups: [ 'debops_service_fail2ban' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+  post_script: |
+    sudo fail2ban-client ping
+
+- name: 'snmpd'
+  playbook: 'service/snmpd'
+  groups: [ 'debops_service_snmpd' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+
+- name: 'prosody'
+  playbook: 'service/prosody'
+  groups: [ 'debops_service_prosody' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+  post_script: |
+    systemctl is-active prosody
+
+- name: 'imapproxy'
+  # The IMAP proxy resolves its upstream IMAP server at startup and
+  # aborts when the hostname does not resolve; deploy the PKI support
+  # and the Dovecot server in the same entry as the local upstream.
+  # Without a PKI deployment Dovecot listens on the loopback interfaces
+  # only and the proxy cannot reach it over the host's domain name.
+  playbook: 'service/pki service/dovecot service/imapproxy'
+  groups: [ 'debops_service_pki', 'debops_service_dovecot',
+            'debops_service_imapproxy' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  # The DNS domain of the hosted runners is unusually long; use a short
+  # domain for the PKI realm and the certificate requests.
+  inventoryspec:
+    files:
+      group_vars/all/pki_domains.yml: |
+        ---
+        pki_ca_domain: 'example.org'
+        pki_default_domain: 'example.org'
+  post_script: |
+    systemctl is-active imapproxy
+
+- name: 'sks'
+  playbook: 'service/sks'
+  groups: [ 'debops_service_sks' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+
+- name: 'tftpd'
+  playbook: 'service/tftpd'
+  groups: [ 'debops_service_tftpd' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  post_script: |
+    systemctl is-active tftpd-hpa
+
+- name: 'rsyslog'
+  playbook: 'service/rsyslog'
+  idempotency: 'advisory'
+  schedule: 'friday'
+  post_script: |
+    systemctl is-active rsyslog
+
+- name: 'salt'
+  playbook: 'service/salt'
+  groups: [ 'debops_service_salt' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+  # The Salt Project APT repository moved to the Broadcom artifactory and
+  # the distribution archives no longer ship the packages; install from
+  # the upstream repository.
+  inventoryspec:
+    files:
+      group_vars/all/salt_upstream.yml: |
+        ---
+        salt__upstream: True
+  post_script: |
+    systemctl is-active salt-master salt-minion
+
+- name: 'samba'
+  playbook: 'service/samba'
+  groups: [ 'debops_service_samba' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+  post_script: |
+    systemctl is-active smbd nmbd
+
+- name: 'freeradius'
+  playbook: 'service/freeradius'
+  groups: [ 'debops_service_freeradius' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+  post_script: |
+    systemctl is-active freeradius
+
+- name: 'wpcli'
+  playbook: 'service/wpcli'
+  groups: [ 'debops_service_wpcli' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+
+- name: 'pgbadger'
+  playbook: [ 'service/postgresql_server', 'service/pgbadger' ]
+  groups: [ 'debops_service_postgresql_server', 'debops_service_pgbadger' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  # The pgBadger log ingestion requires the PostgreSQL logs in the
+  # /var/log/postgresql/ directory; the switch configures the log
+  # destination and the pgBadger-friendly log_line_prefix. Without it
+  # the generated scripts parse only the cluster startup messages.
+  inventoryspec:
+    files:
+      group_vars/debops_service_postgresql_server/postgresql_server.yml: |
+        ---
+        postgresql_server__pgbadger_logs: True
+  post_script: |
+    sudo grep -q 'version=' /var/log/postgresql/*.log
+    sudo -u pgbadger run-parts /srv/www/pgbadger/scripts
+    sudo grep -q 'Parsed [1-9][0-9]* log entries' /srv/www/pgbadger/sites/*/public/local.html
+
+- name: 'reprepro'
+  playbook: 'service/reprepro'
+  groups: [ 'debops_service_reprepro' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  post_script: |
+    reprepro --version
+
+- name: 'mcli'
+  playbook: 'service/mcli'
+  groups: [ 'debops_service_mcli' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+  post_script: |
+    mcli --version
+
+- name: 'minio'
+  playbook: 'service/minio'
+  groups: [ 'debops_service_minio' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+  post_script: |
+    curl --fail --silent http://127.0.0.1:9000/minio/health/live
+
+- name: 'icinga'
+  playbook: 'service/icinga'
+  groups: [ 'debops_service_icinga' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+  # The hosted runners use long internal domain names (over 64
+  # characters) which the 'icinga2 pki sign-csr' command of Icinga 2
+  # 2.14 cannot handle; the node certificate falls back to the short
+  # hostname.
+  inventoryspec:
+    files:
+      group_vars/all/icinga_cert_cn.yml: |
+        ---
+        icinga__cert_cn: '{{ ansible_hostname }}'
+  post_script: |
+    icinga2 daemon -C
+    systemctl is-active icinga2
+
+- name: 'icinga_db'
+  pre_script: |
+    sudo systemctl stop mysql postgresql 2>/dev/null || true
+    sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
+         'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
+    sudo apt-get autoremove -y 2>/dev/null || true
+    sudo rm -rf /var/lib/mysql /var/lib/postgresql /etc/mysql
+  playbook:
+    - 'service/postgresql_server'
+    - 'service/icinga'
+    - 'service/icinga_db'
+  groups: [ 'debops_service_icinga_db', 'debops_service_postgresql_server',
+            'debops_service_icinga' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+  # The hosted runners use long internal domain names (over 64
+  # characters) which the 'icinga2 pki sign-csr' command of Icinga 2
+  # 2.14 cannot handle; the node certificate falls back to the short
+  # hostname.
+  inventoryspec:
+    files:
+      group_vars/all/icinga_cert_cn.yml: |
+        ---
+        icinga__cert_cn: '{{ ansible_hostname }}'
+
+  post_script: |
+    systemctl is-active icinga2 icingadb

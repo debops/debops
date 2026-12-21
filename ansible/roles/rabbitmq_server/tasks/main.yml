@@ -25,6 +25,21 @@
     system: True
     append: True
 
+# The Erlang runtime looks up the '.erlang' startup script in the
+# service account home directory and in the XDG configuration
+# directory of the invoking user at startup; when the lookup fails
+# with a permission error it prints an error report on standard output
+# which breaks the JSON parsers of the RabbitMQ Ansible modules. An
+# existing startup script stops the lookup before the failing path.
+- name: Deploy an empty Erlang startup script
+  ansible.builtin.copy:
+    content: |
+      %% DebOps: an empty Erlang startup script.
+    dest: '{{ rabbitmq_server__home + "/.erlang" }}'
+    owner: '{{ rabbitmq_server__user }}'
+    group: '{{ rabbitmq_server__group }}'
+    mode: '0644'
+
   # Without this, first Erlang cookie lookup on each host
   # returns different values.
 - name: Initialize Erlang cookie on the Ansible Controller
@@ -71,6 +86,15 @@
   register: rabbitmq_server__register_packages
   until: rabbitmq_server__register_packages is succeeded
 
+- name: Wait for the RabbitMQ server to start
+  ansible.builtin.command: rabbitmq-diagnostics -q check_running
+  register: rabbitmq_server__register_wait_start
+  retries: 30
+  delay: 2
+  until: rabbitmq_server__register_wait_start.rc == 0
+  changed_when: False
+  tags: [ 'role::rabbitmq_server:config' ]
+
 - name: Check if the dependent config file exists
   ansible.builtin.stat:
     path: '{{ secret + "/rabbitmq_server/dependent_config/" + inventory_hostname + "/config.json" }}'
@@ -114,6 +138,18 @@
 
 - name: Update Ansible facts if they were modified
   ansible.builtin.meta: 'flush_handlers'
+
+# The flush above restarts the RabbitMQ server when the configuration
+# was changed; the server management tasks below require a running
+# service.
+- name: Wait for the RabbitMQ server to restart
+  ansible.builtin.command: rabbitmq-diagnostics -q check_running
+  register: rabbitmq_server__register_wait_restart
+  retries: 60
+  delay: 2
+  until: rabbitmq_server__register_wait_restart.rc == 0
+  changed_when: False
+  tags: [ 'role::rabbitmq_server:config' ]
 
 - name: Generate RabbitMQ configuration
   ansible.builtin.template:

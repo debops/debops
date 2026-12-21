@@ -266,6 +266,42 @@ General
 Changed
 ~~~~~~~
 
+:ref:`debops.mcli` role
+'''''''''''''''''''''''
+
+- The role installs the MinIO Client from the cloned source repository
+  by default, for the same reasons as the :ref:`debops.minio` role. The
+  source is pinned by the commit identifier.
+
+:ref:`debops.miniflux` role
+'''''''''''''''''''''''''''
+
+- The role builds the Miniflux binary from the source repository by
+  default (the ``miniflux__upstream_type`` variable defaults to ``git``),
+  pinned by the commit identifier of the 2.3.6 release. The upstream
+  project does not sign its release tags, binaries or APT repository
+  metadata, so the authenticity of the pre-built artifacts cannot be
+  verified.
+
+- The role no longer configures the upstream APT repository. The
+  repository moved to ``https://repo.miniflux.app/apt/`` and does not
+  provide a signed ``Release`` file, so its contents cannot be verified;
+  the configuration deployed by the previous role releases pointed at
+  the retired ``apt.miniflux.app`` host. Hosts which want to install
+  Miniflux via APT configure the repository separately.
+
+:ref:`debops.minio` role
+''''''''''''''''''''''''
+
+- The role installs MinIO from the cloned source repository by default
+  (the ``minio__upstream_type`` variable defaults to ``git``), built by the
+  :ref:`debops.golang` role. The upstream download server removed the
+  release binaries and the checksum files, and the release tags are
+  unsigned, so the source is pinned by the commit identifier.
+  Deployments which used the ``url`` method need to switch to the
+  ``git`` method or specify the ``minio__upstream_url_release`` variable
+  explicitly.
+
 General
 '''''''
 
@@ -495,6 +531,13 @@ General
   :ref:`debops.telegraf` role. Such "unsafe" strings are now converted to
   plain strings before serialization.
 
+- The :ref:`debops.dokuwiki`, :ref:`debops.etherpad`, :ref:`debops.influxdb`,
+  :ref:`debops.mariadb`, :ref:`debops.pgbadger` and :ref:`debops.snmpd`
+  roles work again on ``ansible-core`` 2.19 or newer, which requires task
+  conditions to evaluate to boolean values. The affected conditions and
+  task keyword references evaluated to strings, lists or values of missing
+  variables instead, which aborted the roles.
+
 :ref:`debops.apache` role
 '''''''''''''''''''''''''
 
@@ -531,10 +574,36 @@ General
   ``2775`` mode of the :file:`/var/run/postgresql` directory mounted to
   reach the PostgreSQL socket.
 
+:ref:`debops.etherpad` role
+'''''''''''''''''''''''''''
+
+- The role installs Etherpad 1.8.18 by default on current distribution
+  releases, the last release compatible with the packaging of the role.
+  The newer Etherpad releases (1.9 and later) restructured the source
+  tree and moved to a different package manager. Migrating the role to
+  them is tracked separately.
+
 :ref:`debops.gitlab_runner` role
 ''''''''''''''''''''''''''''''''
 
 - Corrected options which configure Docker containers used by the runner.
+
+:ref:`debops.golang` role
+'''''''''''''''''''''''''
+
+- The role builds a Go application from source again when its
+  configuration specifies both the APT packages and the source
+  repository and the ``upstream_type`` parameter is not set to ``apt``.
+  Previously the presence of an installed or installable APT package
+  from the ``apt_packages`` list silently skipped the source build and
+  the preparation of the build environment, which prevented migrations
+  from package repositories retired by their upstreams.
+
+- The role rebuilds the application when the built binary is missing
+  from the source tree, for example after a failed build in a previous
+  run. Previously the build ran only after a changed source checkout,
+  which kept the application uninstallable until the source revision
+  changed.
 
 :ref:`debops.hashicorp` role
 ''''''''''''''''''''''''''''
@@ -543,6 +612,25 @@ General
   to evaluate to boolean values. The conditions of several tasks
   evaluated to an empty list when no HashiCorp applications were
   defined, which aborts the role on ``ansible-core`` 2.19 or newer.
+
+:ref:`debops.icinga` role
+'''''''''''''''''''''''''
+
+- The role creates the Icinga 2 node TLS certificates in the PKI-less
+  mode using the documented ``icinga2 pki`` command flow: the
+  certificate authority is created in :file:`/var/lib/icinga2/ca` and
+  the node certificate signed by it is stored in
+  :file:`/var/lib/icinga2/certs`. Previously the role relied on the
+  package installation to create the certificates, which does not
+  happen reliably, and the Icinga 2 configuration check failed on the
+  missing node certificate.
+
+- The role sets the 'installed' key of the :command:`icinga2` Ansible
+  local facts based on the ``dpkg-query`` status of the package instead
+  of the command lookup in the ``PATH``. The previous check reported
+  the Icinga 2 installation as absent when the fact script was
+  executed by an unprivileged user account, which skipped the
+  :ref:`debops.icinga_db` role configuration.
 
 :ref:`debops.icinga_db` role
 ''''''''''''''''''''''''''''
@@ -583,6 +671,15 @@ General
   class and other interfaces removed from Icinga Web 2.12, which broke the
   Director web interface with a fatal error.
 
+:ref:`debops.imapproxy` role
+''''''''''''''''''''''''''''
+
+- The ``protocol_log_filename`` option points at
+  ``/var/log/imapproxy_protocol.log`` (the upstream default) instead of
+  ``/dev/null``, which aborted the service in environments that cannot
+  change the ownership of device nodes. The log file is rotated through
+  the :ref:`debops.logrotate` role.
+
 :ref:`debops.java` role
 '''''''''''''''''''''''
 
@@ -603,6 +700,26 @@ General
   ``\1`` in its name instead of the parent directory of the
   credentials.
 
+:ref:`debops.miniflux` role
+'''''''''''''''''''''''''''
+
+- The ``git`` installation method works again: the configured source
+  repository URL pointed at a nonexistent repository, the binary path in
+  the built source tree did not match the upstream build output and the
+  default source version was several years out of date. The ``url``
+  installation method was unusable due to a malformed destination path;
+  it now also verifies the downloaded binary against the SHA256 checksum
+  published by the upstream alongside the release.
+
+- The role no longer pre-creates the ``hstore`` extension in the
+  application database. The Miniflux database migrations create and drop
+  the required extensions themselves, and extensions pre-created by the
+  :ref:`debops.postgresql` role are owned by the PostgreSQL admin
+  account, which aborts the migrations. Hosts with the pre-created
+  extension need to remove it before upgrading Miniflux, for example
+  with ``DROP EXTENSION hstore;`` executed by the PostgreSQL admin
+  account in the Miniflux database.
+
 :ref:`debops.nginx` role
 ''''''''''''''''''''''''
 
@@ -614,6 +731,41 @@ General
 - The proxy server template no longer passes custom ``proxy_headers`` text
   through the ``bool`` filter, which ansible-core 2.19 and later report as
   an invalid boolean value.
+
+- The role sets the ``server_names_hash_bucket_size`` directive to 128
+  bytes. The previous fixed 64 byte value was too small for hosts whose
+  nginx server names include long domain names, for example the random
+  internal hostnames of the hosted CI runners. Hosts with server names
+  longer than 126 characters need to override the
+  ``nginx_http_server_names_hash_bucket_size`` variable.
+
+:ref:`debops.pgbadger` role
+'''''''''''''''''''''''''''
+
+- The role does not gather facts from the PostgreSQL server hosts when
+  the configured Ansible inventory group is empty.
+
+- The pgBadger home directory is set to mode ``0751`` after the
+  account creation, which allows the webserver to traverse the home
+  directory to reach the webroot with the generated reports. The newer
+  distribution releases create service account home directories with
+  mode ``0700`` (the ``HOME_MODE`` setting in ``/etc/login.defs``),
+  which made the site return ``404`` responses.
+
+:ref:`debops.phpipam` role
+''''''''''''''''''''''''''
+
+- The phpIPAM scripts task installs the Python 3 MySQL database
+  bindings (``python3-mysqldb``) instead of the Python 2 package
+  name, which does not exist on the supported distribution releases.
+
+debops.phpmyadmin role
+''''''''''''''''''''''
+
+- The role works again on hosts without a deployed MariaDB server: the
+  control account password lookup accessed the MariaDB Ansible local
+  fact directly, which aborted the role when the fact was not present.
+  The fact path falls back to ``localhost`` now.
 
 :ref:`debops.postgresql` role
 '''''''''''''''''''''''''''''
@@ -648,6 +800,44 @@ General
   script removal task could never match, so the script rendered by an earlier
   run kept running daily backups for the cluster.
 
+:ref:`debops.rabbitmq_server` role
+''''''''''''''''''''''''''''''''''
+
+- The role permits the Erlang distribution traffic (TCP ports 4369 and
+  25672) from the local host in the firewall configuration. Without the
+  permit, the local :command:`rabbitmqctl` commands and the RabbitMQ
+  Ansible modules failed with 'Could not determine the version of the
+  RabbitMQ server' on hosts without a loopback hostname entry. Remote
+  cluster peers are configured through the
+  ``rabbitmq_server__cluster_allow`` variable as before.
+
+- The role waits for the RabbitMQ server to answer again after the
+  handler flush restarts it. The server management tasks previously
+  raced the restarting service and failed with 'Could not determine
+  the version of the RabbitMQ server' when the server did not answer
+  in time.
+
+- The role deploys an empty Erlang startup script into the service
+  account home directory. The Erlang runtime prints an error report on
+  standard output when the ``.erlang`` startup script lookup fails
+  with a permission error, for example when the XDG configuration
+  directory of the invoking user is not readable by the service
+  account. The error report prefixed the JSON output of the
+  ``rabbitmqctl`` commands and broke the version detection of the
+  RabbitMQ Ansible modules.
+
+- The TLS protocol versions of the RabbitMQ server configuration render
+  as a valid Erlang atom list again. The protocol version list was
+  stringified before the rendering, which produced an invalid
+  configuration file and prevented the server from starting on hosts
+  with the PKI deployment.
+
+- The role waits for the RabbitMQ server node to start before the
+  tasks that configure it over the Erlang distribution. Without the
+  wait, the first tasks that talk to the node could fail with 'Could
+  not determine the version of the RabbitMQ server' when the node was
+  still booting.
+
 :ref:`debops.rails_deploy` role
 '''''''''''''''''''''''''''''''
 
@@ -656,8 +846,33 @@ General
   the ``community.postgresql`` 5.0.0 release and broke the affected tasks at
   runtime.
 
+:ref:`debops.redis_sentinel` role
+'''''''''''''''''''''''''''''''''
+
+- The role enables the 'resolve-hostnames' Sentinel configuration
+  option by default. Redis 6.2 and newer refuse to start when a
+  monitored Redis master is defined by a hostname, for example
+  'localhost', unless the option is enabled. The option comments
+  defined in the instance variables are included in the generated
+  configuration.
+
+- The role no longer generates invalid 'sentinel first_index ...'
+  configuration entries from the internal metadata of the monitored
+  master definitions.
+
 :ref:`debops.roundcube` role
 ''''''''''''''''''''''''''''
+
+- The role deploys the Roundcube 1.6.10 release by default. The
+  dependency download endpoints of the previous releases were retired
+  by TinyCloud and served HTML error pages instead of the archive
+  files; the 1.6.10 release fetches the packages from the current
+  upstream endpoints.
+
+- The current Roundcube releases are signed by the key of the Roundcube
+  lead developer. The role verifies the release signatures with the new
+  key and keeps the previous release signing key for deployments of the
+  older releases.
 
 - The service playbook no longer passes the ``db`` parameter in the
   :envvar:`postgresql__dependent_roles` entry. The parameter was inert and
@@ -673,6 +888,18 @@ General
 
 - Fixed wrong ordering of the ``reprepro-incoming@.{path,service}`` systemd
   unit dependencies which caused stalled boot sequences.
+
+- The role does not add the ``sshusers`` UNIX group to the
+  :command:`reprepro` account when the :ref:`debops.system_groups` role
+  has not been executed on the host. The group membership was previously
+  unconditional and required the group to exist, which aborted the role
+  on hosts without a :ref:`debops.system_groups` deployment.
+
+- The rendered repository configuration files no longer include the
+  internal ``first_index`` and ``anchor_to`` keys of the
+  ``parse_kv_items`` filter as configuration headers, which made the
+  :command:`reprepro export` command fail with an 'Unknown header'
+  error.
 
 :ref:`debops.resolvconf` role
 '''''''''''''''''''''''''''''
@@ -694,6 +921,23 @@ General
   integration but did not create the controller-side directories,
   which aborted the playbook on hosts where Postfix was not configured
   beforehand.
+
+:ref:`debops.salt` role
+'''''''''''''''''''''''
+
+- The Salt Project APT repository moved to the Broadcom artifactory and
+  the repository signing key was rotated. The role configures the new
+  repository location and key; the previous repository server stopped
+  providing packages for the current OS releases.
+
+:ref:`debops.snmpd` role
+''''''''''''''''''''''''
+
+- The role uses the ``Debian-snmp`` UNIX account on all the supported
+  distribution releases. The previous distribution conditional selected
+  the ``snmp`` account name on Ubuntu releases, an account which the
+  current packages do not create, and the daemon aborted with a
+  'Bad user id: snmp' error.
 
 :ref:`debops.sshd` role
 '''''''''''''''''''''''
@@ -1241,6 +1485,18 @@ General
   before it's installed, breaking the first installation process. The role will
   check if the service is available before trying to stop it for the first
   time.
+
+- The role detects the installed OpenSearch version from the manifest file
+  correctly again. The version detection regex expected a three-part version
+  number at the end of the line, while the OpenSearch manifest file uses a
+  four-part version number, which prevented the local fact from being set and
+  broke the idempotency of the installation tasks.
+
+- The role installs the OpenSearch configuration files in
+  :file:`/etc/opensearch/` with the ownership of the service user. The
+  service needs to write its keystore into the configuration directory at
+  boot; the directory owned by 'root' broke the service start on a fresh
+  installation and made the second playbook run non-idempotent.
 
 - Fixed an issue with :file:`/etc/opensearch/` directory lacking the execution
   bit, which prevented access to the configuration by the service and broke

@@ -92,6 +92,29 @@
         (etherpad_register_directory is defined and not etherpad_register_directory.stat.exists | bool)
   tags: [ 'role::etherpad:source' ]
 
+- name: Resolve the Etherpad version commit
+  ansible.builtin.command: 'git rev-parse {{ etherpad_version }}^{commit}'
+  args:
+    chdir: '{{ etherpad_src_dir + "/" + etherpad_repository }}'
+  become: True
+  become_user: '{{ etherpad_user }}'
+  register: etherpad_register_version_commit
+  changed_when: False
+  check_mode: False
+  tags: [ 'role::etherpad:source' ]
+
+- name: Check the checked out Etherpad version
+  ansible.builtin.command: 'git rev-parse HEAD'
+  args:
+    chdir: '{{ etherpad_home + "/" + etherpad_repository }}'
+  become: True
+  become_user: '{{ etherpad_user }}'
+  register: etherpad_register_worktree_head
+  changed_when: False
+  failed_when: False
+  check_mode: False
+  tags: [ 'role::etherpad:source' ]
+
 - name: Checkout Etherpad
   ansible.builtin.command: 'git checkout --force {{ etherpad_version }}'  # noqa no-handler command-instead-of-module
   args:
@@ -102,9 +125,12 @@
   become_user: '{{ etherpad_user }}'
   register: etherpad_register_checkout
   notify: [ 'Restart etherpad-lite' ]
-  changed_when: etherpad_register_checkout.changed | bool
-  when: (etherpad_register_source is defined and etherpad_register_source is changed) or
-        (etherpad_register_directory is defined and not etherpad_register_directory.stat.exists | bool)
+  # The checkout runs on every role execution so that version changes of
+  # the 'etherpad_version' variable reach the deployed worktree. The
+  # 'changed' status compares the deployed worktree head with the commit
+  # of the requested version.
+  changed_when: (etherpad_register_worktree_head.stdout | d("")
+                 != etherpad_register_version_commit.stdout)
   tags: [ 'role::etherpad:source' ]
 
 ## Not used anywhere but it should stay for now: See https://github.com/debops/ansible-etherpad/pull/13
@@ -112,7 +138,7 @@
   ansible.builtin.set_fact:
     etherpad_session_key: '{{ lookup("password", secret + "/credentials/" + ansible_fqdn
                               + "/etherpad/session_key chars=ascii_letters,numbers,digits,hexdigits length=30") }}'
-  when: secret is defined and secret
+  when: secret is defined and secret | length > 0
 
 - name: Generate Etherpad configuration
   ansible.builtin.template:
@@ -132,14 +158,38 @@
     group: 'adm'
     mode: '0755'
 
+- name: Check the Etherpad dependencies state
+  ansible.builtin.stat:
+    path: '{{ etherpad_home + "/" + etherpad_repository
+              + "/node_modules/.debops-deps-installed" }}'
+  register: etherpad_register_dependencies
+  check_mode: False
+
 - name: Install Etherpad dependencies
   ansible.builtin.command: 'bin/installDeps.sh'  # noqa no-handler
   args:
     chdir: '{{ etherpad_home + "/" + etherpad_repository }}'
-    creates: '{{ etherpad_home }}/.node-gyp'
   become: True
   become_user: '{{ etherpad_user }}'
-  when: etherpad_register_checkout is changed
+  register: etherpad_register_install_deps
+  changed_when: True
+  notify: [ 'Restart etherpad-lite' ]
+  # The 'node_modules' directory can be recreated by the plugin
+  # management tasks with the plugin packages only. The marker file
+  # written after the full dependency installation tracks the state of
+  # the complete dependency tree.
+  when: (etherpad_register_checkout is changed or
+         not etherpad_register_dependencies.stat.exists | bool)
+
+- name: Mark the installed Etherpad dependencies
+  ansible.builtin.copy:  # noqa no-handler
+    content: "{{ etherpad_register_version_commit.stdout + '\n' }}"
+    dest: '{{ etherpad_home + "/" + etherpad_repository
+              + "/node_modules/.debops-deps-installed" }}'
+    owner: '{{ etherpad_user }}'
+    group: '{{ etherpad_group }}'
+    mode: '0644'
+  when: etherpad_register_install_deps is changed
 
 - name: Manage Etherpad plugins
   community.general.npm:
@@ -188,13 +238,28 @@
 - name: Reload systemd daemons
   ansible.builtin.meta: 'flush_handlers'
 
+- name: Check the etherpad-lite service state
+  ansible.builtin.command: 'systemctl is-active etherpad-lite'  # noqa command-instead-of-module
+  register: etherpad__register_service_active
+  changed_when: False
+  failed_when: False
+  check_mode: False
+
+- name: Reset the etherpad-lite service failure state
+  ansible.builtin.command: 'systemctl reset-failed etherpad-lite'  # noqa no-handler command-instead-of-module
+  changed_when: True
+  when: (etherpad__register_sysvinit is changed or
+         etherpad__register_systemd is changed or
+         etherpad__register_service_active.rc != 0)
+
 - name: Ensure that etherpad-lite is started
   ansible.builtin.service:  # noqa no-handler
     name: 'etherpad-lite'
     state: 'started'
     enabled: True
   when: (etherpad__register_sysvinit is changed or
-         etherpad__register_systemd is changed)
+         etherpad__register_systemd is changed or
+         etherpad__register_service_active.rc != 0)
 
 - name: Wait for the API key file generation
   ansible.builtin.wait_for:

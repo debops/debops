@@ -20,6 +20,46 @@
   register: icinga__register_packages
   until: icinga__register_packages is succeeded
 
+- name: Create the Icinga 2 certificate directory
+  ansible.builtin.file:
+    path: '{{ icinga__cert_path }}'
+    state: 'directory'
+    owner: '{{ icinga__user }}'
+    group: '{{ icinga__group }}'
+    mode: '0755'
+  when: not icinga__pki_enabled | bool
+
+- name: Create the Icinga 2 certificate authority
+  ansible.builtin.command:
+    cmd: icinga2 pki new-ca
+    creates: '/var/lib/icinga2/ca/ca.crt'
+  when: not icinga__pki_enabled | bool
+
+- name: Create the Icinga 2 node certificate signing request
+  ansible.builtin.command:
+    cmd: 'icinga2 pki new-cert --cn {{ icinga__cert_cn }}
+          --key {{ icinga__cert_path }}/{{ ansible_fqdn }}.key
+          --csr {{ icinga__cert_path }}/{{ ansible_fqdn }}.csr'
+    creates: '{{ icinga__cert_path }}/{{ ansible_fqdn }}.csr'
+  when: not icinga__pki_enabled | bool
+
+- name: Sign the Icinga 2 node certificate with the local CA
+  ansible.builtin.command:
+    cmd: 'icinga2 pki sign-csr --csr {{ icinga__cert_path }}/{{ ansible_fqdn }}.csr
+          --cert {{ icinga__cert_path }}/{{ ansible_fqdn }}.crt'
+    creates: '{{ icinga__cert_path }}/{{ ansible_fqdn }}.crt'
+  when: not icinga__pki_enabled | bool
+
+- name: Copy the CA certificate to the Icinga 2 certificate directory
+  ansible.builtin.copy:
+    remote_src: True
+    src: '/var/lib/icinga2/ca/ca.crt'
+    dest: '{{ icinga__cert_path }}/ca.crt'
+    owner: '{{ icinga__user }}'
+    group: '{{ icinga__group }}'
+    mode: '0644'
+  when: not icinga__pki_enabled | bool
+
 - name: Add Icinga user to system UNIX groups
   ansible.builtin.user:
     name: '{{ icinga__user }}'

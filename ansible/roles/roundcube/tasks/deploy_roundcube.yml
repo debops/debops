@@ -108,9 +108,23 @@
   tags: [ 'skip::roundcube:plugins' ]
 
 - name: Install Javascript packages
-  ansible.builtin.command: bin/install-jsdeps.sh
+  ansible.builtin.shell: |
+    rc=1
+    for attempt in 1 2 3; do
+      if bin/install-jsdeps.sh; then
+        rc=0
+        break
+      fi
+      # The upstream download servers intermittently serve HTML error
+      # pages instead of the archive files; remove the cached archives
+      # to force a fresh download on the next attempt.
+      rm -f temp/js_cache/*.zip
+      [ "${attempt}" != "3" ] && sleep 5
+    done
+    exit "${rc}"
   args:
     chdir: '{{ roundcube__git_dest }}'
+    executable: '/bin/bash'
   become: True
   become_user: '{{ roundcube__user }}'
   # The script does not have any useful status output

@@ -76,10 +76,12 @@ minio__upstream_gpg_key: '4405 F3F0 DDBA 1B9E 68A3  1D25 12C7 4390 F9AA C728'
 # .. envvar:: minio__upstream_type [[[
 #
 # Specify the method which should be used to install MinIO binary. Either
-# ``url`` to download the configured binary directly and virify it using the
-# specified GPG key, or ``git`` to clone the MinIO :command:`git` repository
-# and build the specified version from source.
-minio__upstream_type: 'url'
+# ``git`` to clone the MinIO :command:`git` repository and build the
+# specified version from source, or ``url`` to download the configured
+# binary directly and verify it using the specified GPG key. The ``git``
+# method is the default: the upstream download server removed the MinIO
+# release binaries and the checksum files.
+minio__upstream_type: 'git'
 
                                                                    # ]]]
 # .. envvar:: minio__upstream_upgrade [[[
@@ -133,17 +135,11 @@ minio__upstream_git_repository: 'https://github.com/minio/minio'
                                                                    # ]]]
 # .. envvar:: minio__upstream_git_release [[[
 #
-# The version of MinIO to build from source on a given host. The build version
-# depends on the availability of a specific Golang version and other factors.
-# Latest MinIO versions which can be built on a given OS distribution release
-# are preferable.
-minio__upstream_git_release: '{{ "RELEASE.2019-03-27T22-35-21Z"
-                                 if (ansible_distribution_release in
-                                     ["stretch", "buster", "xenial", "bionic"])
-                                     else ("RELEASE.2019-09-05T23-24-38Z"
-                                       if (ansible_distribution_release in
-                                           ["bullseye"])
-                                       else minio__upstream_url_release) }}'
+# The commit identifier of the MinIO source to build on a given host. The
+# release tags in the MinIO source repository are lightweight refs pointing
+# at unsigned commits, so the commit identifier is used as the pin instead
+# of a tag name. Git verifies the checked-out source tree against it.
+minio__upstream_git_release: '9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a'
 
                                                                    # ]]]
 # .. envvar:: minio__binary [[[
@@ -358,7 +354,6 @@ minio__golang__dependent_packages:
 
   - name: 'minio'
     upstream_type: '{{ minio__upstream_type }}'
-    gpg: '{{ minio__upstream_gpg_key }}'
     url:
 
       - src: '{{ minio__upstream_url_mirror + minio__upstream_platform + "/" + minio__upstream_url_binary }}'
