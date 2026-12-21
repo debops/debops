@@ -1,0 +1,25 @@
+{# Copyright (C) 2026 Patryk Ściborek <patryk@sciborek.com>
+ # Copyright (C) 2026 DebOps <https://debops.org/>
+ # SPDX-License-Identifier: GPL-3.0-only
+ #}
+{# Ansible prints the whole loop item when a task fails or runs in verbose mode.
+ # Only the parameters listed here are passed to the task loops; the order of
+ # the services and of their configuration files must not change, because tasks
+ # use the loop index to find the values which are left out. #}
+{% set service_keys = ['name', 'state', 'compose_dir', 'compose_src',
+                       'compose_files', 'env_file_src', 'data_dirs',
+                       'config_dir', 'pull', 'remove_orphans'] %}
+{% set file_keys = ['dest', 'src', 'owner', 'group', 'mode'] %}
+{% set services = [] %}
+{% for svc in docker_compose_service__combined_services | d([]) %}
+{%   set entry = svc | dict2items | selectattr('key', 'in', service_keys) | list | items2dict %}
+{%   if svc.config_files is defined %}
+{%     set files = [] %}
+{%     for file in svc.config_files %}
+{%       set _ = files.append(file | dict2items | selectattr('key', 'in', file_keys) | list | items2dict) %}
+{%     endfor %}
+{%     set _ = entry.update({'config_files': files}) %}
+{%   endif %}
+{%   set _ = services.append(entry) %}
+{% endfor %}
+{{ services | to_json }}
