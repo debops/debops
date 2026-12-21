@@ -237,7 +237,7 @@ postfix__pki_hook_action: 'reload'
 # versions outside of the policy list are disabled explicitly.
 postfix__tls_versions: '{{ ["!SSLv2", "!SSLv3"]
                            + (["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3"]
-                              | difference(ansible_local.tls.tls_versions | d(["TLSv1.3"]))
+                              | reject("in", ansible_local.tls.tls_versions | d(["TLSv1.3"]))
                               | map("regex_replace", "^", "!")
                               | list)
                            + (ansible_local.tls.tls_versions | d(["TLSv1.3"])) }}'
