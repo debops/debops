@@ -176,16 +176,6 @@ General
   previously unconditional and required the group to exist, which
   aborted the role on hosts without a :ref:`debops.pki` deployment.
 
-:ref:`debops.docker_service` role
-''''''''''''''''''''''''''''''''''
-
-- The automatic creation of host directories for the bind mounts in
-  ``volumes`` skips the source paths which already exist as directories.
-  The role created them with mode ``0755``, which reset the mode of
-  existing directories owned by other services, for example the
-  ``2775`` mode of the :file:`/var/run/postgresql` directory mounted to
-  reach the PostgreSQL socket.
-
 :ref:`debops.etherpad` role
 '''''''''''''''''''''''''''
 
