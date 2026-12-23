@@ -767,6 +767,16 @@ debops.phpmyadmin role
   fact directly, which aborted the role when the fact was not present.
   The fact path falls back to ``localhost`` now.
 
+:ref:`debops.pki` role
+''''''''''''''''''''''
+
+- The certbot deploy hook refreshes the certificate chains in every PKI realm
+  which uses the renewed certificate. Previously it did nothing when the name
+  of the realm was different than the name of the certbot certificate, and the
+  realm had a new private key with an old certificate until the next weekly
+  :command:`pki-realm` run. Services like :command:`nginx` could not start in
+  that time.
+
 :ref:`debops.postgresql` role
 '''''''''''''''''''''''''''''
 

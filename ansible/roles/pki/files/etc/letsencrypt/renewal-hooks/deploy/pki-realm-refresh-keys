@@ -5,56 +5,98 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 # When certbot refreshes a certificate, it generates a new private key for it.
-# This script will update the keys stored in 'private/key_chain.pem' and
-# 'private/key_chain_dhparam.pem' files in a given PKI realm.
+# This script will update the certificate and key chains stored in the
+# 'public/' and 'private/' directories of the PKI realms which use the renewed
+# certificate, so that they match the new private key.
 
 set -o nounset -o pipefail -o errexit
 
-if [ -d "/etc/letsencrypt/live" ] ; then
+script_name="$(basename "${0}")"
 
-    realm_domain="$(basename "${RENEWED_LINEAGE}")"
+refresh_realm () {
 
-    if [ -n "${realm_domain}" ] && [ -d "/etc/pki/realms/${realm_domain}" ] ; then
+    cd "${1}" > /dev/null
 
-        cd "/etc/pki/realms/${realm_domain}" > /dev/null
+    # Refresh public PEM chain
+    cat public/cert.pem public/intermediate.pem > public/cert_intermediate.pem
 
-        # Refresh public PEM chains
-        cat public/cert.pem public/intermediate.pem > public/cert_intermediate.pem
-        cat public/cert.pem public/intermediate.pem /etc/pki/dhparam/set0 > public/cert_intermediate_dhparam.pem
+    # Refresh PEM chain with private key
+    cat private/key.pem public/cert_intermediate.pem > private/key_chain.pem
+    chmod 0640 private/key_chain.pem
+    chown root:ssl-cert private/key_chain.pem
 
-        # Refresh PEM chain with private key
-        cat private/key.pem public/cert_intermediate.pem > private/key_chain.pem
-        chmod 0640 private/key_chain.pem
-        chown root:ssl-cert private/key_chain.pem
+    # Support for Diffie-Hellman parameters in PKI realms is optional
+    if [ -r "/etc/pki/dhparam/set0" ] && [ -e "public/cert_intermediate_dhparam.pem" ] ; then
+
+        # Refresh public PEM chain with Diffie-Hellman parameters
+        cat public/cert_intermediate.pem /etc/pki/dhparam/set0 > public/cert_intermediate_dhparam.pem
 
         # Refresh PEM chain with private key and Diffie-Hellman parameters
         cat private/key.pem public/cert_intermediate_dhparam.pem > private/key_chain_dhparam.pem
         chmod 0640 private/key_chain_dhparam.pem
         chown root:ssl-cert private/key_chain_dhparam.pem
+    fi
 
-        # Verify that public and private parts match
-        pub=$(openssl x509 -noout -modulus -in default.crt | openssl md5)
-        key=$(openssl rsa  -noout -modulus -in default.key | openssl md5)
-        if test "${pub}" != "${key}"; then
-             pub=$(openssl x509 -noout -modulus -in public/cert_intermediate.pem | openssl md5)
-             if test "${pub}" == "${key}"; then
-                # Change the symlink to public/cert_intermediate.pem
-                ln -sf -T public/cert_intermediate.pem default.crt > /dev/null
-             fi
-        fi
+    # Verify that public and private parts match
+    pub=$(openssl x509 -noout -modulus -in default.crt | openssl md5)
+    key=$(openssl rsa  -noout -modulus -in default.key | openssl md5)
+    if test "${pub}" != "${key}"; then
+         pub=$(openssl x509 -noout -modulus -in public/cert_intermediate.pem | openssl md5)
+         if test "${pub}" == "${key}"; then
+            # Change the symlink to public/cert_intermediate.pem
+            ln -sf -T public/cert_intermediate.pem default.crt > /dev/null
+         fi
+    fi
 
-        # When on proxmox, update the application certificates
-        if test -f "/etc/pve/.members"; then
-            nodename=$(python3 <<_EOF
+    # When on proxmox, update the application certificates
+    if test -f "/etc/pve/.members"; then
+        nodename=$(python3 <<_EOF
 import json
 with open("/etc/pve/.members") as fd:
     data = json.load(fd)
 print(data["nodename"])
 _EOF
 )
-            # Use a set without DH params
-            pvesh create "/nodes/${nodename}/certificates/custom" -restart 1 -force -certificate "$(cat public/cert_intermediate.pem)" -key "$(cat default.key)"
-        fi
+        # Use a set without DH params
+        pvesh create "/nodes/${nodename}/certificates/custom" -restart 1 -force -certificate "$(cat public/cert_intermediate.pem)" -key "$(cat default.key)"
     fi
+}
+
+if [ -d "/etc/letsencrypt/live" ] ; then
+
+    realm_found="false"
+    exit_code="0"
+
+    # The name of the PKI realm can be different than the name of the certbot
+    # certificate, and multiple realms can use the same certificate. Find them
+    # using the private key symlink created by the 'pki-realm' script.
+    for realm_dir in /etc/pki/realms/*/ ; do
+
+        realm_key="$(readlink "${realm_dir}private/key.pem" || true)"
+
+        if [ "${realm_key}" = "${RENEWED_LINEAGE}/privkey.pem" ] ; then
+            realm_found="true"
+
+            # A failure in one realm should not prevent the refresh of other
+            # realms. The function cannot be called in a condition, because
+            # Bash would ignore the 'errexit' option inside of it.
+            set +o errexit
+            ( set -o errexit ; refresh_realm "${realm_dir}" )
+            realm_status="${?}"
+            set -o errexit
+
+            if [ "${realm_status}" -ne 0 ] ; then
+                exit_code="1"
+                logger -t "${script_name}" "Failed to refresh the '${realm_dir}' PKI realm"
+            fi
+        fi
+
+    done
+
+    if [ "${realm_found}" = "false" ] ; then
+        logger -t "${script_name}" "No PKI realm uses the '${RENEWED_LINEAGE}' certificate, nothing to refresh"
+    fi
+
+    exit "${exit_code}"
 
 fi
