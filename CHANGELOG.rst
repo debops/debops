@@ -75,12 +75,13 @@ New DebOps roles
   scraped by :ref:`debops.vmagent`, and can be opened in the firewall for
   a list of addresses.
 
-- The :ref:`debops.zabbix_server` role installs and configures Zabbix
-  Server, its PostgreSQL database schema and PHP web frontend, and manages
-  Zabbix settings and global objects (global macros, media types, actions,
-  users, custom templates) via the JSON-RPC API. It is designed to bootstrap a complete installation
-  from an empty database without any manual steps through the web
-  interface, and complements the :ref:`debops.zabbix_agent` role.
+- The :ref:`debops.zabbix_server` role installs and configures Zabbix Server,
+  its PostgreSQL database schema and PHP web frontend, and manages Zabbix
+  settings and global objects (global macros, media types, actions, users,
+  custom templates) via the JSON-RPC API. It is designed to bootstrap
+  a complete installation from an empty database without any manual steps
+  through the web interface, and complements the :ref:`debops.zabbix_agent`
+  role.
 
 General
 '''''''
@@ -266,42 +267,6 @@ General
 Changed
 ~~~~~~~
 
-:ref:`debops.mcli` role
-'''''''''''''''''''''''
-
-- The role installs the MinIO Client from the cloned source repository
-  by default, for the same reasons as the :ref:`debops.minio` role. The
-  source is pinned by the commit identifier.
-
-:ref:`debops.miniflux` role
-'''''''''''''''''''''''''''
-
-- The role builds the Miniflux binary from the source repository by
-  default (the ``miniflux__upstream_type`` variable defaults to ``git``),
-  pinned by the commit identifier of the 2.3.6 release. The upstream
-  project does not sign its release tags, binaries or APT repository
-  metadata, so the authenticity of the pre-built artifacts cannot be
-  verified.
-
-- The role no longer configures the upstream APT repository. The
-  repository moved to ``https://repo.miniflux.app/apt/`` and does not
-  provide a signed ``Release`` file, so its contents cannot be verified;
-  the configuration deployed by the previous role releases pointed at
-  the retired ``apt.miniflux.app`` host. Hosts which want to install
-  Miniflux via APT configure the repository separately.
-
-:ref:`debops.minio` role
-''''''''''''''''''''''''
-
-- The role installs MinIO from the cloned source repository by default
-  (the ``minio__upstream_type`` variable defaults to ``git``), built by the
-  :ref:`debops.golang` role. The upstream download server removed the
-  release binaries and the checksum files, and the release tags are
-  unsigned, so the source is pinned by the commit identifier.
-  Deployments which used the ``url`` method need to switch to the
-  ``git`` method or specify the ``minio__upstream_url_release`` variable
-  explicitly.
-
 General
 '''''''
 
@@ -383,19 +348,6 @@ General
   :ref:`upgrade notes <upgrade_notes>` for the affected services and
   the required inventory changes.
 
-:ref:`debops.sshd` role
-'''''''''''''''''''''''
-
-- The role will disable password-based ``root`` logins over SSH if the ``root``
-  account doesn't have configured SSH public keys.
-
-- Password authentication over SSH will be explicitly disabled in the default
-  configuration without any conditional activation.
-
-- SSH agent forwarding and X11 forwarding will be disabled by default. The
-  configuration can be enabled selectively through Ansible inventory when
-  needed.
-
 :ref:`debops.global_handlers` role
 ''''''''''''''''''''''''''''''''''
 
@@ -431,6 +383,42 @@ General
   marker which PyYAML appends, and the list queries render in the YAML
   list form.
 
+:ref:`debops.mcli` role
+'''''''''''''''''''''''
+
+- The role installs the MinIO Client from the cloned source repository
+  by default, for the same reasons as the :ref:`debops.minio` role. The
+  source is pinned by the commit identifier.
+
+:ref:`debops.miniflux` role
+'''''''''''''''''''''''''''
+
+- The role builds the Miniflux binary from the source repository by
+  default (the ``miniflux__upstream_type`` variable defaults to ``git``),
+  pinned by the commit identifier of the 2.3.6 release. The upstream
+  project does not sign its release tags, binaries or APT repository
+  metadata, so the authenticity of the pre-built artifacts cannot be
+  verified.
+
+- The role no longer configures the upstream APT repository. The
+  repository moved to ``https://repo.miniflux.app/apt/`` and does not
+  provide a signed ``Release`` file, so its contents cannot be verified;
+  the configuration deployed by the previous role releases pointed at
+  the retired ``apt.miniflux.app`` host. Hosts which want to install
+  Miniflux via APT configure the repository separately.
+
+:ref:`debops.minio` role
+''''''''''''''''''''''''
+
+- The role installs MinIO from the cloned source repository by default
+  (the ``minio__upstream_type`` variable defaults to ``git``), built by the
+  :ref:`debops.golang` role. The upstream download server removed the
+  release binaries and the checksum files, and the release tags are
+  unsigned, so the source is pinned by the commit identifier.
+  Deployments which used the ``url`` method need to switch to the
+  ``git`` method or specify the ``minio__upstream_url_release`` variable
+  explicitly.
+
 :ref:`debops.neurodebian` role
 ''''''''''''''''''''''''''''''
 
@@ -438,6 +426,19 @@ General
   role does not use it and the package is not available on recent Ubuntu
   releases; hosts which need it can add it back through the
   :envvar:`neurodebian__packages` variable.
+
+:ref:`debops.sshd` role
+'''''''''''''''''''''''
+
+- The role will disable password-based ``root`` logins over SSH if the ``root``
+  account doesn't have configured SSH public keys.
+
+- Password authentication over SSH will be explicitly disabled in the default
+  configuration without any conditional activation.
+
+- SSH agent forwarding and X11 forwarding will be disabled by default. The
+  configuration can be enabled selectively through Ansible inventory when
+  needed.
 
 Deprecated
 ~~~~~~~~~~
@@ -860,29 +861,6 @@ debops.phpmyadmin role
   configuration entries from the internal metadata of the monitored
   master definitions.
 
-:ref:`debops.roundcube` role
-''''''''''''''''''''''''''''
-
-- The role deploys the Roundcube 1.6.10 release by default. The
-  dependency download endpoints of the previous releases were retired
-  by TinyCloud and served HTML error pages instead of the archive
-  files; the 1.6.10 release fetches the packages from the current
-  upstream endpoints.
-
-- The current Roundcube releases are signed by the key of the Roundcube
-  lead developer. The role verifies the release signatures with the new
-  key and keeps the previous release signing key for deployments of the
-  older releases.
-
-- The service playbook no longer passes the ``db`` parameter in the
-  :envvar:`postgresql__dependent_roles` entry. The parameter was inert and
-  the :ref:`debops.postgresql` role now aborts the play with a deprecation
-  error when role entries use it.
-
-- The ``show_folder_size`` plugin is not installed by default anymore. The
-  upstream repository is gone and its releases require PHP 7, which cannot
-  be satisfied on the supported releases.
-
 :ref:`debops.reprepro` role
 '''''''''''''''''''''''''''
 
@@ -911,6 +889,29 @@ debops.phpmyadmin role
   which ships only a :command:`resolvectl` compatibility symlink; the
   role aborted on the missing directory when it generated the
   ``interface-order`` configuration.
+
+:ref:`debops.roundcube` role
+''''''''''''''''''''''''''''
+
+- The role deploys the Roundcube 1.6.10 release by default. The
+  dependency download endpoints of the previous releases were retired
+  by TinyCloud and served HTML error pages instead of the archive
+  files; the 1.6.10 release fetches the packages from the current
+  upstream endpoints.
+
+- The current Roundcube releases are signed by the key of the Roundcube
+  lead developer. The role verifies the release signatures with the new
+  key and keeps the previous release signing key for deployments of the
+  older releases.
+
+- The service playbook no longer passes the ``db`` parameter in the
+  :envvar:`postgresql__dependent_roles` entry. The parameter was inert and
+  the :ref:`debops.postgresql` role now aborts the play with a deprecation
+  error when role entries use it.
+
+- The ``show_folder_size`` plugin is not installed by default anymore. The
+  upstream repository is gone and its releases require PHP 7, which cannot
+  be satisfied on the supported releases.
 
 :ref:`debops.rspamd` role
 '''''''''''''''''''''''''
