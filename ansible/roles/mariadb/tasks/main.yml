@@ -41,8 +41,8 @@
   ansible.builtin.set_fact:
     mariadb__server: 'localhost'
     mariadb__client: 'localhost'
-  when: (mariadb__register_version.stdout | d(False) or
-         (mariadb__register_tunnel is defined and mariadb__register_tunnel.rc == 0)) | bool
+  when: (mariadb__register_version.stdout is truthy or
+         mariadb__register_tunnel.rc | d(1) == 0)
 
 - name: Install database client packages
   ansible.builtin.package:
@@ -65,7 +65,7 @@
     owner: 'root'
     group: 'root'
     mode: '0644'
-  when: mariadb__server | d() | bool
+  when: mariadb__server is truthy
 
 - name: Make sure that local fact directory exists
   ansible.builtin.file:
@@ -90,5 +90,5 @@
 
 - name: Manage database contents
   ansible.builtin.include_tasks: 'manage_contents.yml'
-  when: (mariadb__server | d() | bool and mariadb__delegate_to | d() | bool)
+  when: (mariadb__server is truthy and mariadb__delegate_to is truthy)
   tags: [ 'role::mariadb:contents' ]

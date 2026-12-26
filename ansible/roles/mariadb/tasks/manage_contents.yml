@@ -147,7 +147,7 @@
   delegate_to: '{{ mariadb__delegate_to }}'
   when: ((item.0.user | d(False) or item.0.name | d(False)) and
          (item.0.state is undefined or item.0.state != "absent") and
-         item.0.priv | d(False))
+         item.0.priv | d(False) is truthy)
   no_log: '{{ debops__no_log | d(True) }}'
 
 - name: Make sure required system groups exist
@@ -158,7 +158,7 @@
   loop: '{{ q("flattened", mariadb__users + mariadb__dependent_users + mariadb_users | d([])) }}'
   when: ((item.user | d(False) or item.name | d(False)) and
          (item.state is undefined or item.state != "absent") and
-         item.owner | d(False) and item.home | d(False))
+         item.owner | d(False) is truthy and item.home | d(False) is truthy)
   no_log: '{{ debops__no_log | d(True) }}'
 
 - name: Make sure required system accounts exist
@@ -171,7 +171,7 @@
   loop: '{{ q("flattened", mariadb__users + mariadb__dependent_users + mariadb_users | d([])) }}'
   when: ((item.user | d(False) or item.name | d(False)) and
          (item.state is undefined or item.state != "absent") and
-         item.owner | d(False) and item.home | d(False))
+         item.owner | d(False) is truthy and item.home | d(False) is truthy)
   no_log: '{{ debops__no_log | d(True) }}'
 
 - name: Remove ~/.my.cnf from owner home if requested
@@ -181,7 +181,7 @@
   loop: '{{ q("flattened", mariadb__users + mariadb__dependent_users + mariadb_users | d([])) }}'
   when: ((item.user | d(False) or item.name | d(False)) and
          (item.state is defined and item.state == "absent") and
-         item.owner | d(False))
+         item.owner | d(False) is truthy)
   no_log: '{{ debops__no_log | d(True) }}'
 
 - name: Ensure that directory for custom file path .my.cnf exists
@@ -195,7 +195,7 @@
   when: ((item.0.user | d(False) or item.0.name | d(False)) and
          (item.0.state | d("present") != "absent") and
          item.0.creds_path | d(False) and
-         item.0.owner | d(False))
+         item.0.owner | d(False) is truthy)
   no_log: '{{ debops__no_log | d(True) }}'
 
 - name: Write ~/.my.cnf in owner home directory
@@ -210,5 +210,5 @@
     - '{{ mariadb__register_create_users.results }}'
   when: ((item.0.user | d(False) or item.0.name | d(False)) and
          (item.0.state is undefined or item.0.state != "absent") and
-         item.0.owner | d(False))
+         item.0.owner | d(False) is truthy)
   no_log: '{{ debops__no_log | d(True) }}'
