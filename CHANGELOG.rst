@@ -177,7 +177,7 @@ General
   aborted the role on hosts without a :ref:`debops.pki` deployment.
 
 :ref:`debops.docker_service` role
-''''''''''''''''''''''''''''''''''
+'''''''''''''''''''''''''''''''''
 
 - The automatic creation of host directories for the bind mounts in
   ``volumes`` skips the source paths which already exist as directories.
@@ -216,16 +216,6 @@ General
   run. Previously the build ran only after a changed source checkout,
   which kept the application uninstallable until the source revision
   changed.
-
-:ref:`debops.docker_service` role
-''''''''''''''''''''''''''''''''''
-
-- The automatic creation of host directories for the bind mounts in
-  ``volumes`` skips the source paths which already exist as directories.
-  The role created them with mode ``0755``, which reset the mode of
-  existing directories owned by other services, for example the
-  ``2775`` mode of the :file:`/var/run/postgresql` directory mounted to
-  reach the PostgreSQL socket.
 
 :ref:`debops.hashicorp` role
 ''''''''''''''''''''''''''''
@@ -489,29 +479,6 @@ debops.phpmyadmin role
 - The role no longer generates invalid 'sentinel first_index ...'
   configuration entries from the internal metadata of the monitored
   master definitions.
-
-:ref:`debops.roundcube` role
-''''''''''''''''''''''''''''
-
-- The role deploys the Roundcube 1.6.10 release by default. The
-  dependency download endpoints of the previous releases were retired
-  by TinyCloud and served HTML error pages instead of the archive
-  files; the 1.6.10 release fetches the packages from the current
-  upstream endpoints.
-
-- The current Roundcube releases are signed by the key of the Roundcube
-  lead developer. The role verifies the release signatures with the new
-  key and keeps the previous release signing key for deployments of the
-  older releases.
-
-- The service playbook no longer passes the ``db`` parameter in the
-  :envvar:`postgresql__dependent_roles` entry. The parameter was inert and
-  the :ref:`debops.postgresql` role now aborts the play with a deprecation
-  error when role entries use it.
-
-- The ``show_folder_size`` plugin is not installed by default anymore. The
-  upstream repository is gone and its releases require PHP 7, which cannot
-  be satisfied on the supported releases.
 
 :ref:`debops.reprepro` role
 '''''''''''''''''''''''''''
