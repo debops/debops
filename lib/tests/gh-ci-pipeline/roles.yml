@@ -1071,7 +1071,7 @@
   # The phpMyAdmin role requires a MariaDB server on the host; deploy it
   # in the same entry. The host joins both service groups so that both
   # playbook plays target it.
-  playbook: 'service/mariadb_server service/phpmyadmin'
+  playbook: [ 'service/mariadb_server', 'service/phpmyadmin' ]
   groups: [ 'debops_service_mariadb_server', 'debops_service_phpmyadmin' ]
   idempotency: 'advisory'
   schedule: 'sunday'
@@ -1134,7 +1134,7 @@
   # and the Dovecot server in the same entry as the local upstream.
   # Without a PKI deployment Dovecot listens on the loopback interfaces
   # only and the proxy cannot reach it over the host's domain name.
-  playbook: 'service/pki service/dovecot service/imapproxy'
+  playbook: [ 'service/pki', 'service/dovecot', 'service/imapproxy' ]
   groups: [ 'debops_service_pki', 'debops_service_dovecot',
             'debops_service_imapproxy' ]
   idempotency: 'advisory'
