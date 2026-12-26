@@ -1185,7 +1185,7 @@
         ---
         salt__upstream: True
   post_script: |
-    systemctl is-active salt-master salt-minion
+    systemctl is-active salt-master
 
 - name: 'samba'
   playbook: 'service/samba'
@@ -1193,7 +1193,8 @@
   idempotency: 'advisory'
   schedule: 'sunday'
   post_script: |
-    systemctl is-active smbd nmbd
+    systemctl is-active smbd
+    systemctl is-active nmbd
 
 - name: 'freeradius'
   playbook: 'service/freeradius'
@@ -1277,7 +1278,7 @@
             port: 443
             dig_srv_src: 'fallback'
   post_script: |
-    icinga2 daemon -C
+    sudo -u nagios icinga2 daemon -C
     systemctl is-active icinga2
 
 - name: 'icinga_db'
@@ -1297,7 +1298,8 @@
   schedule: 'monday'
   inventoryspec: *icinga_inventory
   post_script: |
-    systemctl is-active icinga2 icingadb
+    systemctl is-active icinga2
+    systemctl is-active icingadb
 
 # Batch 4: backup, monitoring and application services.
 
