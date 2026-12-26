@@ -1261,11 +1261,21 @@
   # characters) which the 'icinga2 pki sign-csr' command of Icinga 2
   # 2.14 cannot handle; the node certificate falls back to the short
   # hostname.
-  inventoryspec:
+  # Neither job has DNS SRV records. Use the single-node fallback
+  # directly so resolver timeouts cannot interrupt the deployment.
+  inventoryspec: &icinga_inventory
     files:
-      group_vars/all/icinga_cert_cn.yml: |
+      group_vars/all/icinga.yml: |
         ---
         icinga__cert_cn: '{{ ansible_hostname }}'
+        icinga__master_nodes:
+          - target: 'icinga-master.{{ icinga__domain }}'
+            port: '{{ icinga__api_port }}'
+            dig_srv_src: 'fallback'
+        icinga__director_nodes:
+          - target: 'icinga-director.{{ icinga__domain }}'
+            port: 443
+            dig_srv_src: 'fallback'
   post_script: |
     icinga2 daemon -C
     systemctl is-active icinga2
@@ -1285,15 +1295,6 @@
             'debops_service_icinga' ]
   idempotency: 'advisory'
   schedule: 'monday'
-  # The hosted runners use long internal domain names (over 64
-  # characters) which the 'icinga2 pki sign-csr' command of Icinga 2
-  # 2.14 cannot handle; the node certificate falls back to the short
-  # hostname.
-  inventoryspec:
-    files:
-      group_vars/all/icinga_cert_cn.yml: |
-        ---
-        icinga__cert_cn: '{{ ansible_hostname }}'
-
+  inventoryspec: *icinga_inventory
   post_script: |
     systemctl is-active icinga2 icingadb
