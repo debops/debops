@@ -1409,9 +1409,30 @@
   groups: [ 'debops_service_keepalived' ]
   idempotency: 'advisory'
   schedule: 'wednesday'
-  # The default configuration has no VRRP peers or virtual addresses.
+  # Keep VRRP traffic and address changes off the runner's primary interface.
+  pre_script: |
+    sudo ip link add ci-vrrp type dummy
+    sudo ip address add 192.0.2.1/24 dev ci-vrrp
+    sudo ip link set ci-vrrp multicast on up
+  inventoryspec:
+    files:
+      group_vars/all/keepalived.yml: |
+        ---
+        keepalived__configuration:
+          - name: 'ci_vrrp'
+            raw: |
+              vrrp_instance CI {
+                  interface ci-vrrp
+                  virtual_router_id 1
+                  priority 100
+                  virtual_ipaddress {
+                      192.0.2.2/24
+                  }
+              }
   post_script: |
     sudo keepalived --config-test
+    systemctl is-active keepalived
+    timeout 20 bash -c 'until ip -4 addr show dev ci-vrrp | grep -q "inet 192\.0\.2\.2/24"; do sleep 1; done'
 
 - name: 'ntp'
   playbook: 'service/ntp'
