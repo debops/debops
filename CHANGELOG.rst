@@ -471,6 +471,11 @@ General
   reporting an error when it could not delete a diverted file before
   removing the diversion.
 
+- The ``apache2_module`` Ansible module reported the opposite of the expected
+  change in check mode, and crashed with a ``TypeError`` instead of
+  reporting an error when :command:`a2enmod` or :command:`a2dismod` was not
+  available.
+
 - The version update notice printed by the :command:`debops` command is now
   visible on the standard error stream when the check runs at the default
   log level.

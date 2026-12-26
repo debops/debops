@@ -142,15 +142,14 @@ def _set_state(module, state):
 
     if module.check_mode:
         enabled_state = _module_is_enabled(module)
-        module.exit_json(changed=(enabled_state == want_enabled),
+        module.exit_json(changed=(enabled_state != want_enabled),
                          result=success_msg,
                          warnings=module.warnings)
 
     a2mod_binary_path = module.get_bin_path(a2mod_binary)
     if a2mod_binary_path is None:
-        module.fail_json(msg="%s not found."
-                         + " "
-                         + "Perhaps this system does not use %s to manage apache"
+        module.fail_json(msg="%s not found. "
+                         "Perhaps this system does not use %s to manage apache"
                          % (a2mod_binary, a2mod_binary))
 
     a2mod_binary_cmd = [a2mod_binary_path]
