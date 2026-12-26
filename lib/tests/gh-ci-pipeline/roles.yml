@@ -1399,18 +1399,33 @@
     systemctl is-active gitlab-runner
 
 - name: 'boxbackup'
-  playbook: 'service/boxbackup'
-  groups: [ 'debops_service_boxbackup' ]
+  # The service playbook uses the old PKI realm and authority schema.
+  # Supply the server role with a dedicated realm at its legacy path.
+  playbook: [ 'service/pki', 'scope/boxbackup' ]
+  groups: [ 'debops_service_pki', 'debops_service_boxbackup' ]
   idempotency: 'advisory'
   schedule: 'tuesday'
+  pre_script: |
+    sudo install -d /etc/pki
+    sudo ln -sT realms/boxbackup-server /etc/pki/boxbackup-server
   inventoryspec:
     files:
       group_vars/all/boxbackup.yml: |
         ---
         boxbackup_server: '{{ ansible_fqdn }}'
+        boxbackup_listenaddresses: '127.0.0.1'
+        pki_ca_domain: 'example.org'
+        pki_default_domain: 'example.org'
+        pki_private_groups_present: [ 'bbstored' ]
+        pki_host_realms:
+          - name: 'boxbackup-server'
+            acme: False
+            private_dir_group: 'bbstored'
+            private_file_group: 'bbstored'
   post_script: |
     sudo test -s /etc/boxbackup/bbstored.conf
     systemctl is-active boxbackup-server
+    timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/2201'
 
 - name: 'keepalived'
   playbook: 'service/keepalived'
