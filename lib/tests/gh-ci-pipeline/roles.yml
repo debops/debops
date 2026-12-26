@@ -1423,6 +1423,8 @@
     systemctl is-active systemd-timesyncd
 
 - name: 'mailman'
+  # Ubuntu 24.04's mailman3-web omits the middleware required by django-allauth.
+  runner: 'ubuntu-26.04'
   playbook: 'service/mailman'
   groups: [ 'debops_service_mailman' ]
   idempotency: 'advisory'
