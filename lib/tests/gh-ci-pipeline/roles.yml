@@ -1299,7 +1299,8 @@
   inventoryspec: *icinga_inventory
   post_script: |
     systemctl is-active icinga2
-    systemctl is-active icingadb
+    sudo test -s /etc/icinga2/features-enabled/ido-pgsql.conf
+    sudo -u postgres psql -d icinga2 -c 'SELECT 1 FROM icinga_instances LIMIT 1'
 
 # Batch 4: backup, monitoring and application services.
 
