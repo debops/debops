@@ -1280,6 +1280,14 @@
           - target: 'icinga-director.{{ icinga__domain }}'
             port: 443
             dig_srv_src: 'fallback'
+      # The Web job has no public DNS record or HTTPS certificate.
+      group_vars/debops_service_icinga_web/director.yml: |
+        ---
+        nginx__internal_servers: []
+        nginx_listen_port: [ '127.0.0.1:80' ]
+        nginx_manage_ipv6only: False
+        icinga_web__fqdn: 'localhost'
+        icinga_web__director_api_url: 'http://localhost/director'
   post_script: |
     sudo -u nagios icinga2 daemon -C
     systemctl is-active icinga2
