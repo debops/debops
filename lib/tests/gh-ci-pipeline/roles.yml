@@ -1454,9 +1454,17 @@
     systemctl is-active nginx
 
 - name: 'librenms'
+  # LibreNMS requires PHP 8.4 or newer. Ubuntu 24.04 ships PHP 8.3.
+  runner: 'ubuntu-26.04'
   pre_script: *reset_databases
   playbook: [ 'service/mariadb_server', 'service/librenms' ]
   groups: [ 'debops_service_mariadb_server', 'debops_service_librenms' ]
+  # Ubuntu 26.04 initializes fresh MariaDB installations in /var/lib/mariadb.
+  inventoryspec:
+    files:
+      group_vars/all/mariadb_server.yml: |
+        ---
+        mariadb_server__default_datadir: '/var/lib/mariadb'
   idempotency: 'advisory'
   schedule: 'sunday'
   post_script: |
