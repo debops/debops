@@ -115,10 +115,8 @@
         rc=0
         break
       fi
-      # The upstream download servers intermittently serve HTML error
-      # pages instead of the archive files; remove the cached archives
-      # to force a fresh download on the next attempt.
-      rm -f temp/js_cache/*.zip
+      # The installer caches HTTP error pages under the requested filename.
+      rm -f temp/js_cache/*.zip temp/js_cache/*.js
       [ "${attempt}" != "3" ] && sleep 5
     done
     exit "${rc}"
