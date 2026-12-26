@@ -48,6 +48,7 @@ PLAYBOOKS_ROOT = Path(__file__).resolve().parents[3] / "ansible" / "playbooks"
 # selected. Role trees are matched separately.
 SHARED_PATH_PREFIXES = (
     "ansible/",
+    "lib/tests/gh-ci-pipeline/",
     "requirements-integration.txt",
 )
 
