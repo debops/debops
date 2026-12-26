@@ -136,7 +136,8 @@
   become_user: '{{ librenms__user }}'
 
 - name: Initialize database
-  ansible.builtin.command: './daily.sh'  # noqa no-handler
+  # daily.sh takes a database lock before the initial migration creates cache_locks.
+  ansible.builtin.command: './lnms migrate --force --no-interaction'  # noqa no-handler
   args:
     chdir: '{{ librenms__install_path }}'
   become: True
@@ -156,8 +157,16 @@
   tags: [ 'role::librenms:config', 'role::librenms:admins' ]
 
 - name: Create admin accounts
-  ansible.builtin.command: 'php adduser.php {{ item }} {{ lookup("password", secret + "/credentials/" + inventory_hostname
-                                                             + "/librenms/admin/" + item + "/password") }} 10'
+  ansible.builtin.command:
+    argv:
+      - './lnms'
+      - 'user:add'
+      - '--no-interaction'
+      - '--role=admin'
+      - '--password={{ lookup("password", secret + "/credentials/" + inventory_hostname
+                              + "/librenms/admin/" + item + "/password") }}'
+      - '--'
+      - '{{ item }}'
   args:
     chdir: '{{ librenms__install_path }}'
   check_mode: False
@@ -224,7 +233,7 @@
   tags: [ 'role::librenms:config', 'role::librenms:devices' ]
 
 - name: Add specified hosts to LibreNMS
-  ansible.builtin.command: php addhost.php {{ item }} any v3
+  ansible.builtin.command: './lnms device:add --no-interaction --v3 -- {{ item | quote }}'
   args:
     chdir: '{{ librenms__install_path }}'
   become: True
