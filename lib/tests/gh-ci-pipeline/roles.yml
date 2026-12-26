@@ -1501,16 +1501,24 @@
   # LibreNMS requires PHP 8.4 or newer. Ubuntu 24.04 ships PHP 8.3.
   runner: 'ubuntu-26.04'
   pre_script: *reset_databases
-  playbook: [ 'service/mariadb_server', 'service/librenms' ]
-  groups: [ 'debops_service_mariadb_server', 'debops_service_librenms' ]
+  playbook: [ 'service/mariadb_server', 'service/snmpd', 'service/librenms' ]
+  groups: [ 'debops_service_mariadb_server', 'debops_service_snmpd', 'debops_service_librenms' ]
   # Ubuntu 26.04 initializes fresh MariaDB installations in /var/lib/mariadb.
   inventoryspec:
     files:
       group_vars/all/mariadb_server.yml: |
         ---
         mariadb_server__default_datadir: '/var/lib/mariadb'
+      group_vars/all/librenms.yml: |
+        ---
+        snmpd_agent_address: [ 'udp:127.0.0.1:161' ]
+        librenms__devices: [ '127.0.0.1' ]
   idempotency: 'advisory'
   schedule: 'sunday'
   post_script: |
-    sudo mariadb librenms -e 'SELECT 1 FROM devices LIMIT 1'
     systemctl is-active nginx
+    systemctl is-active snmpd
+    started=$(sudo mariadb -Nse 'SELECT UNIX_TIMESTAMP()')
+    sudo -Hu librenms sh -ec 'cd "$HOME/sites/public"; ./lnms device:poll --quiet 127.0.0.1'
+    sudo mariadb librenms -Nse "SELECT 1 FROM devices WHERE hostname = '127.0.0.1'
+      AND status = 1 AND uptime > 0 AND UNIX_TIMESTAMP(last_polled) >= ${started}" | grep -x 1
