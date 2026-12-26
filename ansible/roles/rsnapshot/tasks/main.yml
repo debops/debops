@@ -124,6 +124,12 @@
         gzip -d -c "${rrsync_source}.gz" > "${rrsync_binary}"
     elif [ -r "${rrsync_source}" ] ; then
         cp "${rrsync_source}" "${rrsync_binary}"
+    elif [ "${rrsync_source}" = /usr/share/doc/rsync/scripts/rrsync ] && [ -x /usr/bin/rrsync ] ; then
+        ln -s /usr/bin/rrsync "${rrsync_binary}"
+        exit 0
+    else
+        printf 'Cannot find rrsync at %s or %s.gz\n' "${rrsync_source}" "${rrsync_source}" >&2
+        exit 1
     fi
     chmod 0755 "${rrsync_binary}"
   args:
