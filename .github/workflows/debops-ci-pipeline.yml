@@ -130,7 +130,7 @@ jobs:
           done
           if sed 's/\x1B\[[0-9;]*[A-Za-z]//g' \
               "${RUNNER_TEMP}"/idempotency-*.log | \
-              grep -q 'changed=[1-9][0-9]*'; then
+              grep 'changed=[1-9][0-9]*' >/dev/null; then
             message="Second run of '${{ matrix.playbooks }}' was not idempotent"
             if [ '${{ matrix.idempotency }}' = 'strict' ]; then
               echo "::error title=Not idempotent::${message}"
