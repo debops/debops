@@ -1298,3 +1298,88 @@
   inventoryspec: *icinga_inventory
   post_script: |
     systemctl is-active icinga2 icingadb
+
+# Batch 4: backup, monitoring and application services.
+
+- name: 'backup2l'
+  playbook: 'service/backup2l'
+  groups: [ 'debops_service_backup2l' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  post_script: |
+    command -v backup2l
+    sudo test -s /etc/backup2l.conf
+    sudo bash -n /etc/backup2l.conf
+
+- name: 'rsnapshot'
+  playbook: 'service/rsnapshot'
+  groups: [ 'debops_service_rsnapshot' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  post_script: |
+    rsnapshot version
+    test -s /etc/rsnapshot-scheduler.conf
+    test -x /etc/cron.daily/rsnapshot-wrapper
+
+- name: 'telegraf'
+  playbook: 'service/telegraf'
+  groups: [ 'debops_service_telegraf' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  post_script: |
+    systemctl is-active telegraf
+    sudo -u telegraf telegraf --config /etc/telegraf/telegraf.conf \
+        --config-directory /etc/telegraf/telegraf.d --test --input-filter cpu
+
+# On Ubuntu, install the Elastic repository with the elastic_co role.
+- name: 'filebeat'
+  playbook: [ 'service/elastic_co', 'service/filebeat' ]
+  groups: [ 'debops_service_elastic_co', 'debops_service_filebeat' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+  inventoryspec:
+    files:
+      group_vars/all/filebeat_extrepo.yml: |
+        ---
+        filebeat__extrepo__dependent_sources: []
+  post_script: |
+    sudo filebeat test config
+    systemctl is-active filebeat
+
+- name: 'metricbeat'
+  playbook: [ 'service/elastic_co', 'service/metricbeat' ]
+  groups: [ 'debops_service_elastic_co', 'debops_service_metricbeat' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+  inventoryspec:
+    files:
+      group_vars/all/metricbeat_extrepo.yml: |
+        ---
+        metricbeat__extrepo__dependent_sources: []
+  post_script: |
+    sudo metricbeat test config
+    systemctl is-active metricbeat
+
+- name: 'mosquitto'
+  playbook: 'service/mosquitto'
+  groups: [ 'debops_service_mosquitto' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+  post_script: |
+    sudo test -s /etc/mosquitto/conf.d/00_default.conf
+    systemctl is-active mosquitto
+
+- name: 'gitlab_runner'
+  playbook: 'service/gitlab_runner'
+  groups: [ 'debops_service_gitlab_runner' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+  # Test the local service without registering a runner with GitLab.
+  inventoryspec:
+    files:
+      group_vars/all/gitlab_runner.yml: |
+        ---
+        gitlab_runner__default_instances: []
+  post_script: |
+    gitlab-runner --version
+    systemctl is-active gitlab-runner
