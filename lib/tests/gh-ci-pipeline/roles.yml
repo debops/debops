@@ -1522,3 +1522,83 @@
     sudo -Hu librenms sh -ec 'cd "$HOME/sites/public"; ./lnms device:poll --quiet 127.0.0.1'
     sudo mariadb librenms -Nse "SELECT 1 FROM devices WHERE hostname = '127.0.0.1'
       AND status = 1 AND uptime > 0 AND UNIX_TIMESTAMP(last_polled) >= ${started}" | grep -x 1
+
+- name: 'gitusers'
+  playbook: 'service/gitusers'
+  groups: [ 'debops_service_gitusers' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+  inventoryspec:
+    files:
+      group_vars/all/gitusers.yml: |
+        ---
+        gitusers_list:
+          - name: 'ci-git'
+            groups: [ 'users' ]
+  post_script: |
+    getent passwd ci-git | grep ':/usr/bin/git-shell$'
+    id -nG ci-git | grep -w sshusers
+    id -nG ci-git | grep -w users
+    sudo -Hu ci-git sh -ec 'cd "$HOME"; git-shell -c help' | grep -Fx init
+
+- name: 'preseed'
+  playbook: 'service/preseed'
+  groups: [ 'debops_service_preseed' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  inventoryspec:
+    files:
+      group_vars/all/preseed.yml: |
+        ---
+        preseed__base_domain: 'seed.example.org'
+        # Keep controller keys and usable password hashes out of the served files.
+        preseed__root_sshkeys: []
+        preseed__admin_sshkeys: []
+        preseed__debian_root_password: '!'
+        preseed__debian_admin_password: '!'
+  post_script: |
+    systemctl is-active nginx
+    set -o pipefail
+    url=http://127.0.0.1/d-i/trixie
+    curl -fsS -H 'Host: debian.seed.example.org' "$url/preseed.cfg" | grep '^d-i preseed/late_command ' >/dev/null
+    curl -fsS -H 'Host: debian.seed.example.org' "$url/postinst.sh" | grep -Fx '#!/usr/bin/env bash'
+
+- name: 'netboot_assistant'
+  playbook: 'service/netboot_assistant'
+  groups: [ 'debops_service_netboot_assistant' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  # Test provisioning without downloading installer images from external mirrors.
+  inventoryspec:
+    files:
+      group_vars/all/netboot_assistant.yml: &netboot_config |
+        ---
+        netboot_assistant__default_installs: []
+  post_script: |
+    test -x /usr/local/lib/netboot-assistant-refresh
+    grep '^TFTP_ROOT=.*/var/lib/tftpboot' /etc/di-netboot-assistant/di-netboot-assistant.conf
+    systemctl is-active netboot-assistant-refresh.timer
+
+- name: 'ipxe'
+  playbook: 'service/ipxe'
+  groups: [ 'debops_service_ipxe' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  inventoryspec:
+    files:
+      group_vars/all/netboot_assistant.yml: *netboot_config
+      group_vars/all/ipxe.yml: |
+        ---
+        # Noble ships snponly.efi instead of the Debian ipxe-amd64.efi image.
+        ipxe__bootloaders:
+          - '/usr/lib/syslinux/memdisk'
+          - '/usr/lib/ipxe/undionly.kpxe'
+          - '/usr/lib/ipxe/snponly.efi'
+  post_script: |
+    cd /var/lib/tftpboot/ipxe || exit 1
+    grep -Fx '#!ipxe' boot.ipxe
+    grep -F 'chain --autofree variables.ipxe' boot.ipxe
+    test -s variables.ipxe
+    test -s menu.ipxe
+    cmp /usr/lib/ipxe/undionly.kpxe undionly.kpxe
+    cmp /usr/lib/ipxe/snponly.efi snponly.efi
