@@ -140,7 +140,7 @@
   # The runner images ship MySQL and PostgreSQL packages with the database
   # services disabled. Remove them so that the server role rebuilds the
   # database from scratch instead of adapting to the preinstalled one.
-  pre_script: |
+  pre_script: &reset_databases |
     sudo systemctl stop mysql postgresql 2>/dev/null || true
     sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
          'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
@@ -1262,13 +1262,16 @@
   # characters) which the 'icinga2 pki sign-csr' command of Icinga 2
   # 2.14 cannot handle; the node certificate falls back to the short
   # hostname.
-  # Neither job has DNS SRV records. Use the single-node fallback
+  # Director uses the certificate name as the local API endpoint.
+  # The CI hosts have no DNS SRV records. Use the single-node fallback
   # directly so resolver timeouts cannot interrupt the deployment.
   inventoryspec: &icinga_inventory
     files:
       group_vars/all/icinga.yml: |
         ---
         icinga__cert_cn: '{{ ansible_hostname }}'
+        icinga__fqdn: '{{ ansible_hostname }}'
+        icinga_web__node_fqdn: '{{ ansible_hostname }}'
         icinga__master_nodes:
           - target: 'icinga-master.{{ icinga__domain }}'
             port: '{{ icinga__api_port }}'
@@ -1386,3 +1389,74 @@
   post_script: |
     gitlab-runner --version
     systemctl is-active gitlab-runner
+
+- name: 'boxbackup'
+  playbook: 'service/boxbackup'
+  groups: [ 'debops_service_boxbackup' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  inventoryspec:
+    files:
+      group_vars/all/boxbackup.yml: |
+        ---
+        boxbackup_server: '{{ ansible_fqdn }}'
+  post_script: |
+    sudo test -s /etc/boxbackup/bbstored.conf
+    systemctl is-active boxbackup-server
+
+- name: 'keepalived'
+  playbook: 'service/keepalived'
+  groups: [ 'debops_service_keepalived' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  # The default configuration has no VRRP peers or virtual addresses.
+  post_script: |
+    sudo keepalived --config-test
+
+- name: 'ntp'
+  playbook: 'service/ntp'
+  groups: [ 'debops_service_ntp' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  post_script: |
+    test -s /etc/systemd/timesyncd.conf.d/ansible.conf
+    systemctl is-active systemd-timesyncd
+
+- name: 'mailman'
+  playbook: 'service/mailman'
+  groups: [ 'debops_service_mailman' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+  post_script: |
+    systemctl is-active mailman3
+    systemctl is-active mailman3-web
+
+- name: 'icinga_web'
+  pre_script: *reset_databases
+  playbook:
+    - 'service/postgresql_server'
+    - 'service/icinga'
+    - 'service/icinga_db'
+    - 'service/icinga_web'
+  groups: [ 'debops_service_postgresql_server', 'debops_service_icinga',
+            'debops_service_icinga_db', 'debops_service_icinga_web' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+  inventoryspec: *icinga_inventory
+  post_script: |
+    systemctl is-active icinga2
+    sudo test -s /etc/icinga2/features-enabled/ido-pgsql.conf
+    sudo test -s /etc/icingaweb2/config.ini
+    sudo test -s /etc/icingaweb2/modules/director/kickstart.ini
+    sudo -u postgres psql -d icingaweb2_production -c 'SELECT 1 FROM icingaweb_user LIMIT 1'
+    systemctl is-active nginx
+
+- name: 'librenms'
+  pre_script: *reset_databases
+  playbook: [ 'service/mariadb_server', 'service/librenms' ]
+  groups: [ 'debops_service_mariadb_server', 'debops_service_librenms' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+  post_script: |
+    sudo mariadb librenms -e 'SELECT 1 FROM devices LIMIT 1'
+    systemctl is-active nginx
