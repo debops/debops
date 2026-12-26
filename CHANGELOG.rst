@@ -200,6 +200,22 @@ General
   tree and moved to a different package manager. Migrating the role to
   them is tracked separately.
 
+:ref:`debops.filebeat` role
+'''''''''''''''''''''''''''
+
+- The role no longer notifies the etckeeper commit handler after the
+  configuration check. The service and scope playbooks do not load the
+  :ref:`debops.etckeeper` role, so the notification aborted the play
+  before the service could restart.
+
+debops.gitusers role
+''''''''''''''''''''
+
+- The role assigns the default and custom supplementary UNIX groups to
+  the git-shell accounts again on ``ansible-core`` 2.19 or newer, which
+  requires task conditions to evaluate to boolean values. The affected
+  conditions evaluated to lists, which aborted the role.
+
 :ref:`debops.gitlab_runner` role
 ''''''''''''''''''''''''''''''''
 
@@ -307,6 +323,19 @@ General
   security policy files on the host and manages the one which matches the
   detected Java version.
 
+:ref:`debops.librenms` role
+'''''''''''''''''''''''''''
+
+- The role performs the initial database schema migration through the
+  :command:`lnms migrate` command. The daily maintenance script takes a
+  database lock before it migrates, which cannot work on a deployment
+  without the schema.
+
+- The role registers administrator accounts and monitored devices
+  through the :command:`lnms user:add` and :command:`lnms device:add`
+  commands. The PHP scripts which performed these tasks were removed
+  by current LibreNMS releases.
+
 :ref:`debops.mariadb` role
 ''''''''''''''''''''''''''
 
@@ -316,6 +345,21 @@ General
   the backreference, which resulted in a directory with a literal
   ``\1`` in its name instead of the parent directory of the
   credentials.
+
+- The role detects the local MariaDB/MySQL server and manages the
+  database accounts of dependent roles again. Some task conditions
+  filtered package version strings and UNIX account names through the
+  ``bool`` filter, which evaluated the values to false and skipped the
+  account management. The remaining conditions returned strings or
+  lists and aborted the role on ``ansible-core`` 2.19 or newer.
+
+:ref:`debops.metricbeat` role
+'''''''''''''''''''''''''''''
+
+- The role no longer notifies the etckeeper commit handler after the
+  configuration check. The service and scope playbooks do not load the
+  :ref:`debops.etckeeper` role, so the notification aborted the play
+  before the service could restart.
 
 :ref:`debops.miniflux` role
 '''''''''''''''''''''''''''
@@ -557,6 +601,22 @@ debops.phpmyadmin role
   lead developer. The role verifies the release signatures with the new
   key and keeps the previous release signing key for deployments of the
   older releases.
+
+- The role clears the cached JavaScript files along with the ZIP
+  archives between download retries of the dependency installer. A
+  failed download left an HTML error page in the cache which the
+  installer reused on every retry, so the checksum verification
+  rejected it until the task gave up.
+
+:ref:`debops.rsnapshot` role
+''''''''''''''''''''''''''''
+
+- The role installs the :command:`rrsync` wrapper again on
+  distributions whose recent rsync packages ship the executable in
+  :file:`/usr/bin` without a copy in the documentation directory. The
+  default local wrapper is a symlink to the packaged executable, so it
+  receives package updates. Explicit source paths and the compressed
+  scripts in the documentation directory keep working.
 
 :ref:`debops.rspamd` role
 '''''''''''''''''''''''''
