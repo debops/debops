@@ -18,6 +18,10 @@
         "ansible-galaxy": {
           "type": "string"
         },
+        "alai": {
+          "type": "string",
+          "description": "Path to the 'alai' command, the alternative Ansible Collections manager; found through the system-wide or user-wide installation by default."
+        },
         "ansible-playbook": {
           "type": "string"
         },
@@ -57,6 +61,21 @@
         "tofu": {
           "type": "string",
           "description": "The OpenTofu binary which the hand-made views run, found through the system-wide or user-wide installation; the fallback of the views which pin a version whose managed binary is not installed. At runtime the option resolves to the managed binary of the version which the used view pins, when it is installed."
+        }
+      }
+    },
+    "collections": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "manager": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "ansible-galaxy",
+            "alai"
+          ],
+          "description": "Manager which installs the Ansible Collections in the project directory: 'ansible-galaxy', 'alai', or 'auto' which prefers 'alai' when the command is available and every requirement is one it can install."
         }
       }
     },

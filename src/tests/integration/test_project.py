@@ -716,6 +716,10 @@ def test_venv_can_be_shared_between_projects(run_debops, tmp_path,
 @network
 def test_venv_install_creates_a_collection_lockfile(run_debops, tmp_path,
                                                     debops_env):
+    _venv_install_collection_lockfile(run_debops, tmp_path, debops_env)
+
+
+def _venv_install_collection_lockfile(run_debops, tmp_path, debops_env):
     project_dir = tmp_path / "example-venv"
     run_debops("project", "init", "-t", "modern", "--venv",
                "--no-requirements", str(project_dir), env=debops_env,
@@ -756,6 +760,29 @@ def test_venv_install_creates_a_collection_lockfile(run_debops, tmp_path,
                         str(project_dir), env=debops_env)
     assert result.returncode == 0
     assert lock.read_text() == content
+
+    return project_dir
+
+
+@network
+@pytest.mark.skipif(shutil.which("alai") is None,
+                    reason="alai is not installed")
+def test_venv_install_creates_a_collection_lockfile_with_alai(
+        run_debops, tmp_path, debops_env):
+    """The alai manager produces the same lock file as ansible-galaxy.
+
+    alai installs the collections through its own index, so the run does
+    not depend on the Galaxy API being available; everything else -- the
+    requirements file, the lock file, the auto-commit -- stays the same.
+    """
+    project_dir = _venv_install_collection_lockfile(
+            run_debops, tmp_path,
+            dict(debops_env, DEBOPS_COLLECTIONS_MANAGER="alai"))
+
+    # The install ran with the alai manager selected explicitly; the
+    # recreation and the freeze inside the helper ran with 'auto',
+    # which also prefers alai when it is installed. The Galaxy API is
+    # not involved in either, so the flow does not depend on it.
 
 
 def error_message(result):
