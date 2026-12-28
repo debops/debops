@@ -77,6 +77,16 @@ def test_checklist_open_takes_a_view():
     assert parsed.args.view == "custom"
 
 
+@pytest.mark.parametrize("command", ["open", "edit", "commit", "close"])
+def test_copy_commands_require_a_project(command, monkeypatch, capsys):
+    monkeypatch.setattr(cli_module, "ProjectDir",
+                        mock.Mock(side_effect=NotADirectoryError("no project")))
+    parsed = Subcommands(["debops", "checklist", command, "web"])
+
+    assert make_interpreter().dispatch(parsed) == 1
+    assert capsys.readouterr().err.count("no project") == 1
+
+
 def test_checklist_project_uses_the_selected_view(monkeypatch):
     project_stub = SimpleNamespace(path="/tmp/project", view="system")
     project_dir = mock.Mock(return_value=project_stub)
@@ -259,10 +269,9 @@ def test_checklist_list_refuses_the_hide_prefix(tmp_path, state_home,
                             path=project)))
     args = make_args(project_dir=str(project), active=False,
                      format='text', verbose=0, glob=['!example/**'])
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_list(interpreter, args)
+    status = cli_module.do_checklist_list(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "checklist.filters" in capsys.readouterr().err
 
 
@@ -285,10 +294,9 @@ def test_checklist_close_reports_an_unreadable_copy(tmp_path, state_home,
                         mock.Mock(return_value=SimpleNamespace(
                             path=str(project))))
     args = make_args(project_dir=str(project), copy='web', force=False)
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_close(interpreter, args)
+    status = cli_module.do_checklist_close(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert 'cannot be read' in capsys.readouterr().err
 
 
@@ -318,10 +326,9 @@ def test_checklist_open_reports_a_missing_ansible_configuration(
     args = make_args(project_dir=str(project),
                      checklist=['subdir/[web]/check', 'audit/review'],
                      reset=False)
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_open(interpreter, args)
+    status = cli_module.do_checklist_open(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert 'could not be expanded' in capsys.readouterr().err
 
 
@@ -428,10 +435,9 @@ def test_checklist_open_by_copy_id_without_reset_hints(tmp_path,
     args = make_args(project_dir=str(project), checklist=["web"],
                      reset=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_open(interpreter, args)
+    status = cli_module.do_checklist_open(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     lines = capsys.readouterr().err.splitlines()
     assert lines[0] == "Error: Checklist not found: web"
     assert "An open copy web of audit/review exists" in lines[1]
@@ -457,10 +463,9 @@ def test_checklist_open_reset_with_deleted_source_refuses(
     args = make_args(project_dir=str(project), checklist=["web"],
                      reset=True)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_open(interpreter, args)
+    status = cli_module.do_checklist_open(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     err = capsys.readouterr().err
     assert "An open copy web of audit/review exists" in err
     assert "no longer resolves in any layer" in err
@@ -479,10 +484,9 @@ def test_checklist_open_unknown_name_stays_plain(tmp_path, state_home,
     args = make_args(project_dir=str(project), checklist=["typo"],
                      reset=True)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_open(interpreter, args)
+    status = cli_module.do_checklist_open(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert capsys.readouterr().err == "Error: Checklist not found: typo\n"
 
 
@@ -595,10 +599,9 @@ def test_checklist_open_quotes_and_screens_the_pattern(
     args = make_args(project_dir=str(project),
                      checklist=["subdir/[a;b]/check", "host-verify"],
                      reset=False)
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_open(interpreter, args)
+    status = cli_module.do_checklist_open(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "not valid in an" in capsys.readouterr().err
 
 
@@ -623,10 +626,9 @@ def test_checklist_open_refuses_a_pattern_matching_no_hosts(
                                 "host-verify"],
                      reset=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_open(interpreter, args)
+    status = cli_module.do_checklist_open(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "matches no hosts" in capsys.readouterr().err
     assert not state.exists()
 
@@ -649,10 +651,9 @@ def test_checklist_open_refuses_two_inventory_patterns(
                      checklist=["a/[x]/b/[y]", "host-verify"],
                      reset=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_open(interpreter, args)
+    status = cli_module.do_checklist_open(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "only one inventory pattern" in capsys.readouterr().err
     assert not state.exists()
 
@@ -733,10 +734,9 @@ def test_checklist_open_bulk_refuses_when_a_copy_is_open(
                                 "host-verify"],
                      reset=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_open(interpreter, args)
+    status = cli_module.do_checklist_open(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "Already open: subdir/web1/check" in capsys.readouterr().err
     # All-or-nothing: the unoccupied id of the batch did not open
     assert not (state / "subdir" / "web2" / "check").exists()
@@ -806,10 +806,9 @@ def test_checklist_open_bulk_reset_refuses_a_cross_checklist_batch(
                                 "host-verify"],
                      reset=True)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_open(interpreter, args)
+    status = cli_module.do_checklist_open(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "already hold other checklists" in capsys.readouterr().err
     # Neither the foreign copy nor the unoccupied id opened
     assert (state / "subdir" / "web1" / "check" /
@@ -893,10 +892,9 @@ def test_checklist_commands_refuse_an_ambiguous_default(
         args = make_args(project_dir=str(project), copy=None, **kwargs)
         method = getattr(cli_module,
                          'do_checklist_{}'.format(operation))
-        with pytest.raises(SystemExit) as raised:
-            method(interpreter, args)
+        status = method(interpreter, args)
 
-        assert raised.value.code == 1, operation
+        assert status == 1, operation
         assert "Several open copies: db, web; name one" in \
             capsys.readouterr().err, operation
 
@@ -912,10 +910,9 @@ def test_checklist_commit_refuses_an_empty_default(tmp_path, state_home,
     args = make_args(project_dir=str(project), copy=None, close=False,
                      edit=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_commit(interpreter, args)
+    status = cli_module.do_checklist_commit(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "No open copies" in capsys.readouterr().err
 
 
@@ -963,10 +960,9 @@ def test_checklist_open_refuses_a_filtered_checklist(tmp_path, state_home,
     args = make_args(project_dir=str(project),
                      checklist=["example/audit/review"], reset=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_open(interpreter, args)
+    status = cli_module.do_checklist_open(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "hidden by checklist.filters" in capsys.readouterr().err
     state = checklists.checklist_state_dir(project)
     assert not state.exists()
@@ -1012,10 +1008,9 @@ def test_checklist_list_refuses_a_malformed_filter(tmp_path, monkeypatch,
     args = make_args(project_dir=str(tmp_path), active=False, verbose=0,
                      format='text')
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_list(interpreter, args)
+    status = cli_module.do_checklist_list(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "must be a list of glob patterns" in capsys.readouterr().err
 
 
@@ -1029,10 +1024,9 @@ def test_checklist_list_refuses_a_malformed_glob(tmp_path, monkeypatch,
     args = make_args(project_dir=str(tmp_path), active=False, verbose=0,
                      format='text')
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_list(interpreter, args)
+    status = cli_module.do_checklist_list(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "Invalid checklist.filters pattern" in capsys.readouterr().err
 
 
@@ -1347,10 +1341,9 @@ def test_checklist_commit_reports_unconfigured_vault(
     args = make_args(project_dir=str(project), copy="web", close=False,
                      edit=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_commit(interpreter, args)
+    status = cli_module.do_checklist_commit(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "not configured" in capsys.readouterr().err
 
 
@@ -1627,10 +1620,9 @@ def test_checklist_edit_reports_a_missing_editor(
                             2, "No such file or directory")))
     args = make_args(project_dir=str(project), copy="web")
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_edit(interpreter, args)
+    status = cli_module.do_checklist_edit(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "The editor could not be run" in capsys.readouterr().err
 
 
@@ -1689,10 +1681,9 @@ def test_checklist_commit_surfaces_git_failures(tmp_path, state_home,
     args = make_args(project_dir=str(project), copy="web", close=False,
                      edit=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_commit(interpreter, args)
+    status = cli_module.do_checklist_commit(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "git commit of the vault record failed" in \
         capsys.readouterr().err
     # The record stays on disk; the next commit re-attempts the git
@@ -1719,8 +1710,8 @@ def test_checklist_commit_retries_git_after_a_failure(tmp_path, state_home,
                             path=str(project), commit=failing)))
     args = make_args(project_dir=str(project), copy="web", close=False,
                      edit=False)
-    with pytest.raises(SystemExit):
-        cli_module.do_checklist_commit(interpreter, args)
+    status = cli_module.do_checklist_commit(interpreter, args)
+    assert status == 1
 
     healed = mock.Mock()
     monkeypatch.setattr(cli_module, "ProjectDir",
@@ -1851,10 +1842,9 @@ def test_checklist_commit_all_skips_invalid_copies(
     args = make_args(project_dir=str(project), copy=None, all=True,
                      close=False, edit=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_commit(interpreter, args)
+    status = cli_module.do_checklist_commit(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     captured = capsys.readouterr()
     assert "does not contain any task items" in captured.err
     # The valid copies of the batch still committed
@@ -1872,10 +1862,9 @@ def test_checklist_commit_all_without_open_copies(
     args = make_args(project_dir=str(project), copy=None, all=True,
                      close=False, edit=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_commit(interpreter, args)
+    status = cli_module.do_checklist_commit(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "No open copies" in capsys.readouterr().err
 
 
@@ -1885,10 +1874,9 @@ def test_checklist_commit_all_refuses_edit(
     args = make_args(project_dir=str(tmp_path), copy=None, all=True,
                      close=False, edit=True)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_commit(interpreter, args)
+    status = cli_module.do_checklist_commit(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "one copy at a time" in capsys.readouterr().err
 
 
@@ -1908,10 +1896,9 @@ def test_checklist_close_refuses_open_items(tmp_path, state_home,
     args = make_args(project_dir=str(project), copy="web", force=False,
                      all=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_close(interpreter, args)
+    status = cli_module.do_checklist_close(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     captured = capsys.readouterr()
     assert "is incomplete" in captured.err
     assert "Still open" not in captured.err
@@ -1955,10 +1942,9 @@ def test_checklist_open_refuses_a_zero_item_checklist(tmp_path, state_home,
     args = make_args(project_dir=str(project), checklist=["audit/review"],
                      reset=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_open(interpreter, args)
+    status = cli_module.do_checklist_open(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "does not contain any task items" in capsys.readouterr().err
     state = checklists.checklist_state_dir(project)
     assert not state.exists()
@@ -1984,10 +1970,9 @@ def test_checklist_commit_refuses_a_copy_without_its_checklist(
     args = make_args(project_dir=str(project), copy="web", close=False,
                      edit=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_commit(interpreter, args)
+    status = cli_module.do_checklist_commit(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "does not record its checklist" in capsys.readouterr().err
     assert not (project / "vault").exists()
 
@@ -2008,10 +1993,9 @@ def test_checklist_close_refuses_a_zero_item_copy(tmp_path, state_home,
     args = make_args(project_dir=str(project), copy="web", force=False,
                      all=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_close(interpreter, args)
+    status = cli_module.do_checklist_close(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "does not contain any task items" in capsys.readouterr().err
     assert (state / "web").exists()
 
@@ -2053,10 +2037,9 @@ def test_checklist_commit_refuses_a_zero_item_copy(tmp_path, state_home,
     args = make_args(project_dir=str(project), copy="web", close=False,
                      edit=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_commit(interpreter, args)
+    status = cli_module.do_checklist_commit(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "does not contain any task items" in capsys.readouterr().err
     assert not (project / "vault").exists()
 
@@ -2175,10 +2158,9 @@ def test_checklist_close_needs_a_copy_or_all(tmp_path, state_home,
     args = make_args(project_dir=str(project), copy=None, force=False,
                      all=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_close(interpreter, args)
+    status = cli_module.do_checklist_close(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "No open copies" in capsys.readouterr().err
 
 
@@ -2231,10 +2213,9 @@ def test_checklist_commit_refuses_vault_outside_project(
     args = make_args(project_dir=str(project), copy="web", close=False,
                      edit=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_commit(interpreter, args)
+    status = cli_module.do_checklist_commit(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "outside of the project" in capsys.readouterr().err
     assert not (tmp_path / "elsewhere").exists()
 
@@ -2257,10 +2238,9 @@ def test_checklist_commit_refuses_vault_escape(tmp_path, state_home,
     args = make_args(project_dir=str(project), copy="web", close=False,
                      edit=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_commit(interpreter, args)
+    status = cli_module.do_checklist_commit(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "outside of the project" in capsys.readouterr().err
 
 
@@ -2285,10 +2265,9 @@ def test_checklist_commit_refuses_symlink_vault(tmp_path, state_home,
     args = make_args(project_dir=str(project), copy="web", close=False,
                      edit=False)
 
-    with pytest.raises(SystemExit) as raised:
-        cli_module.do_checklist_commit(interpreter, args)
+    status = cli_module.do_checklist_commit(interpreter, args)
 
-    assert raised.value.code == 1
+    assert status == 1
     assert "outside of the project" in capsys.readouterr().err
 
 
