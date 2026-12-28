@@ -29,12 +29,11 @@ def test_env_executes_the_command(monkeypatch):
                         mock.Mock(return_value=runner))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               command_args=["ls"], scope="local")
-        cli_module.do_env(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           command_args=["ls"], scope="local")
+    status = cli_module.do_env(interpreter, args)
 
-    assert caught.value.code == 0
+    assert status == 0
     runner.execute.assert_called_once_with()
     runner.show_env.assert_not_called()
 
@@ -49,12 +48,11 @@ def test_env_shows_the_environment_without_a_command(monkeypatch, capsys):
                         mock.Mock(return_value=runner))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               command_args=[], scope="full")
-        cli_module.do_env(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           command_args=[], scope="full")
+    status = cli_module.do_env(interpreter, args)
 
-    assert caught.value.code == 0
+    assert status == 0
     runner.show_env.assert_called_once_with(scope="full")
     assert "DEBOPS_TEST_VARIABLE=1" in capsys.readouterr().out
 
@@ -69,12 +67,11 @@ def test_env_reports_an_aborted_hook(monkeypatch, capsys):
     monkeypatch.setattr(cli_module, "EnvRunner", mock.Mock(return_value=runner))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               command_args=["ls"], scope="local")
-        cli_module.do_env(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           command_args=["ls"], scope="local")
+    status = cli_module.do_env(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Hook pre-env aborted" in capsys.readouterr().err
 
 
@@ -84,12 +81,11 @@ def test_env_reports_a_project_failure(monkeypatch, capsys, exception):
                         mock.Mock(side_effect=exception("boom")))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               command_args=[], scope="local")
-        cli_module.do_env(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           command_args=[], scope="local")
+    status = cli_module.do_env(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err
 
 
@@ -103,10 +99,9 @@ def test_env_reports_a_runner_failure(monkeypatch, capsys, exception):
                         mock.Mock(side_effect=exception("boom")))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               command_args=[], scope="local")
-        cli_module.do_env(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           command_args=[], scope="local")
+    status = cli_module.do_env(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err

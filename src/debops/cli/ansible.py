@@ -300,7 +300,7 @@ def do_exec(context, args):
     except (IsADirectoryError, NotADirectoryError,
             ViewNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     try:
         runner = AnsibleRunner(project, ansible_args=args.ansible_args,
@@ -308,17 +308,17 @@ def do_exec(context, args):
     except (NoDefaultViewException, ValueError,
             FileNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     if args.eval:
         print(runner.eval())
-        sys.exit(0)
+        return 0
     else:
         try:
-            sys.exit(runner.execute())
+            return runner.execute()
         except ChildProcessError as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
 
 
 def do_run(context, args):
@@ -329,7 +329,7 @@ def do_run(context, args):
     except (IsADirectoryError, NotADirectoryError, ViewNotFoundError,
             ChildProcessError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     try:
         runner = AnsiblePlaybookRunner(
@@ -338,14 +338,14 @@ def do_run(context, args):
     except (NoDefaultViewException, ValueError,
             FileNotFoundError, ChildProcessError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     if args.eval:
         print(runner.eval())
-        sys.exit(0)
+        return 0
     else:
         try:
-            sys.exit(runner.execute())
+            return runner.execute()
         except (ChildProcessError, ValueError) as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
