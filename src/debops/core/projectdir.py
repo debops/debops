@@ -919,6 +919,16 @@ class ProjectDir(object):
                                        inspect_host=inspect_host,
                                        dry_run=dry_run, force=force)
 
+    def _write_view_ansible_config(self, view: str) -> AnsibleConfig:
+        """Write a modern view's configuration without selecting the view."""
+        config = AnsibleConfig(
+                os.path.join(self.path, 'ansible', 'views', view, 'ansible.cfg'),
+                project_type=self.project_type, view=view)
+        config.load_config()
+        config.merge_config(self.config.view(view)['ansible'])
+        config.write_config()
+        return config
+
     def _create_modern_project(self, path, default_view='system', venv=False,
                                spec_sources=None, allow_io=False,
                                dry_run=False, force=False, inspect_mode=None,
@@ -1115,15 +1125,7 @@ class ProjectDir(object):
         # configuration existed, so this is not applied there
         self._apply_venv_runtime()
 
-        self.ansible_cfg = AnsibleConfig(
-                os.path.join(self.path, 'ansible', 'views',
-                             default_view, 'ansible.cfg'),
-                project_type=self.project_type,
-                view=default_view)
-        self.ansible_cfg.load_config()
-        self.ansible_cfg.merge_config(
-                self.config.view(default_view)['ansible'])
-        self.ansible_cfg.write_config()
+        self.ansible_cfg = self._write_view_ansible_config(default_view)
 
         inspect_output = self._process_spec(
             inventory, pre_existing, spec_sources=spec_sources,
@@ -1614,15 +1616,7 @@ class ProjectDir(object):
                                                'conf.d'),
                                   scope='project')
 
-                self.ansible_cfg = AnsibleConfig(
-                        os.path.join(self.path, 'ansible', 'views',
-                                     view, 'ansible.cfg'),
-                        project_type=self.project_type,
-                        view=view)
-                self.ansible_cfg.load_config()
-                self.ansible_cfg.merge_config(
-                        self.config.view(view)['ansible'])
-                self.ansible_cfg.write_config()
+                self._write_view_ansible_config(view)
 
                 inspect_output = self._process_spec(inventory, pre_existing)
 
@@ -2047,15 +2041,9 @@ class ProjectDir(object):
                     inspect_mode=inspect_mode, inspect_host=inspect_host)
 
             if self.project_type == 'modern':
-                self.ansible_cfg = AnsibleConfig(
-                        os.path.join(self.path, 'ansible', 'views',
-                                     view, 'ansible.cfg'),
-                        project_type=self.project_type,
-                        view=view)
-                self.ansible_cfg.load_config()
-                self.ansible_cfg.merge_config(
-                        self.config.view(view)['ansible'])
-                self.ansible_cfg.write_config()
+                config = self._write_view_ansible_config(view)
+                if view == self.view:
+                    self.ansible_cfg = config
             elif self.project_type == 'legacy':
                 debops_cfg = (self.config.view('system')['ansible'])
                 self.ansible_cfg = AnsibleConfig(
@@ -2095,6 +2083,7 @@ class ProjectDir(object):
                            view=self.view)
         self.config = fresh.config
         self.view = fresh.view
+        self.ansible_cfg = fresh.ansible_cfg
         self._commands = fresh._commands
 
     def lock(self):
