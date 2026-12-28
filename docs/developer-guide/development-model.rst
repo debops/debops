@@ -96,5 +96,9 @@ GitLab environment to perform role and playbook tests.
 
 New commits in the DebOps monorepo trigger the automatic rebuild of the
 official DebOps Docker image and rebuild of the documentation on ReadTheDocs.
-New project releases are published manually in PyPI using signed Python
-packages.
+New project releases are published by the tag-triggered GitHub Actions
+workflows: the Python packages are published on PyPI through Trusted
+Publishing with PEP 740 attestations, and the container images are signed
+with :command:`cosign` and published on the GitHub Container Registry. See
+the :ref:`supply chain of trust <supply_chain>` page for the description of
+the process and the commands that verify each step.

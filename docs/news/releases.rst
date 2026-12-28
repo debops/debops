@@ -137,6 +137,10 @@ to the `Ansible Galaxy`__ as an exported Ansible Collection. The releases are
 also `tagged on GitHub`__. See the :ref:`install` documentation to learn how
 you can install DebOps in various ways.
 
+Each artifact in the release chain is signed. The :ref:`supply chain of trust
+<supply_chain>` page describes the publishing process and shows the commands
+that verify the signatures at every step.
+
 .. __: https://pypi.org/project/debops/
 .. __: https://galaxy.ansible.com/debops/debops
 .. __: https://github.com/debops/debops/releases
