@@ -11,13 +11,8 @@ import logging
 import pytest
 
 import debops.cli.project as cli_module
-from debops.cli.interpreter import Interpreter
 from debops.core.exceptions import InventorySpecError, NoDefaultViewException
-
-
-def make_interpreter(config=None):
-    return Interpreter(config if config is not None else mock.Mock(),
-                       cwd="/shell/cwd")
+from tests.unit.cli.helpers import make_interpreter
 
 
 def test_project_init_creates_the_project(monkeypatch):

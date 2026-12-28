@@ -74,8 +74,15 @@ def stream_handler():
 ])
 def test_parser_exits_before_startup(monkeypatch, argv, code):
     monkeypatch.setattr(sys, "argv", ["debops", *argv])
-    monkeypatch.setattr(main_module, "Configuration",
-                        lambda: pytest.fail("unexpected configuration read"))
+
+    def unexpected_startup(*args, **kwargs):
+        pytest.fail("parser tried to load configuration, open a project "
+                    "or access the network")
+
+    monkeypatch.setattr(main_module, "Configuration", unexpected_startup)
+    monkeypatch.setattr("debops.core.projectdir.ProjectDir.__init__", unexpected_startup)
+    monkeypatch.setattr("socket.getaddrinfo", unexpected_startup)
+    monkeypatch.setattr("socket.socket.connect", unexpected_startup)
     with mock.patch("debops.core.versioncheck.VersionCheck") as check:
         with pytest.raises(SystemExit) as exc:
             main_module.main()
