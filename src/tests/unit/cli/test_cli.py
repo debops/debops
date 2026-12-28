@@ -2,13 +2,7 @@
 # Copyright (C) 2026 DebOps <https://debops.org/>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""Tests for the command dispatch in ``debops.cli``.
-
-The ``Interpreter`` constructor builds a real configuration and a parsed
-command line; the tests replace both with stubs and either check that the
-right command method runs, or call the command methods directly with the
-project directory and the runners stubbed out.
-"""
+"""Command handlers with stub projects and runners."""
 
 from types import SimpleNamespace
 from unittest import mock
@@ -24,6 +18,7 @@ import pytest
 
 import debops.cli.interpreter as cli_module
 from debops.cli.interpreter import Interpreter
+from debops.cli.subcommands import Subcommands
 from debops.core import checklists
 from debops.core.exceptions import InventorySpecError, NoDefaultViewException
 from git import GitCommandError
@@ -41,23 +36,12 @@ def make_args(**kwargs):
 
 
 def make_interpreter(config=None):
-    interpreter = Interpreter.__new__(Interpreter)
-    interpreter.args = None
-    interpreter.config = (config if config is not None
-                          else mock.Mock())
     if config is None:
-        # The contract shape of Configuration.get: a list of segments;
-        # an unknown key resolves to the {} missing-sentinel
-        interpreter.config.get.side_effect = lambda items: (
+        config = mock.Mock()
+        config.get.side_effect = lambda items: (
             'vault/checklists'
             if items == ['checklist', 'commit_path'] else {})
-    interpreter.parsed_args = None
-    interpreter.cwd = "/shell/cwd"
-    return interpreter
-
-
-def make_parsed(section, command, args):
-    return SimpleNamespace(section=section, command=command, args=args)
+    return Interpreter(config, cwd="/shell/cwd")
 
 
 @pytest.fixture(autouse=True)
@@ -73,137 +57,25 @@ def state_home(tmp_path, monkeypatch):
     return home
 
 
-@pytest.mark.parametrize("command", ["init", "refresh", "lock", "unlock",
-                                     "mkview", "commit", "venv"])
-def test_init_dispatches_the_project_commands(monkeypatch, command):
-    args = make_args(project_dir="/tmp/example")
-    monkeypatch.setattr(cli_module, "Configuration",
-                        mock.Mock(return_value=SimpleNamespace()))
-    monkeypatch.setattr(cli_module, "Subcommands",
-                        mock.Mock(return_value=make_parsed("project",
-                                                           command, args)))
-    command_method = mock.Mock()
-    attribute = "do_project_" + command
-    monkeypatch.setattr(cli_module.Interpreter, attribute, command_method)
-
-    Interpreter(["debops"])
-
-    command_method.assert_called_once_with(args)
-
-
-def test_init_dispatches_the_exec_section(monkeypatch):
-    args = make_args(project_dir=".")
-    monkeypatch.setattr(cli_module, "Configuration",
-                        mock.Mock(return_value=SimpleNamespace()))
-    monkeypatch.setattr(cli_module, "Subcommands",
-                        mock.Mock(return_value=make_parsed("exec", None, args)))
-    method = mock.Mock()
-    monkeypatch.setattr(cli_module.Interpreter, "do_exec", method)
-
-    Interpreter(["debops"])
-
-    method.assert_called_once_with(args)
-
-
-@pytest.mark.parametrize("section", ["run", "check"])
-def test_init_dispatches_the_run_sections(monkeypatch, section):
-    args = make_args(project_dir=".")
-    monkeypatch.setattr(cli_module, "Configuration",
-                        mock.Mock(return_value=SimpleNamespace()))
-    monkeypatch.setattr(cli_module, "Subcommands",
-                        mock.Mock(return_value=make_parsed(section, None,
-                                                           args)))
-    method = mock.Mock()
-    monkeypatch.setattr(cli_module.Interpreter, "do_run", method)
-
-    Interpreter(["debops"])
-
-    method.assert_called_once_with(args)
-
-
-def test_init_dispatches_the_env_section(monkeypatch):
-    args = make_args(project_dir=".")
-    monkeypatch.setattr(cli_module, "Configuration",
-                        mock.Mock(return_value=SimpleNamespace()))
-    monkeypatch.setattr(cli_module, "Subcommands",
-                        mock.Mock(return_value=make_parsed("env", None, args)))
-    method = mock.Mock()
-    monkeypatch.setattr(cli_module.Interpreter, "do_env", method)
-
-    Interpreter(["debops"])
-
-    method.assert_called_once_with(args)
-
-
-def test_init_dispatches_the_tofu_section(monkeypatch):
-    args = make_args(project_dir=".")
-    monkeypatch.setattr(cli_module, "Configuration",
-                        mock.Mock(return_value=SimpleNamespace()))
-    monkeypatch.setattr(cli_module, "Subcommands",
-                        mock.Mock(return_value=make_parsed("tofu", None,
-                                                           args)))
-    method = mock.Mock()
-    monkeypatch.setattr(cli_module.Interpreter, "do_tofu", method)
-
-    Interpreter(["debops"])
-
-    method.assert_called_once_with(args)
-
-
-@pytest.mark.parametrize("command", ["list", "get", "set", "check"])
-def test_init_dispatches_the_config_commands(monkeypatch, command):
-    args = make_args(project_dir=".")
-    monkeypatch.setattr(cli_module, "Configuration",
-                        mock.Mock(return_value=SimpleNamespace()))
-    monkeypatch.setattr(cli_module, "Subcommands",
-                        mock.Mock(return_value=make_parsed("config", command,
-                                                           args)))
-    command_method = mock.Mock()
-    attribute = "do_config_" + command
-    monkeypatch.setattr(cli_module.Interpreter, attribute, command_method)
-
-    Interpreter(["debops"])
-
-    command_method.assert_called_once_with(args)
-
-
-@pytest.mark.parametrize("command", ["list", "open", "edit", "commit",
-                                     "close"])
-def test_init_dispatches_the_checklist_commands(monkeypatch, command):
-    args = make_args(project_dir=".")
-    monkeypatch.setattr(cli_module, "Configuration",
-                        mock.Mock(return_value=SimpleNamespace()))
-    monkeypatch.setattr(cli_module, "Subcommands",
-                        mock.Mock(return_value=make_parsed("checklist",
-                                                           command, args)))
-    command_method = mock.Mock()
-    attribute = "do_checklist_" + command
-    monkeypatch.setattr(cli_module.Interpreter, attribute, command_method)
-
-    Interpreter(["debops"])
-
-    command_method.assert_called_once_with(args)
-
-
 def test_checklist_list_defaults_the_verbose_to_zero():
-    parsed = cli_module.Subcommands(["debops", "checklist", "list"])
+    parsed = Subcommands(["debops", "checklist", "list"])
     assert parsed.args.verbose == 0
 
 
 def test_checklist_list_defaults_the_project_to_the_cwd():
-    parsed = cli_module.Subcommands(["debops", "checklist", "list"])
+    parsed = Subcommands(["debops", "checklist", "list"])
     assert parsed.args.project_dir == os.getcwd()
 
 
 def test_checklist_list_takes_selection_globs():
-    parsed = cli_module.Subcommands(["debops", "checklist", "list",
-                                     "debian/**", "system/*"])
+    parsed = Subcommands(["debops", "checklist", "list",
+                          "debian/**", "system/*"])
     assert parsed.args.glob == ["debian/**", "system/*"]
 
 
 def test_checklist_open_takes_a_view():
-    parsed = cli_module.Subcommands(["debops", "checklist", "open",
-                                     "-V", "custom", "audit/review"])
+    parsed = Subcommands(["debops", "checklist", "open",
+                          "-V", "custom", "audit/review"])
     assert parsed.args.view == "custom"
 
 
@@ -232,35 +104,35 @@ def test_checklist_project_resolves_the_view_by_default(monkeypatch):
 
 
 def test_checklist_open_takes_a_copy_id_and_a_checklist():
-    parsed = cli_module.Subcommands(["debops", "checklist", "open",
-                                     "web", "audit/review"])
+    parsed = Subcommands(["debops", "checklist", "open",
+                          "web", "audit/review"])
     assert parsed.args.checklist == ["web", "audit/review"]
 
 
 def test_checklist_open_defaults_the_copy_id_to_the_checklist():
-    parsed = cli_module.Subcommands(["debops", "checklist", "open",
-                                     "audit/review"])
+    parsed = Subcommands(["debops", "checklist", "open",
+                          "audit/review"])
     assert parsed.args.checklist == ["audit/review"]
 
 
 def test_checklist_open_reset_shorthand_parses():
-    parsed = cli_module.Subcommands(["debops", "checklist", "open",
-                                     "-r", "web", "audit/review"])
+    parsed = Subcommands(["debops", "checklist", "open",
+                          "-r", "web", "audit/review"])
     assert parsed.args.reset is True
     assert parsed.args.checklist == ["web", "audit/review"]
 
 
 def test_checklist_commit_short_flags_parse():
-    parsed = cli_module.Subcommands(["debops", "checklist", "commit",
-                                     "-c", "-e", "web"])
+    parsed = Subcommands(["debops", "checklist", "commit",
+                          "-c", "-e", "web"])
     assert parsed.args.close is True
     assert parsed.args.edit is True
 
 
 def test_checklist_open_rejects_extra_positionals(capsys):
     with pytest.raises(SystemExit) as raised:
-        cli_module.Subcommands(["debops", "checklist", "open",
-                                "a", "b", "c"])
+        Subcommands(["debops", "checklist", "open",
+                     "a", "b", "c"])
     assert raised.value.code == 2
     assert "copy id" in capsys.readouterr().err
 
@@ -2305,8 +2177,8 @@ def test_checklist_close_all_without_open_copies_is_silent(
 
 def test_checklist_close_rejects_copy_with_all(capsys):
     with pytest.raises(SystemExit) as raised:
-        cli_module.Subcommands(["debops", "checklist", "close",
-                                "web", "--all"])
+        Subcommands(["debops", "checklist", "close",
+                     "web", "--all"])
     assert raised.value.code == 2
     assert "not both" in capsys.readouterr().err
 
@@ -2330,30 +2202,10 @@ def test_checklist_close_needs_a_copy_or_all(tmp_path, state_home,
 
 
 def test_checklist_close_force_shorthand_parses():
-    parsed = cli_module.Subcommands(["debops", "checklist", "close",
-                                     "-f", "web"])
+    parsed = Subcommands(["debops", "checklist", "close",
+                          "-f", "web"])
     assert parsed.args.force is True
     assert parsed.args.all is False
-
-
-def test_init_ignores_unknown_project_commands(monkeypatch):
-    monkeypatch.setattr(cli_module, "Configuration",
-                        mock.Mock(return_value=SimpleNamespace()))
-    monkeypatch.setattr(cli_module, "Subcommands",
-                        mock.Mock(return_value=make_parsed(
-                            "project", "bogus", make_args())))
-    command_methods = {name: mock.Mock() for name in
-                       ("do_project_init", "do_project_refresh",
-                        "do_project_lock", "do_project_unlock",
-                        "do_project_mkview", "do_project_commit",
-                        "do_project_venv")}
-    for name, method in command_methods.items():
-        monkeypatch.setattr(cli_module.Interpreter, name, method)
-
-    Interpreter(["debops"])
-
-    for method in command_methods.values():
-        method.assert_not_called()
 
 
 def test_project_init_creates_the_project(monkeypatch):
@@ -3001,7 +2853,7 @@ def test_config_check_fails_on_dropped_options(configuration, monkeypatch):
         {"kind": "type", "file": "/etc/debops/conf.d/options.yml",
          "option": "syslog.port", "dropped": True,
          "message": "option 'syslog.port' must be of type integer, "
-                    "not str"})
+         "not str"})
     monkeypatch.setattr(cli_module, "ProjectDir",
                         mock.Mock(side_effect=NotADirectoryError("nope")))
     interpreter = make_interpreter(config=configuration)

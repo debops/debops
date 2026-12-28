@@ -33,10 +33,7 @@ def unwrapped(err):
 
 
 def make_interpreter():
-    interpreter = Interpreter.__new__(Interpreter)
-    interpreter.config = mock.Mock()
-    interpreter.cwd = "/shell/cwd"
-    return interpreter
+    return Interpreter(mock.Mock(), cwd="/shell/cwd")
 
 
 def stub_the_project(monkeypatch, project):

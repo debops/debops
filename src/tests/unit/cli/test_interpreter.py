@@ -1,0 +1,49 @@
+# Copyright (C) 2026 Maciej Delmanowski <drybjed@gmail.com>
+# Copyright (C) 2026 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+"""Parse real command lines and stop at the handler boundary."""
+
+from unittest import mock
+
+import pytest
+
+from debops.cli.interpreter import Interpreter
+from debops.cli.subcommands import Subcommands
+
+
+@pytest.mark.parametrize("argv, target, handler", [
+    ("project init", Interpreter, "do_project_init"),
+    ("project refresh", Interpreter, "do_project_refresh"),
+    ("project lock", Interpreter, "do_project_lock"),
+    ("project unlock", Interpreter, "do_project_unlock"),
+    ("project mkview web", Interpreter, "do_project_mkview"),
+    ("project commit", Interpreter, "do_project_commit"),
+    ("project venv install", Interpreter, "do_project_venv"),
+    ("checklist list", Interpreter, "do_checklist_list"),
+    ("checklist open audit", Interpreter, "do_checklist_open"),
+    ("checklist edit", Interpreter, "do_checklist_edit"),
+    ("checklist commit", Interpreter, "do_checklist_commit"),
+    ("checklist close", Interpreter, "do_checklist_close"),
+    ("config list", Interpreter, "do_config_list"),
+    ("config get", Interpreter, "do_config_get"),
+    ("config set key value", Interpreter, "do_config_set"),
+    ("config check", Interpreter, "do_config_check"),
+    ("exec all", Interpreter, "do_exec"),
+    ("run site", Interpreter, "do_run"),
+    ("check site", Interpreter, "do_run"),
+    ("env", Interpreter, "do_env"),
+    ("tofu plan", Interpreter, "do_tofu"),
+    ("ssh web", Interpreter, "do_ssh_connect"),
+    ("ssh config", Interpreter, "do_ssh_config"),
+    ("ssh rescan web", Interpreter, "do_ssh_rescan"),
+    ("scp src web:dst", Interpreter, "do_scp"),
+    ("sftp web", Interpreter, "do_sftp"),
+])
+def test_dispatch(argv, target, handler):
+    with mock.patch.object(target, handler, autospec=True, return_value=17) as run:
+        parsed = Subcommands(["debops", *argv.split()])
+        interpreter = Interpreter(mock.Mock(), cwd="/shell/cwd")
+        run.assert_not_called()
+        assert interpreter.dispatch(parsed) == 17
+        run.assert_called_once_with(interpreter, parsed.args)

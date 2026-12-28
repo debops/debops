@@ -87,13 +87,15 @@ def test_main_runs_the_interpreter_with_the_command_line(clean_logging,
                                                          monkeypatch):
     interpreter_class = stub_main_collaborators(monkeypatch)
 
-    main_module.main()
+    dispatch = interpreter_class.return_value.dispatch
+    dispatch.return_value = 17
+    assert main_module.run() == 17
 
-    # The interpreter receives the configuration main() already built:
-    # building a second one would load every configuration file twice
+    main_module.Subcommands.assert_called_once_with(sys.argv)
+    main_module.Configuration.assert_called_once_with()
     interpreter_class.assert_called_once_with(
-        list(os.sys.argv),
-        config=main_module.Configuration.return_value)
+        main_module.Configuration.return_value, cwd=os.getcwd())
+    dispatch.assert_called_once_with(main_module.Subcommands.return_value)
 
 
 def test_importing_the_package_installs_the_notice_level():
