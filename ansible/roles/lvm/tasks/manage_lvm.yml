@@ -17,7 +17,7 @@
     fstype: '{{ item.fs_type | d(lvm__default_fs_type) }}'
     state:  'absent'
   with_items: '{{ lvm__logical_volumes }}'
-  when: lvm__logical_volumes | d(False) and
+  when: lvm__logical_volumes is truthy and
         item.vg is defined and item.vg is truthy and
         item.lv is defined and item.lv is truthy and
         item.size is defined and item.size is truthy and
@@ -32,7 +32,7 @@
     force: '{{ item.force | d(omit) }}'
     state: 'absent'
   with_items: '{{ lvm__logical_volumes }}'
-  when: lvm__logical_volumes | d(False) and
+  when: lvm__logical_volumes is truthy and
         item.vg is defined and item.vg is truthy and
         item.lv is defined and item.lv is truthy and
         item.size is defined and item.size is truthy and
@@ -47,7 +47,8 @@
     force:      '{{ item.force | d(omit) }}'
     vg_options: '{{ item.options | d(omit) }}'
   with_items: '{{ lvm__volume_groups }}'
-  when: item.vg | d(False) and item.pvs | d(False)
+  when: item.vg | d(False) is truthy and
+        item.pvs | d(False) is truthy
 
 - name: Manage LVM Thin Pools
   community.general.lvol:
@@ -56,7 +57,7 @@
     size:     '{{ item.size }}'
     opts:     '{{ item.opts | d(omit) }}'
   with_items: '{{ lvm__thin_pools }}'
-  when: lvm__thin_pools | d(False) and
+  when: lvm__thin_pools is truthy and
         item.vg is defined and item.vg is truthy and
         item.thinpool is defined and item.thinpool is truthy and
         item.size is defined and item.size is truthy and
@@ -73,7 +74,7 @@
     shrink:     '{{ item.force | d(False) }}'
     state:      'present'
   with_items: '{{ lvm__logical_volumes }}'
-  when: lvm__logical_volumes | d(False) and
+  when: lvm__logical_volumes is truthy and
         item.vg is defined and item.vg is truthy and
         item.lv is defined and item.lv is truthy and
         item.size is defined and item.size is truthy and
@@ -88,7 +89,7 @@
     opts:   '{{ item.fs_opts | d(omit) }}'
     resizefs: '{{ item.fs_resizefs | d(omit) }}'
   with_items: '{{ lvm__logical_volumes }}'
-  when: lvm__logical_volumes | d(False) and
+  when: lvm__logical_volumes is truthy and
         item.vg is defined and item.vg is truthy and
         item.lv is defined and item.lv is truthy and
         item.size is defined and item.size is truthy and
@@ -110,7 +111,7 @@
     passno: '{{ item.mount_passno | d(omit) }}'
     fstab:  '{{ item.mount_fstab | d(omit) }}'
   with_items: '{{ lvm__logical_volumes }}'
-  when: lvm__logical_volumes | d(False) and
+  when: lvm__logical_volumes is truthy and
         item.vg is defined and item.vg is truthy and
         item.lv is defined and item.lv is truthy and
         item.size is defined and item.size is truthy and
