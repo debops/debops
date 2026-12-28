@@ -19,8 +19,7 @@ distribution method. This allows for distributed development without a single
 point of failure.
 
 The GnuPG software, along with it's Web Of Trust is used for user
-authentication and authorization. A special :command:`git` repository,
-`debops-keyring`_ contains the OpenPGP keyring with the set of current
-Developers, Project Leader and Contributors keys which can be used for code
-authentication.  SSH keys derived from these OpenPGP keys allow access to the
-Project's assets as needed.
+authentication and authorization. The OpenPGP keys of the current Developers,
+Project Leader and Contributors are published on the public keyservers and
+can be used for code authentication.  SSH keys derived from these OpenPGP
+keys allow access to the Project's assets as needed.
