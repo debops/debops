@@ -4938,15 +4938,11 @@
 .. _Organizational Structure: https://docs.debops.org/en/master/meta/policy/organizational-structure.html
 .. _DebOps Developer: https://docs.debops.org/en/master/meta/policy/organizational-structure.html#debops-policy-structure-developers
 .. _DebOps Developers: https://docs.debops.org/en/master/meta/policy/organizational-structure.html#debops-policy-structure-developers
-.. _Current DebOps Developers: https://docs.debops.org/en/latest/debops-keyring/docs/entities.html#debops-keyring-role-developers
 .. _DebOps project Leader: https://docs.debops.org/en/master/meta/policy/organizational-structure.html#debops-policy-structure-project-leader
-.. _Current DebOps project Leader: https://docs.debops.org/en/latest/debops-keyring/docs/entities.html#debops-keyring-role-leader
 .. _DebOps project Admin: https://docs.debops.org/en/master/meta/policy/organizational-structure.html#debops-policy-structure-project-admins
 .. _DebOps project Admins: https://docs.debops.org/en/master/meta/policy/organizational-structure.html#debops-policy-structure-project-admins
 .. _DebOps Contributor: https://docs.debops.org/en/master/meta/policy/organizational-structure.html#debops-policy-structure-contributors
 .. _DebOps Contributors: https://docs.debops.org/en/master/meta/policy/organizational-structure.html#debops-policy-structure-contributors
-.. _Current DebOps Contributors: https://docs.debops.org/en/latest/debops-keyring/docs/entities.html#debops-keyring-role-contributors
-.. _Current DebOps Bots: https://docs.debops.org/en/latest/debops-keyring/docs/entities.html#debops-keyring-role-bots
 .. _Author: https://docs.debops.org/en/master/meta/policy/organizational-structure.html#debops-policy-structure-authors
 .. _Authors: https://docs.debops.org/en/master/meta/policy/organizational-structure.html#debops-policy-structure-authors
 .. _Maintainer: https://docs.debops.org/en/master/meta/policy/organizational-structure.html#debops-policy-structure-maintainers
@@ -4958,7 +4954,6 @@
 .. _DebOps Code Signing Policy: https://docs.debops.org/en/latest/debops-policy/docs/code-signing-policy.html
 .. _DebOps Security Policy: https://docs.debops.org/en/latest/debops-policy/docs/security-policy.html
 .. _DebOps Security Announcements mailing list: https://lists.debops.org/mailman/listinfo/debops-security
-.. _debops-keyring: https://docs.debops.org/en/latest/debops-keyring/docs/index.html
 .. _`debops/docs`: https://github.com/debops/docs/
 .. _DebOps docs global.rst: https://github.com/debops/docs/blob/master/docs/includes/global.rst
 .. _debops__tpl_macros.j2: https://github.com/debops/debops-playbooks/blob/master/templates/debops__tpl_macros.j2
@@ -4985,15 +4980,10 @@
    4. Any HTTPS URL
    5. Any legacy HTTP URL
 
-.. _DebOps People: https://docs.debops.org/en/latest/debops-keyring/docs/entities.html
-
-.. _drybjed: https://docs.debops.org/en/latest/debops-keyring/docs/entities.html#debops-keyring-entity-drybjed
-.. _ypid: https://docs.debops.org/en/latest/debops-keyring/docs/entities.html#debops-keyring-entity-ypid
+.. _drybjed: https://github.com/drybjed/
+.. _ypid: https://github.com/ypid/
 .. _ypid-ansible-common: https://github.com/ypid/ypid-ansible-common/
 .. _ypid-ansible-inventory: https://github.com/ypid/ypid-ansible-inventory
-
-.. _le9i0nx: https://docs.debops.org/en/latest/debops-keyring/docs/entities.html#debops-keyring-entity-le9i0nx
-.. _muelli: https://docs.debops.org/en/latest/debops-keyring/docs/entities.html#debops-keyring-entity-muelli
 
 .. _AnBuKu: https://github.com/AnBuKu
 .. AuBuKa aka. hugi
