@@ -473,6 +473,21 @@ committed to version control; reinstalling the collections (for example with
 versions. Only the collections listed in the requirements file are locked;
 collections pulled in as their dependencies are resolved at install time.
 
+By default the collections are installed with the :command:`ansible-galaxy`
+command included with Ansible. The alternative `alai`__ collection manager
+is used when it is installed on the Ansible Controller -- for example with
+:command:`pipx install alai-sh` -- and every entry in the requirements file
+is one it can install: alai resolves the collections through its own index
+instead of the Galaxy API, so collection installs keep working when the
+Galaxy API is unavailable, and are noticeably faster. The
+``collections.manager`` configuration option selects the manager:
+``auto`` (the default) prefers alai under the conditions above,
+``alai`` and ``ansible-galaxy`` select one strictly. Entries which install
+a collection from a git repository, a tarball, a directory or a Galaxy
+server other than the default always run through :command:`ansible-galaxy`.
+
+.. __: https://alai.sh/
+
 
 .. _project_virtual_environment:
 
