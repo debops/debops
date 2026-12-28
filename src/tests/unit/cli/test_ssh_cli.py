@@ -2,7 +2,7 @@
 # Copyright (C) 2026 DebOps <https://debops.org/>
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The ssh suite handlers of the interpreter, driven in-process.
+"""The ssh suite handlers, driven in-process.
 
 The integration tests run the command line as a subprocess, which the
 coverage measurement does not see; these tests call the handlers
@@ -18,9 +18,9 @@ from unittest import mock
 
 import pytest
 
-import debops.cli.interpreter as cli_module
-from debops.cli.interpreter import Interpreter
+import debops.cli.ssh as cli_module
 from debops.cli.subcommands import Subcommands
+from tests.unit.cli.helpers import make_interpreter
 
 
 def unwrapped(err):
@@ -30,13 +30,6 @@ def unwrapped(err):
     assertions check the message text, not its formatting.
     """
     return ' '.join(err.split())
-
-
-def make_interpreter():
-    interpreter = Interpreter.__new__(Interpreter)
-    interpreter.config = mock.Mock()
-    interpreter.cwd = "/shell/cwd"
-    return interpreter
 
 
 def stub_the_project(monkeypatch, project):
@@ -113,10 +106,9 @@ def test_do_scp_eval_composes_the_command(monkeypatch, stub_project,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_scp(make_interpreter(), scp_args())
+    status = cli_module.do_scp(make_interpreter(), scp_args())
 
-    assert exit_info.value.code == 0
+    assert status == 0
     assert "192.0.2.10:/src" in capsys.readouterr().out
 
 
@@ -203,10 +195,9 @@ def test_do_scp_reports_the_missing_operands(monkeypatch, stub_project,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_scp(make_interpreter(), scp_args(sources=[]))
+    status = cli_module.do_scp(make_interpreter(), scp_args(sources=[]))
 
-    assert exit_info.value.code == 2
+    assert status == 2
     assert "required" in capsys.readouterr().err
 
 
@@ -215,11 +206,10 @@ def test_do_scp_reports_the_resolution_error(monkeypatch, stub_project,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_scp(make_interpreter(),
-                           scp_args(destination="unknown:/dst"))
+    status = cli_module.do_scp(make_interpreter(),
+                               scp_args(destination="unknown:/dst"))
 
-    assert exit_info.value.code == 1
+    assert status == 1
     assert "Cannot resolve" in capsys.readouterr().err
 
 
@@ -228,7 +218,7 @@ def test_do_scp_executes_the_command(monkeypatch, stub_project, fake_tools):
         raw={"binaries": dict(fake_tools["binaries"])}))
     executed = stub_the_execution(monkeypatch)
 
-    Interpreter.do_scp(make_interpreter(), scp_args(eval=False))
+    cli_module.do_scp(make_interpreter(), scp_args(eval=False))
 
     assert executed[0][0] == "/usr/bin/scp"
 
@@ -238,10 +228,9 @@ def test_do_sftp_eval_composes_the_command(monkeypatch, stub_project,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_sftp(make_interpreter(), sftp_args())
+    status = cli_module.do_sftp(make_interpreter(), sftp_args())
 
-    assert exit_info.value.code == 0
+    assert status == 0
     assert "admin@192.0.2.10" in capsys.readouterr().out
 
 
@@ -250,11 +239,10 @@ def test_do_sftp_eval_hands_the_arguments_over(monkeypatch, stub_project,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_sftp(make_interpreter(),
-                            sftp_args(handoff=["-b", "batch", "host"]))
+    status = cli_module.do_sftp(make_interpreter(),
+                                sftp_args(handoff=["-b", "batch", "host"]))
 
-    assert exit_info.value.code == 0
+    assert status == 0
     assert capsys.readouterr().out.strip() == "/usr/bin/sftp -b batch host"
 
 
@@ -263,11 +251,10 @@ def test_do_sftp_reports_the_resolution_error(monkeypatch, stub_project,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_sftp(make_interpreter(),
-                            sftp_args(destination="unknown"))
+    status = cli_module.do_sftp(make_interpreter(),
+                                sftp_args(destination="unknown"))
 
-    assert exit_info.value.code == 1
+    assert status == 1
     assert "Cannot resolve" in capsys.readouterr().err
 
 
@@ -276,7 +263,7 @@ def test_do_sftp_executes_the_command(monkeypatch, stub_project, fake_tools):
         raw={"binaries": dict(fake_tools["binaries"])}))
     executed = stub_the_execution(monkeypatch)
 
-    Interpreter.do_sftp(make_interpreter(), sftp_args(eval=False))
+    cli_module.do_sftp(make_interpreter(), sftp_args(eval=False))
 
     assert executed[0][0] == "/usr/bin/sftp"
 
@@ -286,10 +273,9 @@ def test_do_ssh_connect_eval_composes_the_command(monkeypatch, stub_project,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_connect(make_interpreter(), ssh_args())
+    status = cli_module.do_ssh_connect(make_interpreter(), ssh_args())
 
-    assert exit_info.value.code == 0
+    assert status == 0
     command = shlex.split(capsys.readouterr().out)
     assert command[command.index("-l") + 1] == "admin"
     assert command[-1] == "192.0.2.10"
@@ -301,11 +287,10 @@ def test_do_ssh_connect_eval_hands_the_arguments_over(monkeypatch,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_connect(make_interpreter(),
-                                   ssh_args(handoff=["--help"]))
+    status = cli_module.do_ssh_connect(make_interpreter(),
+                                       ssh_args(handoff=["--help"]))
 
-    assert exit_info.value.code == 0
+    assert status == 0
     assert capsys.readouterr().out.strip() == "/usr/bin/ssh --help"
 
 
@@ -315,11 +300,10 @@ def test_do_ssh_connect_reports_the_resolution_error(monkeypatch,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_connect(make_interpreter(),
-                                   ssh_args(host="unknown"))
+    status = cli_module.do_ssh_connect(make_interpreter(),
+                                       ssh_args(host="unknown"))
 
-    assert exit_info.value.code == 1
+    assert status == 1
     assert "Cannot resolve" in capsys.readouterr().err
 
 
@@ -329,7 +313,7 @@ def test_do_ssh_connect_executes_the_command(monkeypatch, stub_project,
         raw={"binaries": dict(fake_tools["binaries"])}))
     executed = stub_the_execution(monkeypatch)
 
-    Interpreter.do_ssh_connect(make_interpreter(), ssh_args(eval=False))
+    cli_module.do_ssh_connect(make_interpreter(), ssh_args(eval=False))
 
     assert executed[0][0] == "/usr/bin/ssh"
 
@@ -341,12 +325,11 @@ def test_do_ssh_rescan_eval_prints_the_actions(monkeypatch, stub_project,
         raw={"binaries": dict(fake_tools["binaries"])}))
     store = tmp_path / "store"
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(
-            make_interpreter(),
-            rescan_args(known_hosts_file=str(store)))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(),
+        rescan_args(known_hosts_file=str(store)))
 
-    assert exit_info.value.code == 0
+    assert status == 0
     out = capsys.readouterr().out
     assert "ssh-keygen -R '[web]:2222'" in out
     assert "-p 2222" in out
@@ -365,10 +348,10 @@ def test_do_ssh_rescan_eval_quotes_the_store_path(monkeypatch,
     spaced = tmp_path / "dir with spaces"
     store = spaced / "known_hosts"
 
-    with pytest.raises(SystemExit):
-        Interpreter.do_ssh_rescan(
-            make_interpreter(),
-            rescan_args(known_hosts_file=str(store)))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(),
+        rescan_args(known_hosts_file=str(store)))
+    assert status == 0
 
     out = capsys.readouterr().out
     assert "dir with spaces/known_hosts'" in out
@@ -380,9 +363,9 @@ def test_do_ssh_rescan_eval_with_the_remove_phase_only(monkeypatch,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit):
-        Interpreter.do_ssh_rescan(
-            make_interpreter(), rescan_args(remove=True))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(), rescan_args(remove=True))
+    assert status == 0
 
     out = capsys.readouterr().out
     assert "ssh-keygen" in out
@@ -395,9 +378,9 @@ def test_do_ssh_rescan_eval_with_the_scan_phase_only(monkeypatch,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit):
-        Interpreter.do_ssh_rescan(
-            make_interpreter(), rescan_args(scan=True))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(), rescan_args(scan=True))
+    assert status == 0
 
     out = capsys.readouterr().out
     assert "ssh-keyscan" in out
@@ -409,11 +392,10 @@ def test_do_ssh_rescan_reports_the_expansion_error(monkeypatch, stub_project,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(
-            make_interpreter(), rescan_args(hosts=["broken"]))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(), rescan_args(hosts=["broken"]))
 
-    assert exit_info.value.code == 1
+    assert status == 1
     assert "Cannot resolve the pattern" in capsys.readouterr().err
 
 
@@ -422,11 +404,10 @@ def test_do_ssh_rescan_fails_when_nothing_matches(monkeypatch, stub_project,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(
-            make_interpreter(), rescan_args(hosts=["none"]))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(), rescan_args(hosts=["none"]))
 
-    assert exit_info.value.code == 1
+    assert status == 1
     assert "No hosts matched" in capsys.readouterr().err
 
 
@@ -436,10 +417,9 @@ def test_do_ssh_rescan_eval_requires_a_store(monkeypatch, stub_project,
         raw={"binaries": dict(fake_tools["binaries"]),
              "views": {"system": {"ssh": {"known_hosts": "project"}}}}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(make_interpreter(), rescan_args())
+    status = cli_module.do_ssh_rescan(make_interpreter(), rescan_args())
 
-    assert exit_info.value.code == 1
+    assert status == 1
     assert "does not declare a known_hosts store" \
         in unwrapped(capsys.readouterr().err)
 
@@ -456,12 +436,11 @@ def test_do_ssh_rescan_refreshes_the_hosts(monkeypatch, stub_project,
     stub_the_project(monkeypatch, stub_project(raw={"binaries": binaries}))
     store = tmp_path / "store"
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(
-            make_interpreter(),
-            rescan_args(eval=False, known_hosts_file=str(store)))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(),
+        rescan_args(eval=False, known_hosts_file=str(store)))
 
-    assert exit_info.value.code == 0
+    assert status == 0
     assert store.read_text().strip()
 
 
@@ -474,12 +453,11 @@ def test_do_ssh_rescan_reports_the_failed_hosts(monkeypatch, stub_project,
     stub_the_project(monkeypatch, stub_project(raw={"binaries": binaries}))
     store = tmp_path / "store"
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(
-            make_interpreter(),
-            rescan_args(eval=False, known_hosts_file=str(store)))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(),
+        rescan_args(eval=False, known_hosts_file=str(store)))
 
-    assert exit_info.value.code == 1
+    assert status == 1
     assert "Cannot refresh" in capsys.readouterr().err
 
 
@@ -489,11 +467,10 @@ def test_do_ssh_rescan_reports_the_store_error(monkeypatch, stub_project,
         raw={"binaries": dict(fake_tools["binaries"]),
              "views": {"system": {"ssh": {"known_hosts": "project"}}}}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(
-            make_interpreter(), rescan_args(eval=False))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(), rescan_args(eval=False))
 
-    assert exit_info.value.code == 1
+    assert status == 1
     assert "does not declare a known_hosts store" in \
         unwrapped(capsys.readouterr().err)
 
@@ -515,11 +492,10 @@ def test_do_ssh_rescan_reads_the_defaults_from_the_configuration(
 
     monkeypatch.setattr("debops.core.ssh.rescan_hosts", capture)
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(
-            make_interpreter(), rescan_args(eval=False))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(), rescan_args(eval=False))
 
-    assert exit_info.value.code == 0
+    assert status == 0
     assert calls[0]["dns_mode"] == "no-dns"
     assert callable(calls[0]["confirm"])
 
@@ -541,20 +517,20 @@ def test_do_ssh_rescan_options_override_the_configuration(
 
     monkeypatch.setattr("debops.core.ssh.rescan_hosts", capture)
 
-    with pytest.raises(SystemExit):
-        Interpreter.do_ssh_rescan(
-            make_interpreter(),
-            rescan_args(eval=False, dns_mode="dns-verify",
-                        confirm=False))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(),
+        rescan_args(eval=False, dns_mode="dns-verify",
+                    confirm=False))
+    assert status == 0
 
     assert calls[0]["dns_mode"] == "dns-verify"
     assert calls[0]["confirm"] is None
 
-    with pytest.raises(SystemExit):
-        Interpreter.do_ssh_rescan(
-            make_interpreter(),
-            rescan_args(eval=False, dns_mode="dns-verify",
-                        confirm=True))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(),
+        rescan_args(eval=False, dns_mode="dns-verify",
+                    confirm=True))
+    assert status == 0
 
     assert calls[1]["confirm"] is not None
 
@@ -567,11 +543,10 @@ def test_do_ssh_rescan_reports_an_unknown_resolver_mode(
         raw={"binaries": dict(fake_tools["binaries"]),
              "ssh": {"rescan": {"resolver_mode": "bogus"}}}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(
-            make_interpreter(), rescan_args(eval=False))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(), rescan_args(eval=False))
 
-    assert exit_info.value.code == 1
+    assert status == 1
     assert "unknown DNS verification mode" in capsys.readouterr().err
 
 
@@ -605,11 +580,10 @@ def test_do_ssh_rescan_eval_reports_the_resolution_failures(
     project_stub = stub_project(raw={"binaries": binaries})
     stub_the_project(monkeypatch, project_stub)
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(
-            make_interpreter(), rescan_args(hosts=["bad", "web"]))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(), rescan_args(hosts=["bad", "web"]))
 
-    assert exit_info.value.code == 0
+    assert status == 0
     captured = capsys.readouterr()
     assert "Cannot refresh the known_hosts entries of the host " \
            "\"bad\"" in captured.err
@@ -627,12 +601,11 @@ def test_do_ssh_config_write_reports_the_error(monkeypatch, stub_project,
                         lambda path: str(blocker / "sub"))
     stub_the_project(monkeypatch, stub_project())
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_config(
-            make_interpreter(),
-            config_args(write=True, project_dir=str(tmp_path)))
+    status = cli_module.do_ssh_config(
+        make_interpreter(),
+        config_args(write=True, project_dir=str(tmp_path)))
 
-    assert exit_info.value.code == 1
+    assert status == 1
 
 
 @pytest.mark.parametrize("handler,args_factory", [
@@ -650,21 +623,17 @@ def test_handlers_report_the_project_errors(monkeypatch, stub_project,
         cli_module, "ProjectDir",
         mock.Mock(side_effect=IsADirectoryError("locked")))
 
-    with pytest.raises(SystemExit) as exit_info:
-        getattr(Interpreter, handler)(make_interpreter(), args_factory())
+    status = getattr(cli_module, handler)(make_interpreter(), args_factory())
 
-    assert exit_info.value.code == 1
+    assert status == 1
     assert "locked" in capsys.readouterr().err
 
 
 def test_ssh_connect_requires_a_destination(capsys):
     """The section parser dispatches on the first token; the connect
     parser reports the missing destination on its own."""
-    cli = Subcommands(["debops", "ssh", "placeholder"])
-    cli.args = ["debops", "ssh"]
-
     with pytest.raises(SystemExit) as exit_info:
-        cli.do_ssh_connect()
+        Subcommands(["debops", "ssh", "--eval"])
 
     assert exit_info.value.code == 2
     assert "destination" in capsys.readouterr().err
@@ -713,11 +682,11 @@ def test_do_ssh_rescan_prints_the_host_count_and_estimate(
                         mock.Mock(side_effect=socket.gaierror('no dns')))
     store = tmp_path / "store"
 
-    with pytest.raises(SystemExit):
-        Interpreter.do_ssh_rescan(
-            make_interpreter(),
-            rescan_args(eval=True, known_hosts_file=str(store),
-                        hosts=["multi", "solo"]))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(),
+        rescan_args(eval=True, known_hosts_file=str(store),
+                    hosts=["multi", "solo"]))
+    assert status == 0
 
     out = capsys.readouterr().out
     assert "ssh-keygen" in out
@@ -731,10 +700,10 @@ def test_do_ssh_rescan_skips_the_estimate_for_short_scans(
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit):
-        Interpreter.do_ssh_rescan(
-            make_interpreter(),
-            rescan_args(eval=True, hosts=["multi", "solo"]))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(),
+        rescan_args(eval=True, hosts=["multi", "solo"]))
+    assert status == 0
 
     assert "estimated time" not in capsys.readouterr().out
 
@@ -748,9 +717,9 @@ def test_do_ssh_rescan_prints_the_estimate_for_long_scans(
     monkeypatch.setattr('socket.getaddrinfo',
                         mock.Mock(side_effect=socket.gaierror('no dns')))
 
-    with pytest.raises(SystemExit):
-        Interpreter.do_ssh_rescan(
-            make_interpreter(), rescan_args(eval=True, hosts=["many"]))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(), rescan_args(eval=True, hosts=["many"]))
+    assert status == 0
 
     out = capsys.readouterr().out
     assert "Scanning 100 hosts" in out
@@ -766,13 +735,12 @@ def test_ssh_handoff_forwards_the_collected_options(monkeypatch,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_connect(
-            make_interpreter(),
-            ssh_args(eval=True, handoff=["web01"],
-                     ssh_extra_args=["-L", "8080:localhost:80"]))
+    status = cli_module.do_ssh_connect(
+        make_interpreter(),
+        ssh_args(eval=True, handoff=["web01"],
+                 ssh_extra_args=["-L", "8080:localhost:80"]))
 
-    assert exit_info.value.code == 0
+    assert status == 0
     command = shlex.split(capsys.readouterr().out)
     assert command[command.index("web01") - 2:command.index("web01")] == \
         ["-L", "8080:localhost:80"]
@@ -788,13 +756,12 @@ def test_ssh_handoff_applies_the_collected_user_and_port(monkeypatch,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_connect(
-            make_interpreter(),
-            ssh_args(eval=True, handoff=["web01"], user="alice",
-                     port=2222))
+    status = cli_module.do_ssh_connect(
+        make_interpreter(),
+        ssh_args(eval=True, handoff=["web01"], user="alice",
+                 port=2222))
 
-    assert exit_info.value.code == 0
+    assert status == 0
     command = shlex.split(capsys.readouterr().out)
     assert in_sequence_list(command, [["-l", "alice"],
                                       ["-p", "2222"],
@@ -807,13 +774,12 @@ def test_sftp_handoff_forwards_the_collected_options(monkeypatch,
     stub_the_project(monkeypatch, stub_project(
         raw={"binaries": dict(fake_tools["binaries"])}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_sftp(
-            make_interpreter(),
-            sftp_args(eval=True, handoff=["host"],
-                      sftp_head_args=["-q"]))
+    status = cli_module.do_sftp(
+        make_interpreter(),
+        sftp_args(eval=True, handoff=["host"],
+                  sftp_head_args=["-q"]))
 
-    assert exit_info.value.code == 0
+    assert status == 0
     assert capsys.readouterr().out.strip() == "/usr/bin/sftp -q host"
 
 
@@ -826,11 +792,10 @@ def test_do_ssh_connect_reports_the_builder_errors(monkeypatch,
         raw={"binaries": dict(fake_tools["binaries"]),
              "views": {"system": {"ssh": {"known_hosts": "project"}}}}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_connect(
-            make_interpreter(), ssh_args(eval=True))
+    status = cli_module.do_ssh_connect(
+        make_interpreter(), ssh_args(eval=True))
 
-    assert exit_info.value.code == 1
+    assert status == 1
     assert "does not declare a known_hosts store" in \
         unwrapped(capsys.readouterr().err)
 
@@ -847,12 +812,11 @@ def test_do_ssh_rescan_declines_when_the_input_ends(monkeypatch,
     store = tmp_path / "store"
     store.write_text("old\n")
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(
-            make_interpreter(),
-            rescan_args(confirm=True, known_hosts_file=str(store)))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(),
+        rescan_args(confirm=True, known_hosts_file=str(store)))
 
-    assert exit_info.value.code == 0
+    assert status == 0
     assert store.read_text() == "old\n"
 
 
@@ -865,12 +829,11 @@ def test_ssh_handoff_reports_the_store_refusal(monkeypatch, stub_project,
         raw={"binaries": dict(fake_tools["binaries"]),
              "views": {"system": {"ssh": {"known_hosts": "project"}}}}))
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_connect(
-            make_interpreter(),
-            ssh_args(eval=True, handoff=["web01"], accept=True))
+    status = cli_module.do_ssh_connect(
+        make_interpreter(),
+        ssh_args(eval=True, handoff=["web01"], accept=True))
 
-    assert exit_info.value.code == 1
+    assert status == 1
     assert "does not declare a known_hosts store" in \
         unwrapped(capsys.readouterr().err)
 
@@ -886,12 +849,11 @@ def test_do_ssh_rescan_declines_the_word_no(monkeypatch, stub_project,
     store = tmp_path / "store"
     store.write_text("old\n")
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(
-            make_interpreter(),
-            rescan_args(confirm=True, known_hosts_file=str(store)))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(),
+        rescan_args(confirm=True, known_hosts_file=str(store)))
 
-    assert exit_info.value.code == 0
+    assert status == 0
     assert store.read_text() == "old\n"
 
 
@@ -905,12 +867,11 @@ def test_do_ssh_rescan_declines_a_bare_enter(monkeypatch, stub_project,
     store = tmp_path / "store"
     store.write_text("old\n")
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(
-            make_interpreter(),
-            rescan_args(confirm=True, known_hosts_file=str(store)))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(),
+        rescan_args(confirm=True, known_hosts_file=str(store)))
 
-    assert exit_info.value.code == 0
+    assert status == 0
     assert store.read_text() == "old\n"
 
 
@@ -927,11 +888,10 @@ def test_do_ssh_rescan_accepts_an_explicit_yes(monkeypatch, stub_project,
     monkeypatch.setattr("builtins.input", mock.Mock(return_value="y"))
     store = tmp_path / "store"
 
-    with pytest.raises(SystemExit) as exit_info:
-        Interpreter.do_ssh_rescan(
-            make_interpreter(),
-            rescan_args(eval=False, confirm=True,
-                        known_hosts_file=str(store)))
+    status = cli_module.do_ssh_rescan(
+        make_interpreter(),
+        rescan_args(eval=False, confirm=True,
+                    known_hosts_file=str(store)))
 
-    assert exit_info.value.code == 0
+    assert status == 0
     assert store.read_text().strip()

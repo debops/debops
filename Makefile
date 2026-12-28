@@ -277,6 +277,14 @@ install-collections: ansible.cfg
 	@printf "%s\n" "Installing Ansible Collection dependencies..."
 	@ansible-galaxy collection install -v -r requirements.yml
 
+.PHONY: install-collections-alai
+install-collections-alai: ansible.cfg
+	@printf "%s\n" "Installing Ansible Collection dependencies with alai..."
+	@./lib/tests/alai-collection-requirements | xargs \
+		alai collection install --collections-dir \
+		$$(sed -n 's/^collections_path = \(.*\)/\1/p' ansible.cfg \
+			| cut -d: -f1)
+
 .PHONY: test-playbook-syntax
 test-playbook-syntax: ansible.cfg install-collections
 	@printf "%s\n" "Testing Ansible playbook syntax..."

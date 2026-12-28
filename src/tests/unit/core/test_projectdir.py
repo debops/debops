@@ -28,6 +28,7 @@ import pytest
 import debops.core.projectdir as projectdir_module
 import debops.core.tofu.binary as binary_module
 from debops import get_project_context
+from debops.core.ansible.projectrunner import AnsibleProjectRunner
 from debops.core.config import Configuration
 from debops.core.exceptions import ViewNotFoundError
 from debops.core.projectdir import ProjectDir
@@ -1422,9 +1423,10 @@ DEFAULT_PROJECT_RAW = {
 
 @pytest.fixture(autouse=True)
 def _restore_environ():
-    """'Configuration.set_env()' mutates 'os.environ'; undo the changes
-    after each test."""
+    """Keep the caller's project and inventory out of temporary projects."""
     saved = os.environ.copy()
+    os.environ.pop("ANSIBLE_CONFIG", None)
+    os.environ.pop("DEBOPS_ANSIBLE_INVENTORY", None)
     yield
     os.environ.clear()
     os.environ.update(saved)
@@ -1460,6 +1462,85 @@ def write_modern_project(tmp_path, conf_d=None):
     if conf_d is not None:
         (conf_d_dir / "project.yml").write_text(conf_d)
     return tmp_path
+
+
+def open_project_with_views(tmp_path, selected, views):
+    conf = "views:\n"
+    for view in views:
+        conf += (f"  {view}:\n"
+                 "    ansible:\n"
+                 "      defaults:\n"
+                 f"        inventory: {view}/hosts\n")
+    write_modern_project(tmp_path, conf)
+    active = tmp_path / "ansible" / "views" / selected
+    active.mkdir(parents=True)
+    (active / "ansible.cfg").write_text("[defaults]\ninventory = initial\n")
+    return ProjectDir(str(tmp_path), config=make_configuration(), view=selected)
+
+
+def assert_active_view(project, view, inventory):
+    path = os.path.join(project.path, "ansible", "views", view, "ansible.cfg")
+    assert project.view == view
+    assert project.ansible_cfg.path == path
+    assert project.ansible_cfg.get_option("inventory") == inventory
+    assert project.environment()["ANSIBLE_CONFIG"] == path
+    assert AnsibleProjectRunner(project)._inventory_paths == [inventory]
+
+
+@pytest.mark.parametrize("selected", ["system", "web"])
+def test_refresh_updates_the_selected_view(tmp_path, selected):
+    views = ("system", "web")
+    project = open_project_with_views(tmp_path, selected, views)
+
+    project.refresh()
+
+    for view in views:
+        cfg = configparser.ConfigParser()
+        cfg.read(tmp_path / "ansible" / "views" / view / "ansible.cfg")
+        assert cfg["defaults"]["inventory"] == f"{view}/hosts"
+    assert_active_view(project, selected, f"{selected}/hosts")
+
+
+def test_refresh_failure_does_not_select_another_view(tmp_path):
+    project = open_project_with_views(tmp_path, "system", ("system", "web"))
+    (tmp_path / "ansible" / "views" / "web" / "ansible.cfg").mkdir(parents=True)
+
+    with pytest.raises(IsADirectoryError):
+        project.refresh()
+
+    assert_active_view(project, "system", "system/hosts")
+
+
+def test_refresh_legacy_project_keeps_inventory_override(tmp_path, monkeypatch):
+    monkeypatch.setenv("DEBOPS_ANSIBLE_INVENTORY", "custom")
+    (tmp_path / ".debops.cfg").write_text("[ansible defaults]\ninventory = hosts\n")
+    project = ProjectDir(str(tmp_path), config=make_configuration())
+
+    project.refresh()
+
+    assert project.ansible_cfg.path == str(tmp_path / "ansible.cfg")
+    assert project.ansible_cfg.get_option("inventory") == "hosts"
+    assert project.environment()["DEBOPS_ANSIBLE_INVENTORY"] == "custom"
+
+
+def test_mkview_keeps_the_selected_view(tmp_path):
+    project = open_project_with_views(tmp_path, "system", ("system",))
+
+    project.mkview("web")
+
+    assert (tmp_path / "ansible" / "views" / "web" / "ansible.cfg").is_file()
+    assert_active_view(project, "system", "initial")
+
+
+def test_reload_reads_the_selected_ansible_config(tmp_path, monkeypatch):
+    project = open_project_with_views(tmp_path, "web", ("system", "web"))
+    monkeypatch.setattr(projectdir_module, "Configuration", make_configuration)
+    (tmp_path / "ansible" / "views" / "web" / "ansible.cfg").write_text(
+        "[defaults]\ninventory = changed\n")
+
+    project.reload()
+
+    assert_active_view(project, "web", "changed")
 
 
 def test_init_detects_a_legacy_project(tmp_path, monkeypatch):

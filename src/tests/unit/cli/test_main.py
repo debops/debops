@@ -65,17 +65,44 @@ def stream_handler():
             and not isinstance(handler, SysLogHandler)][0]
 
 
+@pytest.mark.parametrize("argv, code", [
+    (["--help"], 0),
+    (["--version"], 0),
+    (["run", "--help-ansible"], 0),
+    (["project", "init", "--help"], 0),
+    (["checklist", "open"], 2),
+])
+def test_parser_exits_before_startup(monkeypatch, argv, code):
+    monkeypatch.setattr(sys, "argv", ["debops", *argv])
+
+    def unexpected_startup(*args, **kwargs):
+        pytest.fail("parser tried to load configuration, open a project "
+                    "or access the network")
+
+    monkeypatch.setattr(main_module, "Configuration", unexpected_startup)
+    monkeypatch.setattr("debops.core.projectdir.ProjectDir.__init__", unexpected_startup)
+    monkeypatch.setattr("socket.getaddrinfo", unexpected_startup)
+    monkeypatch.setattr("socket.socket.connect", unexpected_startup)
+    with mock.patch("debops.core.versioncheck.VersionCheck") as check:
+        with pytest.raises(SystemExit) as exc:
+            main_module.main()
+    assert exc.value.code == code
+    check.assert_not_called()
+
+
 def test_main_runs_the_interpreter_with_the_command_line(clean_logging,
                                                          monkeypatch):
     interpreter_class = stub_main_collaborators(monkeypatch)
 
-    main_module.main()
+    dispatch = interpreter_class.return_value.dispatch
+    dispatch.return_value = 17
+    assert main_module.run() == 17
 
-    # The interpreter receives the configuration main() already built:
-    # building a second one would load every configuration file twice
+    main_module.Subcommands.assert_called_once_with(sys.argv)
+    main_module.Configuration.assert_called_once_with()
     interpreter_class.assert_called_once_with(
-        list(os.sys.argv),
-        config=main_module.Configuration.return_value)
+        main_module.Configuration.return_value, cwd=os.getcwd())
+    dispatch.assert_called_once_with(main_module.Subcommands.return_value)
 
 
 def test_importing_the_package_installs_the_notice_level():

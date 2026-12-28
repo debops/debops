@@ -306,7 +306,14 @@ jobs:
           "${RUNNER_TEMP}/venv/bin/pip" check
           echo "${RUNNER_TEMP}/venv/bin" >> "$GITHUB_PATH"
 
+      - name: Install the alai collection manager
+        run: |
+          pipx install 'alai-sh==0.2.0'
+          alai --version
+
       - name: Run unit and integration tests
+        env:
+          DEBOPS_COLLECTIONS_MANAGER: 'alai'
         run: |
           make clean-tests
           make test-coverage

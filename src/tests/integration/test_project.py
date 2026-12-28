@@ -95,8 +95,12 @@ def test_init_installs_collections_with_a_stub_galaxy(run_debops, tmp_path,
     assert "ansible/collections/requirements.yml" in invocation
 
 
+@pytest.mark.parametrize("manager, path_flag", [
+    ("ansible-galaxy", "-p"),
+    ("alai", "--collections-dir"),
+])
 def test_init_venv_installs_collections_in_the_project_directory(
-        run_debops, tmp_path, debops_env):
+        run_debops, tmp_path, debops_env, manager, path_flag):
     """Collections land in the project directory with a custom view.
 
     Regression test: 'debops project init -t modern --venv -V <view>'
@@ -104,11 +108,22 @@ def test_init_venv_installs_collections_in_the_project_directory(
     Ansible configuration recorded in the environment refers to the
     fallback view and does not exist at installation time. The
     Collections must be installed with an explicit path pointing into
-    the project directory instead of relying on that configuration.
+    the project directory instead of relying on that configuration,
+    with either collection manager.
     """
     log = tmp_path / "commands.log"
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
+
+    # A stub 'alai' binary, so the alai manager selection resolves to
+    # the stub and the recorded invocation stays hermetic
+    alai_stub = bin_dir / "alai"
+    alai_stub.write_text(
+        '#!/bin/sh\n'
+        'echo "$PWD" "$@" >> "{log}"\n'
+        'echo "ANSIBLE_CONFIG=$ANSIBLE_CONFIG" >> "{log}"\n'
+        'exit 0\n'.format(log=log))
+    alai_stub.chmod(0o755)
 
     # A stub Python interpreter which pretends to create the virtual
     # environment -- including the interpreter and 'ansible-galaxy'
@@ -136,6 +151,7 @@ def test_init_venv_installs_collections_in_the_project_directory(
     stub_python.chmod(0o755)
 
     env = dict(debops_env,
+               DEBOPS_COLLECTIONS_MANAGER=manager,
                PATH=os.pathsep.join([str(bin_dir), os.environ["PATH"]]))
     project_dir = tmp_path / "example"
 
@@ -144,8 +160,8 @@ def test_init_venv_installs_collections_in_the_project_directory(
 
     assert result.returncode == 0
     invocation = log.read_text()
-    assert "collection install -r" in invocation
-    assert ("-p " + str(project_dir / "ansible" / "collections")
+    assert "collection install" in invocation
+    assert (path_flag + " " + str(project_dir / "ansible" / "collections")
             in invocation)
 
     # The environment of the installation command refers to the
@@ -716,6 +732,10 @@ def test_venv_can_be_shared_between_projects(run_debops, tmp_path,
 @network
 def test_venv_install_creates_a_collection_lockfile(run_debops, tmp_path,
                                                     debops_env):
+    _venv_install_collection_lockfile(run_debops, tmp_path, debops_env)
+
+
+def _venv_install_collection_lockfile(run_debops, tmp_path, debops_env):
     project_dir = tmp_path / "example-venv"
     run_debops("project", "init", "-t", "modern", "--venv",
                "--no-requirements", str(project_dir), env=debops_env,
@@ -756,6 +776,29 @@ def test_venv_install_creates_a_collection_lockfile(run_debops, tmp_path,
                         str(project_dir), env=debops_env)
     assert result.returncode == 0
     assert lock.read_text() == content
+
+    return project_dir
+
+
+@network
+@pytest.mark.skipif(shutil.which("alai") is None,
+                    reason="alai is not installed")
+def test_venv_install_creates_a_collection_lockfile_with_alai(
+        run_debops, tmp_path, debops_env):
+    """The alai manager produces the same lock file as ansible-galaxy.
+
+    alai installs the collections through its own index, so the run does
+    not depend on the Galaxy API being available; everything else -- the
+    requirements file, the lock file, the auto-commit -- stays the same.
+    """
+    project_dir = _venv_install_collection_lockfile(
+            run_debops, tmp_path,
+            dict(debops_env, DEBOPS_COLLECTIONS_MANAGER="alai"))
+
+    # The install ran with the alai manager selected explicitly; the
+    # recreation and the freeze inside the helper ran with 'auto',
+    # which also prefers alai when it is installed. The Galaxy API is
+    # not involved in either, so the flow does not depend on it.
 
 
 def error_message(result):

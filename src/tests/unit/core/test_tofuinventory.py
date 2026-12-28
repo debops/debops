@@ -998,11 +998,11 @@ def test_the_unknown_hosts_format_is_refused(inventory_project):
 def inventory_operation(monkeypatch, rc=0, output='{}', changes=None,
                         unlock=True, render_error=None, dry_run=False,
                         diff=False, force=False, state_refresh=False,
-                        refresh_rc=0):
-    """Run the interpreter's inventory operation with the runner, the
+                        refresh_rc=0, expected_status=0):
+    """Run the CLI inventory operation with the runner, the
     secret store and the renderer stubbed; returns the stubs."""
     from types import SimpleNamespace
-    import debops.cli.interpreter as cli_module
+    import debops.cli.tofu as cli_module
 
     runner = mock.Mock()
     runner.execute.return_value = (rc, output)
@@ -1033,10 +1033,7 @@ def inventory_operation(monkeypatch, rc=0, output='{}', changes=None,
                                   if 'views' in raw else {},
                                   view_names=lambda: list(
                                       raw.get('views', {}).keys())))
-    # A bare interpreter instance: the operation prints through the
-    # real '_render_tofu_changes', which a Mock self would swallow
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
-    interpreter._do_tofu_inventory(args, project)
+    assert cli_module._do_tofu_inventory(args, project) == expected_status
     return runner_stub, store, inventory_module.render_inventory
 
 
@@ -1131,11 +1128,11 @@ def test_the_default_render_does_not_refresh(monkeypatch):
 def test_a_failed_refresh_refuses_the_render(monkeypatch, capsys):
     """A 'tofu refresh' which fails exits with its code: nothing is
     rendered and the outputs are never collected."""
-    with pytest.raises(SystemExit) as exc:
-        inventory_operation(monkeypatch, force=True, refresh_rc=3,
-                            changes=[])
+    runner, _, render = inventory_operation(
+        monkeypatch, force=True, refresh_rc=3, expected_status=3)
 
-    assert exc.value.code == 3
+    runner.assert_called_once()
+    render.assert_not_called()
     assert "failed with exit code 3" in capsys.readouterr().err
 
 
@@ -1144,24 +1141,23 @@ def test_a_failed_output_operation_exits_with_its_code(
     """The 'tofu output' operation which fails refuses the render:
     the exit code carries, nothing is rendered and the store stays
     locked."""
-    with pytest.raises(SystemExit) as exc:
-        inventory_operation(monkeypatch, rc=3)
+    _, store, render = inventory_operation(monkeypatch, rc=3, expected_status=3)
 
-    assert exc.value.code == 3
+    store.unlock.assert_not_called()
+    render.assert_not_called()
     assert 'failed with exit code 3' in capsys.readouterr().err
 
 
 def test_a_refused_render_locks_the_store_back(monkeypatch, capsys):
     """A render which refuses the outputs exits with the error named;
     the store cycles back in the meantime."""
-    with pytest.raises(SystemExit) as exc:
-        inventory_operation(
-            monkeypatch,
-            output='{"inventory_seed": {"web-1": {"address": ""}}}',
-            render_error=ValueError("The seed host 'web-1' carries "
-                                    "no 'address'"))
+    _, store, _ = inventory_operation(
+        monkeypatch, expected_status=1,
+        output='{"inventory_seed": {"web-1": {"address": ""}}}',
+        render_error=ValueError("The seed host 'web-1' carries "
+                                "no 'address'"))
 
-    assert exc.value.code == 1
+    store.lock.assert_called_once()
     assert "no 'address'" in capsys.readouterr().err
 
 
