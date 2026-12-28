@@ -247,7 +247,7 @@ def _copy_tree_lines(copies, progress, glyphs, checklist=None):
 
 
 def _project(context, args):
-    """The project directory of a checklist command, or exit.
+    """Return the project or None after reporting a lookup failure.
 
     The checklist commands that work on copies require a DebOps
     project directory: the vault records and the git commits land
@@ -259,7 +259,7 @@ def _project(context, args):
     except (IsADirectoryError, NotADirectoryError,
             ViewNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return None
 
 
 def do_checklist_list(context, args):
@@ -267,7 +267,7 @@ def do_checklist_list(context, args):
         selection = checklists.compile_selection(args.glob)
     except checklists.ChecklistError as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     project = None
     try:
@@ -279,7 +279,7 @@ def do_checklist_list(context, args):
         pass
     except ViewNotFoundError as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     # The state key follows the resolved project root, so a
     # subdirectory invocation sees the same copies.
@@ -290,6 +290,8 @@ def do_checklist_list(context, args):
     layers = checklists.checklist_layers(
         project.path if project is not None else None)
     filters = _checklist_filters(context)
+    if filters is None:
+        return 1
     stale_ids = {copy.copy_id for copy in checklists.find_stale_copies(
         open_copies, layers, filters=filters)}
 
@@ -323,11 +325,11 @@ def do_checklist_list(context, args):
             rows.append(row)
         if args.format == 'json':
             print(json.dumps(records, indent=2))
-            return
+            return 0
         if rows:
             for row in _columns(rows):
                 print('    '.join(row).rstrip())
-        return
+        return 0
 
     layers = checklists.checklist_layers(
         project.path if project is not None else None)
@@ -335,7 +337,7 @@ def do_checklist_list(context, args):
         entries = checklists.list_checklists(layers, filters=filters)
     except checklists.ChecklistError as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
     visible = []
     for entry in entries:
         name = entry[0]
@@ -374,7 +376,7 @@ def do_checklist_list(context, args):
                 'origin': origin, 'title': parsed.title,
                 'copies': copies_json})
         print(json.dumps(records, indent=2))
-        return
+        return 0
 
     if args.verbose >= 1:
         rows = []
@@ -405,7 +407,7 @@ def do_checklist_list(context, args):
             blocks.append(
                 _copy_tree_lines(named, progress, glyphs, name))
         if not rows:
-            return
+            return 0
         for (path_cell, title, origin_cell), tree_lines in zip(
                 _columns(rows), blocks):
             tail = '{} {}'.format(title, origin_cell).rstrip()
@@ -413,7 +415,7 @@ def do_checklist_list(context, args):
                                     tail))
             for tree_line in tree_lines:
                 print(tree_line)
-        return
+        return 0
 
     for (name, path, origin), copies in visible:
         progress = {}
@@ -430,10 +432,13 @@ def do_checklist_list(context, args):
         for tree_line in _copy_tree_lines(named, progress, glyphs,
                                           name):
             print(tree_line)
+    return 0
 
 
 def do_checklist_open(context, args):
     project = _project(context, args)
+    if project is None:
+        return 1
     if len(args.checklist) == 2:
         copy_id, name = args.checklist
     else:
@@ -443,6 +448,8 @@ def do_checklist_open(context, args):
     layers = checklists.checklist_layers(project.path)
     state_dir = checklists.checklist_state_dir(project.path)
     filters = _checklist_filters(context)
+    if filters is None:
+        return 1
     try:
         try:
             path, origin = checklists.find_checklist(
@@ -473,7 +480,7 @@ def do_checklist_open(context, args):
                                    reset=args.reset, expanded=expanded)
         if args.dry_run:
             _print_dry_run(copy_ids, name, origin, state_dir)
-            return
+            return 0
         failures = []
         for expanded_id in copy_ids:
             try:
@@ -495,10 +502,11 @@ def do_checklist_open(context, args):
             print_error('The copy {} could not be opened: '
                         '{}'.format(failed_id, errmsg))
         if failures:
-            sys.exit(1)
+            return 1
     except checklists.ChecklistError as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
+    return 0
 
 
 def _expand_copy_id(project, copy_id):
@@ -578,20 +586,23 @@ def _read_copy_text(copy):
 
 def do_checklist_edit(context, args):
     project = _project(context, args)
+    if project is None:
+        return 1
     state_dir = checklists.checklist_state_dir(project.path)
     try:
         copy = checklists.resolve_single(args.copy, state_dir)
     except checklists.ChecklistError as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
     try:
         subprocess.run(_editor_argv() + [str(copy.path)],
                        check=False)
     except OSError as errmsg:
         print_error('The editor could not be run: {}'.format(errmsg))
-        sys.exit(1)
+        return 1
     parsed = checklists.parse_checklist(_read_copy_text(copy))
     print('{}: {}'.format(copy.copy_id, parsed.progress))
+    return 0
 
 
 def _editor_argv():
@@ -623,30 +634,34 @@ def _checklist_filters(context):
             for pattern in filters):
         print_error('The checklist.filters value must be a list '
                     'of glob patterns')
-        sys.exit(1)
+        return None
     return filters
 
 
 def do_checklist_commit(context, args):
     if args.all and args.edit:
         print_error('The --edit option commits one copy at a time')
-        sys.exit(1)
+        return 1
     project = _project(context, args)
+    if project is None:
+        return 1
     state_dir = checklists.checklist_state_dir(project.path)
     vault_dir = _checklist_vault_dir(context, project)
+    if vault_dir is None:
+        return 1
     if args.all:
-        _commit_all_copies(project, state_dir, vault_dir, args)
-        return
+        return _commit_all_copies(project, state_dir, vault_dir, args)
     try:
         copy = checklists.resolve_single(args.copy, state_dir)
         _commit_copy(project, state_dir, vault_dir, copy, args)
     except checklists.ChecklistError as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
     except GitCommandError as errmsg:
         print_error('The git commit of the vault record failed: '
                     '{}'.format(errmsg))
-        sys.exit(1)
+        return 1
+    return 0
 
 
 def _checklist_vault_dir(context, project):
@@ -654,12 +669,12 @@ def _checklist_vault_dir(context, project):
     vault_base = context.config.get(['checklist', 'commit_path'])
     if not isinstance(vault_base, str) or not vault_base:
         print_error('The checklist vault directory is not configured')
-        sys.exit(1)
+        return None
     vault_dir = Path(project.path) / vault_base
     if not path_inside_project(vault_dir, project.path):
         print_error('The vault directory resolves outside of the '
                     'project: ' + vault_base)
-        sys.exit(1)
+        return None
     return vault_dir
 
 
@@ -681,10 +696,10 @@ def _commit_all_copies(project, state_dir, vault_dir, args):
         if not copies:
             print_error('The checklist {} has no open '
                         'copies'.format(scope))
-            sys.exit(1)
+            return 1
     elif not copies:
         print_error('No open copies')
-        sys.exit(1)
+        return 1
     if not os.path.exists(os.path.join(project.path, '.git')):
         print_notice('The project directory is not a git repository, '
                      'the vault records are not committed')
@@ -700,8 +715,7 @@ def _commit_all_copies(project, state_dir, vault_dir, args):
             print_error('The git commit of the vault record failed: '
                         '{}'.format(errmsg))
             failed.append(copy.copy_id)
-    if failed:
-        sys.exit(1)
+    return 1 if failed else 0
 
 
 def _commit_copy(project, state_dir, vault_dir, copy, args,
@@ -772,6 +786,8 @@ def _edit_text(text):
 
 def do_checklist_close(context, args):
     project = _project(context, args)
+    if project is None:
+        return 1
     state_dir = checklists.checklist_state_dir(project.path)
     if args.all:
         copies = checklists.find_open_copies(state_dir)
@@ -780,7 +796,7 @@ def do_checklist_close(context, args):
             copies = [checklists.resolve_single(args.copy, state_dir)]
         except checklists.ChecklistError as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
     skipped_incomplete = []
     skipped_empty = []
     skipped_unreadable = []
@@ -829,4 +845,5 @@ def do_checklist_close(context, args):
             print_error('The checklist {} does not contain any '
                         'task items; use --force to close it '
                         'anyway'.format(skipped_empty[0].copy_id))
-        sys.exit(1)
+        return 1
+    return 0
