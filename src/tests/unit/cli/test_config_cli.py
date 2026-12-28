@@ -9,7 +9,6 @@ from unittest import mock
 
 import json
 import logging
-import pytest
 
 import debops.cli.config as cli_module
 from debops.cli.interpreter import Interpreter
@@ -111,8 +110,8 @@ def test_config_get_tree_names_the_undefined_option(monkeypatch, capsys):
     args = SimpleNamespace(project_dir=".", key=["tofu.mistyped", "ssh"],
                            format=None, keys=False, root=False,
                            show_origin=False, show_scope=False, raw=False)
-    with pytest.raises(SystemExit):
-        cli_module.do_config_get(interpreter, args)
+    status = cli_module.do_config_get(interpreter, args)
+    assert status == 1
 
     err = capsys.readouterr().err
     assert 'tofu.mistyped' in err
@@ -232,12 +231,12 @@ def test_config_set_reports_errors(configuration, monkeypatch, tmp_path,
     monkeypatch.setattr(cli_module, "xdg_config_home", str(tmp_path))
     interpreter = make_interpreter(config=configuration)
 
-    with pytest.raises(SystemExit):
-        args = SimpleNamespace(project_dir=".", user=False,
-                               delete=False,
-                               key="myscript.retries",
-                               values=["5"], type=None)
-        cli_module.do_config_set(interpreter, args)
+    args = SimpleNamespace(project_dir=".", user=False,
+                           delete=False,
+                           key="myscript.retries",
+                           values=["5"], type=None)
+    status = cli_module.do_config_set(interpreter, args)
+    assert status == 1
 
     assert "custom options belong" in capsys.readouterr().err
 
@@ -265,12 +264,11 @@ def test_config_check_fails_on_dropped_options(configuration, monkeypatch):
                         mock.Mock(side_effect=NotADirectoryError("nope")))
     interpreter = make_interpreter(config=configuration)
 
-    with pytest.raises(SystemExit) as excinfo:
-        args = SimpleNamespace(project_dir=".",
-                               strict=False)
-        cli_module.do_config_check(interpreter, args)
+    args = SimpleNamespace(project_dir=".",
+                           strict=False)
+    status = cli_module.do_config_check(interpreter, args)
 
-    assert excinfo.value.code == 1
+    assert status == 1
 
 
 def test_config_check_tolerates_unknown_options_by_default(
@@ -300,12 +298,11 @@ def test_config_check_strict_fails_on_unknown_options(configuration,
                         mock.Mock(side_effect=NotADirectoryError("nope")))
     interpreter = make_interpreter(config=configuration)
 
-    with pytest.raises(SystemExit) as excinfo:
-        args = SimpleNamespace(project_dir=".",
-                               strict=True)
-        cli_module.do_config_check(interpreter, args)
+    args = SimpleNamespace(project_dir=".",
+                           strict=True)
+    status = cli_module.do_config_check(interpreter, args)
 
-    assert excinfo.value.code == 1
+    assert status == 1
 
 
 def test_config_get_names_the_undefined_option(monkeypatch, capsys):
@@ -323,8 +320,8 @@ def test_config_get_names_the_undefined_option(monkeypatch, capsys):
     args = SimpleNamespace(project_dir=".", key=["tofu.mistyped"],
                            format=None, keys=False, root=False,
                            show_origin=False, show_scope=False, raw=False)
-    with pytest.raises(SystemExit):
-        cli_module.do_config_get(interpreter, args)
+    status = cli_module.do_config_get(interpreter, args)
+    assert status == 1
 
     err = capsys.readouterr().err
     assert "The option 'tofu.mistyped' is not defined" in err
@@ -346,8 +343,8 @@ def test_config_get_undefined_option_prints_empty_json(monkeypatch,
     args = SimpleNamespace(project_dir=".", key=["tofu.mistyped"],
                            format="json", keys=False, root=False,
                            show_origin=False, show_scope=False, raw=False)
-    with pytest.raises(SystemExit):
-        cli_module.do_config_get(interpreter, args)
+    status = cli_module.do_config_get(interpreter, args)
+    assert status == 1
 
     captured = capsys.readouterr()
     assert captured.out.strip() == "{}"

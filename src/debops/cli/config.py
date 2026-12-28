@@ -6,7 +6,6 @@
 
 import logging
 import os
-import sys
 
 from xdg.BaseDirectory import xdg_config_home
 
@@ -152,78 +151,67 @@ def parse_config_check(cli, argv):
 
 def do_config_list(context, args):
     try:
-        project = ProjectDir(path=args.project_dir, config=context.config,
-                             cwd=context.cwd)
-    except (IsADirectoryError, NotADirectoryError) as errmsg:
+        ProjectDir(path=args.project_dir, config=context.config, cwd=context.cwd)
+    except (IsADirectoryError, NotADirectoryError):
         # This is not a project directory, so no project-dependent
         # configuration is included
         pass
     except ViewNotFoundError as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     for line in context.config.config_list():
         print(line)
+    return 0
 
 
 def do_config_get(context, args):
     try:
-        project = ProjectDir(path=args.project_dir, config=context.config,
-                             cwd=context.cwd)
-    except (IsADirectoryError, NotADirectoryError) as errmsg:
+        ProjectDir(path=args.project_dir, config=context.config, cwd=context.cwd)
+    except (IsADirectoryError, NotADirectoryError):
         # This is not a project directory, so no project-dependent
         # configuration is included
         pass
     except ViewNotFoundError as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     if args.key:
+        def report_absent(errmsg):
+            # Keep JSON output parseable even when the lookup fails.
+            if args.format == 'json':
+                print('{}')
+            else:
+                print_error(errmsg)
+            return 1
+
         if len(args.key) > 1 or any(name.startswith('!')
                                     for name in args.key):
-            def report_absent(errmsg):
-                # An undefined option is reported as an empty JSON
-                # object and a non-zero exit code; the other
-                # formats name the option -- a silent exit would
-                # hide a mistyped key or an option consumed as one
-                if args.format == 'json':
-                    print('{}')
-                else:
-                    print_error(errmsg)
-                sys.exit(1)
-
             try:
                 output = context.config.config_get_tree(
                     args.key, format=args.format, keys=args.keys,
                     root=args.root, show_origin=args.show_origin,
                     show_scope=args.show_scope, raw=args.raw)
             except OptionNotFoundError as errmsg:
-                report_absent(errmsg)
+                return report_absent(errmsg)
             except ValueError as errmsg:
                 print_error(errmsg)
-                sys.exit(1)
+                return 1
             if output is not None:
                 print(output)
         else:
-            def report_absent():
-                if args.format == 'json':
-                    print('{}')
-                else:
-                    print_error(
-                        "The option '{}' is not defined in the "
-                        'configuration'.format(args.key[0]))
-                sys.exit(1)
-
             try:
                 output = context.config.config_get(
                     args.key[0], format=args.format, keys=args.keys,
                     root=args.root, show_origin=args.show_origin,
                     show_scope=args.show_scope, raw=args.raw)
             except OptionNotFoundError:
-                report_absent()
+                return report_absent(
+                    "The option '{}' is not defined in the "
+                    'configuration'.format(args.key[0]))
             except ValueError as errmsg:
                 print_error(errmsg)
-                sys.exit(1)
+                return 1
             if output is not None:
                 print(output)
     else:
@@ -234,9 +222,10 @@ def do_config_get(context, args):
                 show_scope=args.show_scope, raw=args.raw)
         except ValueError as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
         if output is not None:
             print(output)
+    return 0
 
 
 def do_config_set(context, args):
@@ -254,7 +243,7 @@ def do_config_set(context, args):
             directory = None
         except ViewNotFoundError as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
     if directory is None:
         directory = os.path.join(xdg_config_home, 'debops', 'conf.d')
 
@@ -265,10 +254,10 @@ def do_config_set(context, args):
             delete=args.delete, option_type=args.type)
     except OptionRefused:
         # The refusal is reported through the log
-        sys.exit(1)
+        return 1
     except (ValueError, OSError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     if action == 'set':
         logger.info("Set '%s' to '%s' in %s", args.key,
@@ -292,6 +281,7 @@ def do_config_set(context, args):
             unexpanduser(option_file), unexpanduser(shadow_path),
             shadow_value,
             extra={'allow': ['stderr', 'syslog']})
+    return 0
 
 
 def do_config_check(context, args):
@@ -304,7 +294,7 @@ def do_config_check(context, args):
         pass
     except ViewNotFoundError as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     failures = [violation for violation in context.config._violations
                 if violation['dropped']]
@@ -312,6 +302,7 @@ def do_config_check(context, args):
         failures += [violation for violation in context.config._violations
                      if not violation['dropped']]
     if failures:
-        sys.exit(1)
+        return 1
     logger.notice('The DebOps configuration is valid',
                   extra={'allow': ['stderr', 'syslog']})
+    return 0

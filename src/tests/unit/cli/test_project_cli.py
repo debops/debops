@@ -128,12 +128,11 @@ def test_project_venv_enable_reports_a_failure(monkeypatch, capsys):
                         mock.Mock(return_value=project))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".",
-                               action="enable", scope="all")
-        cli_module.do_project_venv(interpreter, args)
+    args = SimpleNamespace(project_dir=".",
+                           action="enable", scope="all")
+    status = cli_module.do_project_venv(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err
 
 
@@ -158,12 +157,11 @@ def test_project_venv_reports_a_failure(monkeypatch, capsys):
                         mock.Mock(side_effect=ValueError("boom")))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".",
-                               action="install", scope="all")
-        cli_module.do_project_venv(interpreter, args)
+    args = SimpleNamespace(project_dir=".",
+                           action="install", scope="all")
+    status = cli_module.do_project_venv(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err
 
 
@@ -175,13 +173,12 @@ def test_project_init_reports_a_failure(monkeypatch, capsys, exception):
                         mock.Mock(side_effect=exception("boom")))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(
-            project_dir="/tmp/example", type="legacy", default_view="system",
-            encrypt=None, keys=None, ssh=False)
-        cli_module.do_project_init(interpreter, args)
+    args = SimpleNamespace(
+        project_dir="/tmp/example", type="legacy", default_view="system",
+        encrypt=None, keys=None, ssh=False)
+    status = cli_module.do_project_init(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err
 
 
@@ -220,11 +217,10 @@ def test_project_lock_reports_a_missing_default_view(monkeypatch, capsys):
                         mock.Mock(return_value=project))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system")
-        cli_module.do_project_lock(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system")
+    status = cli_module.do_project_lock(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: no view" in capsys.readouterr().err
 
 
@@ -271,12 +267,11 @@ def test_project_refresh_reports_a_failure(monkeypatch, capsys):
                         mock.Mock(side_effect=ValueError("boom")))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".",
-                               view="system")
-        cli_module.do_project_refresh(interpreter, args)
+    args = SimpleNamespace(project_dir=".",
+                           view="system")
+    status = cli_module.do_project_refresh(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err
 
 
@@ -289,11 +284,10 @@ def test_project_lock_reports_a_project_failure(monkeypatch, capsys,
                         mock.Mock(side_effect=exception("boom")))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system")
-        cli_module.do_project_lock(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system")
+    status = cli_module.do_project_lock(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err
 
 
@@ -304,12 +298,11 @@ def test_project_unlock_reports_a_missing_default_view(monkeypatch, capsys):
                         mock.Mock(return_value=project))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".",
-                               view="system")
-        cli_module.do_project_unlock(interpreter, args)
+    args = SimpleNamespace(project_dir=".",
+                           view="system")
+    status = cli_module.do_project_unlock(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: no view" in capsys.readouterr().err
 
 
@@ -322,12 +315,11 @@ def test_project_unlock_reports_a_project_failure(monkeypatch, capsys,
                         mock.Mock(side_effect=exception("boom")))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".",
-                               view="system")
-        cli_module.do_project_unlock(interpreter, args)
+    args = SimpleNamespace(project_dir=".",
+                           view="system")
+    status = cli_module.do_project_unlock(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err
 
 
@@ -336,12 +328,11 @@ def test_project_mkview_reports_a_failure(monkeypatch, capsys):
                         mock.Mock(side_effect=ValueError("boom")))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(
-            project_dir=".", new_view="webservers", encrypt=None, keys=None)
-        cli_module.do_project_mkview(interpreter, args)
+    args = SimpleNamespace(
+        project_dir=".", new_view="webservers", encrypt=None, keys=None)
+    status = cli_module.do_project_mkview(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err
 
 
@@ -350,11 +341,10 @@ def test_project_commit_reports_a_failure(monkeypatch, capsys):
                         mock.Mock(side_effect=PermissionError("boom")))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".")
-        cli_module.do_project_commit(interpreter, args)
+    args = SimpleNamespace(project_dir=".")
+    status = cli_module.do_project_commit(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err
 
 
@@ -439,12 +429,14 @@ def test_project_init_refuses_the_failed_view_creation(
                            git=True, encrypt="git-crypt", keys=None,
                            spec_sources=None, allow_io=False, dry_run=False,
                            force=False, graph=False, list=False, host=None,
-                           ssh=False, tofu=True, pre_commit=False)
+                           ssh=False, tofu=True, pre_commit=True)
+    install = mock.Mock()
+    monkeypatch.setattr(cli_module, "_install_pre_commit", install)
 
-    with pytest.raises(SystemExit) as exc:
-        cli_module.do_project_init(interpreter, args)
+    status = cli_module.do_project_init(interpreter, args)
 
-    assert exc.value.code == 1
+    assert status == 1
+    install.assert_not_called()
     assert 'already exists' in capsys.readouterr().err
 
 
