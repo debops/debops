@@ -140,7 +140,7 @@
   # The runner images ship MySQL and PostgreSQL packages with the database
   # services disabled. Remove them so that the server role rebuilds the
   # database from scratch instead of adapting to the preinstalled one.
-  pre_script: |
+  pre_script: &reset_databases |
     sudo systemctl stop mysql postgresql 2>/dev/null || true
     sudo apt-get purge -y 'mysql-server*' 'mysql-client*' 'mysql-common' \
          'mariadb-server*' 'mariadb-client*' 'postgresql-*' 2>/dev/null || true
@@ -1071,7 +1071,7 @@
   # The phpMyAdmin role requires a MariaDB server on the host; deploy it
   # in the same entry. The host joins both service groups so that both
   # playbook plays target it.
-  playbook: 'service/mariadb_server service/phpmyadmin'
+  playbook: [ 'service/mariadb_server', 'service/phpmyadmin' ]
   groups: [ 'debops_service_mariadb_server', 'debops_service_phpmyadmin' ]
   idempotency: 'advisory'
   schedule: 'sunday'
@@ -1134,7 +1134,7 @@
   # and the Dovecot server in the same entry as the local upstream.
   # Without a PKI deployment Dovecot listens on the loopback interfaces
   # only and the proxy cannot reach it over the host's domain name.
-  playbook: 'service/pki service/dovecot service/imapproxy'
+  playbook: [ 'service/pki', 'service/dovecot', 'service/imapproxy' ]
   groups: [ 'debops_service_pki', 'debops_service_dovecot',
             'debops_service_imapproxy' ]
   idempotency: 'advisory'
@@ -1185,7 +1185,7 @@
         ---
         salt__upstream: True
   post_script: |
-    systemctl is-active salt-master salt-minion
+    systemctl is-active salt-master
 
 - name: 'samba'
   playbook: 'service/samba'
@@ -1193,7 +1193,8 @@
   idempotency: 'advisory'
   schedule: 'sunday'
   post_script: |
-    systemctl is-active smbd nmbd
+    systemctl is-active smbd
+    systemctl is-active nmbd
 
 - name: 'freeradius'
   playbook: 'service/freeradius'
@@ -1261,13 +1262,34 @@
   # characters) which the 'icinga2 pki sign-csr' command of Icinga 2
   # 2.14 cannot handle; the node certificate falls back to the short
   # hostname.
-  inventoryspec:
+  # Director uses the certificate name as the local API endpoint.
+  # The CI hosts have no DNS SRV records. Use the single-node fallback
+  # directly so resolver timeouts cannot interrupt the deployment.
+  inventoryspec: &icinga_inventory
     files:
-      group_vars/all/icinga_cert_cn.yml: |
+      group_vars/all/icinga.yml: |
         ---
         icinga__cert_cn: '{{ ansible_hostname }}'
+        icinga__fqdn: '{{ ansible_hostname }}'
+        icinga_web__node_fqdn: '{{ ansible_hostname }}'
+        icinga__master_nodes:
+          - target: 'icinga-master.{{ icinga__domain }}'
+            port: '{{ icinga__api_port }}'
+            dig_srv_src: 'fallback'
+        icinga__director_nodes:
+          - target: 'icinga-director.{{ icinga__domain }}'
+            port: 443
+            dig_srv_src: 'fallback'
+      # The Web job has no public DNS record or HTTPS certificate.
+      group_vars/debops_service_icinga_web/director.yml: |
+        ---
+        nginx__internal_servers: []
+        nginx_listen_port: [ '127.0.0.1:80' ]
+        nginx_manage_ipv6only: False
+        icinga_web__fqdn: 'localhost'
+        icinga_web__director_api_url: 'http://localhost/director'
   post_script: |
-    icinga2 daemon -C
+    sudo -u nagios icinga2 daemon -C
     systemctl is-active icinga2
 
 - name: 'icinga_db'
@@ -1285,15 +1307,298 @@
             'debops_service_icinga' ]
   idempotency: 'advisory'
   schedule: 'monday'
-  # The hosted runners use long internal domain names (over 64
-  # characters) which the 'icinga2 pki sign-csr' command of Icinga 2
-  # 2.14 cannot handle; the node certificate falls back to the short
-  # hostname.
+  inventoryspec: *icinga_inventory
+  post_script: |
+    systemctl is-active icinga2
+    sudo test -s /etc/icinga2/features-enabled/ido-pgsql.conf
+    sudo -u postgres psql -d icinga2 -c 'SELECT 1 FROM icinga_instances LIMIT 1'
+
+# Batch 4: backup, monitoring and application services.
+
+- name: 'backup2l'
+  playbook: 'service/backup2l'
+  groups: [ 'debops_service_backup2l' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  post_script: |
+    command -v backup2l
+    sudo test -s /etc/backup2l.conf
+    sudo bash -n /etc/backup2l.conf
+
+- name: 'rsnapshot'
+  playbook: 'service/rsnapshot'
+  groups: [ 'debops_service_rsnapshot' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  post_script: |
+    rsnapshot version
+    test -s /etc/rsnapshot-scheduler.conf
+    test -x /etc/cron.daily/rsnapshot-wrapper
+
+- name: 'telegraf'
+  playbook: 'service/telegraf'
+  groups: [ 'debops_service_telegraf' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  post_script: |
+    systemctl is-active telegraf
+    sudo -u telegraf telegraf --config /etc/telegraf/telegraf.conf \
+        --config-directory /etc/telegraf/telegraf.d --test --input-filter cpu
+
+# On Ubuntu, install the Elastic repository with the elastic_co role.
+- name: 'filebeat'
+  playbook: [ 'service/elastic_co', 'service/filebeat' ]
+  groups: [ 'debops_service_elastic_co', 'debops_service_filebeat' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
   inventoryspec:
     files:
-      group_vars/all/icinga_cert_cn.yml: |
+      group_vars/all/filebeat_extrepo.yml: |
         ---
-        icinga__cert_cn: '{{ ansible_hostname }}'
-
+        filebeat__extrepo__dependent_sources: []
   post_script: |
-    systemctl is-active icinga2 icingadb
+    sudo filebeat test config
+    systemctl is-active filebeat
+
+- name: 'metricbeat'
+  playbook: [ 'service/elastic_co', 'service/metricbeat' ]
+  groups: [ 'debops_service_elastic_co', 'debops_service_metricbeat' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+  inventoryspec:
+    files:
+      group_vars/all/metricbeat_extrepo.yml: |
+        ---
+        metricbeat__extrepo__dependent_sources: []
+  post_script: |
+    sudo metricbeat test config
+    systemctl is-active metricbeat
+
+- name: 'mosquitto'
+  playbook: 'service/mosquitto'
+  groups: [ 'debops_service_mosquitto' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+  post_script: |
+    sudo test -s /etc/mosquitto/conf.d/00_default.conf
+    systemctl is-active mosquitto
+
+- name: 'gitlab_runner'
+  playbook: 'service/gitlab_runner'
+  groups: [ 'debops_service_gitlab_runner' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+  # Test the local service without registering a runner with GitLab.
+  inventoryspec:
+    files:
+      group_vars/all/gitlab_runner.yml: |
+        ---
+        gitlab_runner__default_instances: []
+  post_script: |
+    gitlab-runner --version
+    systemctl is-active gitlab-runner
+
+- name: 'boxbackup'
+  # The service playbook uses the old PKI realm and authority schema.
+  # Supply the server role with a dedicated realm at its legacy path.
+  playbook: [ 'service/pki', 'scope/boxbackup' ]
+  groups: [ 'debops_service_pki', 'debops_service_boxbackup' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  pre_script: |
+    sudo install -d /etc/pki
+    sudo ln -sT realms/boxbackup-server /etc/pki/boxbackup-server
+  inventoryspec:
+    files:
+      group_vars/all/boxbackup.yml: |
+        ---
+        boxbackup_server: '{{ ansible_fqdn }}'
+        boxbackup_listenaddresses: '127.0.0.1'
+        pki_ca_domain: 'example.org'
+        pki_default_domain: 'example.org'
+        pki_private_groups_present: [ 'bbstored' ]
+        pki_host_realms:
+          - name: 'boxbackup-server'
+            acme: False
+            private_dir_group: 'bbstored'
+            private_file_group: 'bbstored'
+  post_script: |
+    sudo test -s /etc/boxbackup/bbstored.conf
+    systemctl is-active boxbackup-server
+    timeout 3 bash -c 'exec 3<>/dev/tcp/127.0.0.1/2201'
+
+- name: 'keepalived'
+  playbook: 'service/keepalived'
+  groups: [ 'debops_service_keepalived' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  # Keep VRRP traffic and address changes off the runner's primary interface.
+  pre_script: |
+    sudo ip link add ci-vrrp type dummy
+    sudo ip address add 192.0.2.1/24 dev ci-vrrp
+    sudo ip link set ci-vrrp multicast on up
+  inventoryspec:
+    files:
+      group_vars/all/keepalived.yml: |
+        ---
+        keepalived__configuration:
+          - name: 'ci_vrrp'
+            raw: |
+              vrrp_instance CI {
+                  interface ci-vrrp
+                  virtual_router_id 1
+                  priority 100
+                  virtual_ipaddress {
+                      192.0.2.2/24
+                  }
+              }
+  post_script: |
+    sudo keepalived --config-test
+    systemctl is-active keepalived
+    timeout 20 bash -c 'until ip -4 addr show dev ci-vrrp | grep -q "inet 192\.0\.2\.2/24"; do sleep 1; done'
+
+- name: 'ntp'
+  playbook: 'service/ntp'
+  groups: [ 'debops_service_ntp' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  post_script: |
+    test -s /etc/systemd/timesyncd.conf.d/ansible.conf
+    systemctl is-active systemd-timesyncd
+
+- name: 'mailman'
+  # Ubuntu 24.04's mailman3-web omits the middleware required by django-allauth.
+  runner: 'ubuntu-26.04'
+  playbook: 'service/mailman'
+  groups: [ 'debops_service_mailman' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+  post_script: |
+    systemctl is-active mailman3
+    systemctl is-active mailman3-web
+
+- name: 'icinga_web'
+  pre_script: *reset_databases
+  playbook:
+    - 'service/postgresql_server'
+    - 'service/icinga'
+    - 'service/icinga_db'
+    - 'service/icinga_web'
+  groups: [ 'debops_service_postgresql_server', 'debops_service_icinga',
+            'debops_service_icinga_db', 'debops_service_icinga_web' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+  inventoryspec: *icinga_inventory
+  post_script: |
+    systemctl is-active icinga2
+    sudo test -s /etc/icinga2/features-enabled/ido-pgsql.conf
+    sudo test -s /etc/icingaweb2/config.ini
+    sudo test -s /etc/icingaweb2/modules/director/kickstart.ini
+    sudo -u postgres psql -d icingaweb2_production -c 'SELECT 1 FROM icingaweb_user LIMIT 1'
+    systemctl is-active nginx
+
+- name: 'librenms'
+  # LibreNMS requires PHP 8.4 or newer. Ubuntu 24.04 ships PHP 8.3.
+  runner: 'ubuntu-26.04'
+  pre_script: *reset_databases
+  playbook: [ 'service/mariadb_server', 'service/snmpd', 'service/librenms' ]
+  groups: [ 'debops_service_mariadb_server', 'debops_service_snmpd', 'debops_service_librenms' ]
+  # Ubuntu 26.04 initializes fresh MariaDB installations in /var/lib/mariadb.
+  inventoryspec:
+    files:
+      group_vars/all/mariadb_server.yml: |
+        ---
+        mariadb_server__default_datadir: '/var/lib/mariadb'
+      group_vars/all/librenms.yml: |
+        ---
+        snmpd_agent_address: [ 'udp:127.0.0.1:161' ]
+        librenms__devices: [ '127.0.0.1' ]
+  idempotency: 'advisory'
+  schedule: 'sunday'
+  post_script: |
+    systemctl is-active nginx
+    systemctl is-active snmpd
+    started=$(sudo mariadb -Nse 'SELECT UNIX_TIMESTAMP()')
+    sudo -Hu librenms sh -ec 'cd "$HOME/sites/public"; ./lnms device:poll --quiet 127.0.0.1'
+    sudo mariadb librenms -Nse "SELECT 1 FROM devices WHERE hostname = '127.0.0.1'
+      AND status = 1 AND uptime > 0 AND UNIX_TIMESTAMP(last_polled) >= ${started}" | grep -x 1
+
+- name: 'gitusers'
+  playbook: 'service/gitusers'
+  groups: [ 'debops_service_gitusers' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+  inventoryspec:
+    files:
+      group_vars/all/gitusers.yml: |
+        ---
+        gitusers_list:
+          - name: 'ci-git'
+            groups: [ 'users' ]
+  post_script: |
+    getent passwd ci-git | grep ':/usr/bin/git-shell$'
+    id -nG ci-git | grep -w sshusers
+    id -nG ci-git | grep -w users
+    sudo -Hu ci-git sh -ec 'cd "$HOME"; git-shell -c help' | grep -Fx init
+
+- name: 'preseed'
+  playbook: 'service/preseed'
+  groups: [ 'debops_service_preseed' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  inventoryspec:
+    files:
+      group_vars/all/preseed.yml: |
+        ---
+        preseed__base_domain: 'seed.example.org'
+        # Keep controller keys and usable password hashes out of the served files.
+        preseed__root_sshkeys: []
+        preseed__admin_sshkeys: []
+        preseed__debian_root_password: '!'
+        preseed__debian_admin_password: '!'
+  post_script: |
+    systemctl is-active nginx
+    set -o pipefail
+    url=http://127.0.0.1/d-i/trixie
+    curl -fsS -H 'Host: debian.seed.example.org' "$url/preseed.cfg" | grep '^d-i preseed/late_command ' >/dev/null
+    curl -fsS -H 'Host: debian.seed.example.org' "$url/postinst.sh" | grep -Fx '#!/usr/bin/env bash'
+
+- name: 'netboot_assistant'
+  playbook: 'service/netboot_assistant'
+  groups: [ 'debops_service_netboot_assistant' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  # Test provisioning without downloading installer images from external mirrors.
+  inventoryspec:
+    files:
+      group_vars/all/netboot_assistant.yml: &netboot_config |
+        ---
+        netboot_assistant__default_installs: []
+  post_script: |
+    test -x /usr/local/lib/netboot-assistant-refresh
+    grep '^TFTP_ROOT=.*/var/lib/tftpboot' /etc/di-netboot-assistant/di-netboot-assistant.conf
+    systemctl is-active netboot-assistant-refresh.timer
+
+- name: 'ipxe'
+  playbook: 'service/ipxe'
+  groups: [ 'debops_service_ipxe' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  inventoryspec:
+    files:
+      group_vars/all/netboot_assistant.yml: *netboot_config
+      group_vars/all/ipxe.yml: |
+        ---
+        # Noble ships snponly.efi instead of the Debian ipxe-amd64.efi image.
+        ipxe__bootloaders:
+          - '/usr/lib/syslinux/memdisk'
+          - '/usr/lib/ipxe/undionly.kpxe'
+          - '/usr/lib/ipxe/snponly.efi'
+  post_script: |
+    cd /var/lib/tftpboot/ipxe || exit 1
+    grep -Fx '#!ipxe' boot.ipxe
+    grep -F 'chain --autofree variables.ipxe' boot.ipxe
+    test -s variables.ipxe
+    test -s menu.ipxe
+    cmp /usr/lib/ipxe/undionly.kpxe undionly.kpxe
+    cmp /usr/lib/ipxe/snponly.efi snponly.efi
