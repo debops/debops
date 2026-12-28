@@ -8,12 +8,7 @@ from unittest import mock
 
 import pytest
 
-from debops.cli import checklist
-from debops.cli import project
-from debops.cli import config
-from debops.cli import environment
-from debops.cli import ansible
-from debops.cli import ssh
+from debops.cli import ansible, checklist, config, environment, project, ssh, tofu
 from debops.cli.interpreter import Interpreter
 from debops.cli.subcommands import Subcommands
 
@@ -39,7 +34,7 @@ from debops.cli.subcommands import Subcommands
     ("run site", ansible, "do_run"),
     ("check site", ansible, "do_run"),
     ("env", environment, "do_env"),
-    ("tofu plan", Interpreter, "do_tofu"),
+    ("tofu plan", tofu, "do_tofu"),
     ("ssh web", ssh, "do_ssh_connect"),
     ("ssh config", ssh, "do_ssh_config"),
     ("ssh rescan web", ssh, "do_ssh_rescan"),
