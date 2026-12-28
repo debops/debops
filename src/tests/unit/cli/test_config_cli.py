@@ -11,12 +11,7 @@ import json
 import logging
 
 import debops.cli.config as cli_module
-from debops.cli.interpreter import Interpreter
-
-
-def make_interpreter(config=None):
-    return Interpreter(config if config is not None else mock.Mock(),
-                       cwd="/shell/cwd")
+from tests.unit.cli.helpers import make_interpreter
 
 
 def test_config_list_lists_the_configuration(monkeypatch, capsys):
