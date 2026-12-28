@@ -999,10 +999,10 @@ def inventory_operation(monkeypatch, rc=0, output='{}', changes=None,
                         unlock=True, render_error=None, dry_run=False,
                         diff=False, force=False, state_refresh=False,
                         refresh_rc=0):
-    """Run the interpreter's inventory operation with the runner, the
+    """Run the CLI inventory operation with the runner, the
     secret store and the renderer stubbed; returns the stubs."""
     from types import SimpleNamespace
-    import debops.cli.interpreter as cli_module
+    import debops.cli.tofu as cli_module
 
     runner = mock.Mock()
     runner.execute.return_value = (rc, output)
@@ -1033,8 +1033,7 @@ def inventory_operation(monkeypatch, rc=0, output='{}', changes=None,
                                   if 'views' in raw else {},
                                   view_names=lambda: list(
                                       raw.get('views', {}).keys())))
-    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
-    interpreter._do_tofu_inventory(args, project)
+    cli_module._do_tofu_inventory(args, project)
     return runner_stub, store, inventory_module.render_inventory
 
 
