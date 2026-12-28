@@ -298,13 +298,13 @@ def do_scp(context, args):
     except (IsADirectoryError, NotADirectoryError,
             ViewNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     if not args.sources or args.destination is None:
         print_error('At least two operands are required: one or '
                     'more sources and a destination; see '
                     '\'debops scp --help\'')
-        sys.exit(2)
+        return 2
 
     try:
         command = ssh.build_scp_command(
@@ -313,11 +313,11 @@ def do_scp(context, args):
             scp_args=args.scp_extra_args)
     except (ValueError, ChildProcessError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     if args.eval:
         print(shlex.join(command))
-        sys.exit(0)
+        return 0
 
     logger.debug('Copying "' + '", "'.join(args.sources) + '" to "'
                  + args.destination + '"',
@@ -326,7 +326,7 @@ def do_scp(context, args):
         os.execvp(command[0], command)
     except (FileNotFoundError, PermissionError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
 
 def do_sftp(context, args):
@@ -336,7 +336,7 @@ def do_sftp(context, args):
     except (IsADirectoryError, NotADirectoryError,
             ViewNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     if args.handoff is not None:
         try:
@@ -346,7 +346,7 @@ def do_sftp(context, args):
                 passthrough=args.sftp_head_args)
         except (ValueError, ChildProcessError) as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
     else:
         try:
             command = ssh.build_sftp_command(
@@ -356,11 +356,11 @@ def do_sftp(context, args):
                 sftp_head_args=args.sftp_head_args)
         except (ValueError, ChildProcessError) as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
 
     if args.eval:
         print(shlex.join(command))
-        sys.exit(0)
+        return 0
 
     if args.handoff is None:
         logger.debug('Starting the sftp session with "'
@@ -370,7 +370,7 @@ def do_sftp(context, args):
         os.execvp(command[0], command)
     except (FileNotFoundError, PermissionError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
 
 def do_ssh_connect(context, args):
@@ -380,7 +380,7 @@ def do_ssh_connect(context, args):
     except (IsADirectoryError, NotADirectoryError,
             ViewNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     if args.handoff is not None:
         try:
@@ -391,7 +391,7 @@ def do_ssh_connect(context, args):
                 user=args.user, port=args.port)
         except (ValueError, ChildProcessError) as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
     else:
         user, host, port = ssh.split_destination(args.host)
         user = user or args.user
@@ -401,7 +401,7 @@ def do_ssh_connect(context, args):
             parameters = ssh.resolve_destination(project, host)
         except (ValueError, ChildProcessError) as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
 
         try:
             command = ssh.build_ssh_command(
@@ -411,11 +411,11 @@ def do_ssh_connect(context, args):
                 options=args.ssh_extra_args)
         except ValueError as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
 
     if args.eval:
         print(shlex.join(command))
-        sys.exit(0)
+        return 0
 
     if args.handoff is None:
         logger.debug('Connecting to the host "' + host + '"',
@@ -424,7 +424,7 @@ def do_ssh_connect(context, args):
         os.execvp(command[0], command)
     except (FileNotFoundError, PermissionError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
 
 def do_ssh_rescan(context, args):
@@ -434,7 +434,7 @@ def do_ssh_rescan(context, args):
     except (IsADirectoryError, NotADirectoryError,
             ViewNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     # The defaults of the DNS mode and the confirmation come from
     # the configuration; the options of the command line override
@@ -447,7 +447,7 @@ def do_ssh_rescan(context, args):
         print_error('The ssh.rescan.resolver_mode option of the '
                     'configuration carries an unknown DNS '
                     'verification mode: ' + str(dns_mode))
-        sys.exit(1)
+        return 1
     confirm = args.confirm
     if confirm is None:
         confirm = rescan_config.get('confirm', False)
@@ -463,14 +463,14 @@ def do_ssh_rescan(context, args):
             project, args.hosts)
     except (ValueError, ChildProcessError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
     for pattern in unmatched:
         logger.notice('The pattern "' + pattern + '" matched no '
                       'hosts', extra={'allow': 'stderr'})
     if not hosts:
         print_error('No hosts matched the given patterns: '
                     + ' '.join(args.hosts))
-        sys.exit(1)
+        return 1
 
     # A scan of a few hosts is fast enough for interactive
     # operation; the estimate is only shown when the worst case
@@ -496,7 +496,7 @@ def do_ssh_rescan(context, args):
                 store, _ = ssh.require_store(project)
             except ValueError as errmsg:
                 print_error(errmsg)
-                sys.exit(1)
+                return 1
         for host in hosts:
             # The variables of the pattern expansion resolve the
             # host without a second invocation; a host whose
@@ -516,7 +516,7 @@ def do_ssh_rescan(context, args):
                 parameters=parameters)
             for phase, argv in actions:
                 print(shlex.join(argv))
-        sys.exit(0)
+        return 0
 
     def confirm_host(host, offered):
         """Show the scanned fingerprints and ask for the host."""
@@ -545,18 +545,18 @@ def do_ssh_rescan(context, args):
             confirm=confirm_host if confirm else None)
     except (ValueError, OSError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
     except KeyboardInterrupt:
         print('Rescan aborted; the hosts processed so far keep '
               'their state')
-        sys.exit(130)
+        return 130
 
     failed = [(host, message) for host, ok, message in results
               if not ok]
     for host, message in failed:
         print_error('Cannot refresh the known_hosts entries of the '
                     'host "' + host + '": ' + message)
-    sys.exit(1 if failed else 0)
+    return 1 if failed else 0
 
 
 def do_ssh_config(context, args):
@@ -566,7 +566,7 @@ def do_ssh_config(context, args):
     except (IsADirectoryError, NotADirectoryError,
             ViewNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     if args.write:
         config_path = os.path.expanduser('~/.ssh/config')
@@ -574,7 +574,7 @@ def do_ssh_config(context, args):
             changed = ssh.write_config_snippet(project, config_path)
         except (OSError, ValueError) as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
         if changed:
             logger.notice('Wrote the managed debops ssh block into '
                           + config_path,
@@ -583,11 +583,12 @@ def do_ssh_config(context, args):
             logger.notice('The managed debops ssh block in '
                           + config_path + ' is up to date',
                           extra={'allow': ['stderr', 'syslog']})
-        sys.exit(0)
+        return 0
 
     try:
         for line in ssh.render_config_snippet(project):
             print(line)
     except ValueError as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
+    return 0
