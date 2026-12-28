@@ -382,13 +382,15 @@ release of the version you install:
 
 Each release carries its own signature file, because the ``MANIFEST.json``
 contains the release version. The ``+1`` requirement makes the
-installation fail when the signature is missing or invalid; without the
-plus sign, an unsigned collection installs silently. The signature check
-needs the :command:`gpg` command on the Ansible Controller and is
-available since ansible-core 2.13. It applies to the collections
-installed from a distribution server like Ansible Galaxy. Installations
-from a URL or a tarball file don't use it. Verify such archives with the
-:command:`gpg` command described below.
+installation fail when the signature is missing or invalid. Without the
+plus sign, an unsigned collection installs silently. The signature ties
+the collection to the maintainer's key, so a compromised distribution
+server cannot serve a modified collection without failing the check.
+The signature check needs the :command:`gpg` command on the Ansible
+Controller and is available since ansible-core 2.13. It applies to the
+collections installed from a distribution server like Ansible Galaxy.
+Installations from a URL or a tarball file don't use it. Verify such
+archives with the :command:`gpg` command described below.
 
 The signature can also be configured in the :file:`requirements.yml`
 file, together with the keyring:
