@@ -5,7 +5,6 @@
 """Argument parsing and handlers for debops env."""
 
 import argparse
-import sys
 
 from ..core.envrunner import EnvRunner
 from ..core.exceptions import NoDefaultViewException, ViewNotFoundError
@@ -41,22 +40,22 @@ def do_env(context, args):
     except (IsADirectoryError, NotADirectoryError,
             ViewNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     try:
         runner = EnvRunner(project, command_args=args.command_args)
     except (NoDefaultViewException, ValueError,
             FileNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     if args.command_args:
         try:
-            sys.exit(runner.execute())
+            return runner.execute()
         except ChildProcessError as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
     else:
         for line in runner.show_env(scope=args.scope):
             print(line)
-        sys.exit(0)
+        return 0
