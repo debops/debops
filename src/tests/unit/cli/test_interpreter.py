@@ -9,18 +9,19 @@ from unittest import mock
 import pytest
 
 from debops.cli import checklist
+from debops.cli import project
 from debops.cli.interpreter import Interpreter
 from debops.cli.subcommands import Subcommands
 
 
 @pytest.mark.parametrize("argv, target, handler", [
-    ("project init", Interpreter, "do_project_init"),
-    ("project refresh", Interpreter, "do_project_refresh"),
-    ("project lock", Interpreter, "do_project_lock"),
-    ("project unlock", Interpreter, "do_project_unlock"),
-    ("project mkview web", Interpreter, "do_project_mkview"),
-    ("project commit", Interpreter, "do_project_commit"),
-    ("project venv install", Interpreter, "do_project_venv"),
+    ("project init", project, "do_project_init"),
+    ("project refresh", project, "do_project_refresh"),
+    ("project lock", project, "do_project_lock"),
+    ("project unlock", project, "do_project_unlock"),
+    ("project mkview web", project, "do_project_mkview"),
+    ("project commit", project, "do_project_commit"),
+    ("project venv install", project, "do_project_venv"),
     ("checklist list", checklist, "do_checklist_list"),
     ("checklist open audit", checklist, "do_checklist_open"),
     ("checklist edit", checklist, "do_checklist_edit"),
