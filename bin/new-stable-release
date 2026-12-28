@@ -121,7 +121,6 @@ make collection-sign
 # Find the generated tarball in the 'dist/' directory
 collection_tarball="$(find dist/collections -maxdepth 1 -type f -name 'debops-debops-*.tar.gz')"
 
-
 # Create new Python packages
 # --------------------------
 # Publishing to PyPI happens on GitHub Actions with Trusted Publishing
@@ -185,6 +184,15 @@ if [ "${COMMAND}" == "publish" ] ; then
         -H "Content-Type: application/pgp-signature" \
         --data-binary "@${collection_tarball}.asc" \
         "https://uploads.github.com/repos/debops/debops/releases/${release_id}/assets?name=$(basename "${collection_tarball}").asc"
+
+    printf "Uploading the Collection MANIFEST.json signature to the GitHub release...\n"
+    collection_manifest_signature="${collection_tarball%.tar.gz}-MANIFEST.json.asc"
+    curl -L \
+        -X POST \
+        -H "Authorization: Bearer ${github_token}" \
+        -H "Content-Type: application/pgp-signature" \
+        --data-binary "@${collection_manifest_signature}" \
+        "https://uploads.github.com/repos/debops/debops/releases/${release_id}/assets?name=$(basename "${collection_manifest_signature}")"
 else
     printf "Not creating a GitHub release, local operations only.\n"
 fi
