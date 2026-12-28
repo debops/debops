@@ -40,6 +40,21 @@ General
   file, and an ``ANSIBLE_SSH_USETTY`` variable set by the operator
   wins over the automatic one.
 
+- The :command:`debops project venv` commands can install Ansible
+  Collections with `alai`__ when its command is installed on the
+  Ansible Controller, for example with :command:`pipx install
+  alai-sh`. alai resolves collections through its own index, so
+  collection installs do not depend on the Galaxy API. The
+  ``collections.manager`` option selects the manager. ``auto``, the
+  default, uses alai when the command is available and the
+  requirements file lists only collections it can install. ``alai``
+  and ``ansible-galaxy`` select a manager strictly. Entries which
+  install a collection from a git repository, a tarball, a directory
+  or another Galaxy server run through :command:`ansible-galaxy` with
+  both managers.
+
+  .. __: https://alai.sh/
+
 - The :command:`debops config get` command accepts several keys: the
   keys are processed left to right, each key adds its subtree to the
   rendered document and a key prefixed with ``!`` removes its
