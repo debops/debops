@@ -9,7 +9,8 @@ DebOps release chain of trust
 
 Every DebOps release travels from the project maintainer's workstation to
 the services you install from: PyPI, the GitHub Container Registry and
-Ansible Galaxy. Each step in this path preserves a cryptographic link back
+Ansible Galaxy. The documentation for the release travels to ReadTheDocs
+the same way. Each step in this path preserves a cryptographic link back
 to the maintainer's OpenPGP key. This page describes the chain and shows
 the commands that verify every link. The examples use the ``v3.4.2``
 release. Substitute the release you care about.
@@ -38,10 +39,11 @@ How the chain works
        ghcr [style="filled" fillcolor="deepskyblue3" label="GitHub Container Registry"];
        dockerhub [style="filled" fillcolor="deepskyblue3" label="Docker Hub"];
        galaxy [style="filled" fillcolor="orange2" label="Ansible Galaxy"];
+       readthedocs [style="filled" fillcolor="slategray4" label="ReadTheDocs"];
        release [style="filled" fillcolor="khaki1" label="GitHub release"];
 
        { rank="source" maintainer }
-       { rank="sink" pypi, ghcr, dockerhub, galaxy }
+       { rank="sink" pypi, ghcr, dockerhub, galaxy, readthedocs }
 
        maintainer -> workstation [label="OpenPGP signatures"];
        workstation:git -> monorepo [label="git push"];
@@ -51,6 +53,8 @@ How the chain works
                         label="Trusted Publishing, PEP 740 attestations"];
        actions -> ghcr [color="deepskyblue3" fontcolor="deepskyblue3"
                         label="cosign signature, provenance attestation"];
+       actions -> readthedocs [color="slategray4" fontcolor="slategray4"
+                               label="Documentation upload"];
        ghcr -> dockerhub [style="dashed" color="deepskyblue3" label="Image mirror"];
 
        workstation:collection -> release [color="darkgoldenrod2"
@@ -84,6 +88,12 @@ workflows in the monorepo:
   and the image registry. When the maintainers configure the Docker Hub
   credentials in the repository, the workflow mirrors the image to the
   Docker Hub.
+
+- The ``docs`` workflow builds the HTML documentation from the pushed
+  commit and uploads it to ReadTheDocs through the direct upload
+  mechanism. ReadTheDocs records the commit that the upload claims and
+  publishes the record through its public API. The site itself carries no
+  signature.
 
 - The maintainer attaches the signed collection tarball and its signature
   to the GitHub release and publishes the tarball on `Ansible Galaxy`__.
@@ -297,6 +307,38 @@ After the verification, the tarball can be installed directly with the
 :command:`ansible-galaxy collection install` command.
 
 
+Verify the documentation
+------------------------
+
+The documentation site offers no signatures. ReadTheDocs serves the HTML
+over TLS and provides no integrity mechanism for the content. The
+publishing workflow leaves one trace: ReadTheDocs records the commit
+that each upload claims and exposes the record through its public API.
+
+Check the record for a released version and compare the commit with the
+release tag:
+
+.. code-block:: console
+
+   user@workstation:~$ curl -s \
+       https://readthedocs.org/api/v3/projects/debops-direct/versions/v3.4.2/builds/ \
+       | jq '.results[] | {id, commit, created, success}'
+   {
+     "id": 36499870,
+     "commit": "2fb3ea2876353c5edc566dadfc2ef83786a7adcb",
+     "created": "2026-12-08T23:44:26.667421Z",
+     "success": true
+   }
+   user@workstation:~$ git rev-parse 'v3.4.2^{commit}'
+   2fb3ea2876353c5edc566dadfc2ef83786a7adcb
+
+The commit in the record is a claim made by the workflow run that held
+the upload token. ReadTheDocs does not fetch or verify the commit, and
+nothing binds the served HTML to it. The check shows that the upload
+claims the release commit, not that the served bytes match it. Treat the
+documentation site as the least verifiable link of the chain.
+
+
 What the chain does not guarantee
 ---------------------------------
 
@@ -313,6 +355,10 @@ Each link in the chain has limits:
 
 - Ansible Galaxy serves the collection tarball without signatures. The
   signed copy of the tarball lives in the GitHub release assets.
+
+- The documentation site carries no signatures. The commit that
+  ReadTheDocs records for each build is a claim of the uploading
+  workflow run, and nothing binds the served HTML to that commit.
 
 - The DebOps controller runs on tools published by other projects. Their
   release processes carry their own guarantees, described in
