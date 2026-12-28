@@ -35,9 +35,13 @@ collection:     ## Build collection of Ansible artifacts with ansible-galaxy
 collection: make-collection
 
 .PHONY: collection-sign
-collection-sign: ## Create signed Ansible Collection tarball
+collection-sign: ## Create signed Ansible Collection tarball and MANIFEST.json signature
 collection-sign: collection
 	@gpg --detach-sign --armor dist/collections/debops-debops-*.tar.gz
+	@tarball=$$(find dist/collections -maxdepth 1 -name 'debops-debops-*.tar.gz') ; \
+	tar -Oxzf "$$tarball" MANIFEST.json | \
+	    gpg --detach-sign --armor \
+	    --output "$${tarball%.tar.gz}-MANIFEST.json.asc" -
 
 .PHONY: credits
 credits:        ## Generate the CREDITS file from git history
