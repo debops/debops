@@ -3,13 +3,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from . import print_error
-from ..core.exceptions import (NoDefaultViewException, InventorySpecError,
-                               OptionNotFoundError, OptionRefused,
-                               ViewNotFoundError)
+from ..core.exceptions import (NoDefaultViewException, OptionNotFoundError,
+                               OptionRefused, ViewNotFoundError)
 from ..core.config import Configuration, shadowing_file
 from .subcommands import Subcommands
 from ..core.projectdir import ProjectDir
-from ..core.projectvenv import ProjectVenv
 from ..core.ansible.ansiblerunner import AnsibleRunner
 from ..core.ansible.ansibleplaybookrunner import AnsiblePlaybookRunner
 from ..core.envrunner import EnvRunner
@@ -32,7 +30,6 @@ from dataclasses import dataclass
 import logging
 import getpass
 import shlex
-import subprocess
 import sys
 import time
 import os
@@ -56,21 +53,6 @@ def human_age(then):
     return '0 seconds ago'
 
 
-def _inspect_mode(args):
-    """The inventory inspection mode selected on the command line.
-
-    The '--graph', '--list' and '--host' options are mutually exclusive;
-    this collapses them into the mode string the library methods take.
-    """
-    if args.graph:
-        return 'graph'
-    if args.list:
-        return 'list'
-    if args.host:
-        return 'host'
-    return None
-
-
 @dataclass
 class Interpreter:
     """The configuration and working directory of one CLI invocation."""
@@ -85,23 +67,7 @@ class Interpreter:
         if parsed.handler is not None:
             return parsed.handler(self, parsed.args)
 
-        if parsed.section == 'project':
-            if parsed.command == 'init':
-                return self.do_project_init(parsed.args)
-            elif parsed.command == 'refresh':
-                return self.do_project_refresh(parsed.args)
-            elif parsed.command == 'lock':
-                return self.do_project_lock(parsed.args)
-            elif parsed.command == 'unlock':
-                return self.do_project_unlock(parsed.args)
-            elif parsed.command == 'mkview':
-                return self.do_project_mkview(parsed.args)
-            elif parsed.command == 'commit':
-                return self.do_project_commit(parsed.args)
-            elif parsed.command == 'venv':
-                return self.do_project_venv(parsed.args)
-
-        elif parsed.section == 'exec':
+        if parsed.section == 'exec':
             return self.do_exec(parsed.args)
 
         elif parsed.section in ['run', 'check']:
@@ -136,183 +102,6 @@ class Interpreter:
                 return self.do_config_set(parsed.args)
             elif parsed.command == 'check':
                 return self.do_config_check(parsed.args)
-
-    def do_project_init(self, args):
-        try:
-            project = ProjectDir(path=args.project_dir, config=self.config, cwd=self.cwd,
-                                 project_type=args.type, create=True,
-                                 encrypt=args.encrypt, keys=args.keys)
-            output = project.create(
-                git_repo=args.git, venv=args.venv,
-                requirements=args.requirements,
-                default_view=args.default_view,
-                spec_sources=args.spec_sources,
-                allow_io=args.allow_io, dry_run=args.dry_run,
-                force=args.force, inspect_mode=_inspect_mode(args),
-                inspect_host=args.host, ssh=args.ssh)
-            if args.venv and args.requirements:
-                venv = ProjectVenv(project)
-                venv.install()
-        except (IsADirectoryError, NotADirectoryError,
-                PermissionError, InventorySpecError, FileNotFoundError,
-                ChildProcessError, ValueError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-        if output:
-            print(output)
-        if args.tofu:
-            self._init_tofu_view(args)
-        if args.pre_commit:
-            self._install_pre_commit(args)
-
-    def _init_tofu_view(self, args):
-        """Create the OpenTofu view of the default view after the
-        project initialization.
-
-        The '--encrypt' decision of the initialization carries over:
-        'git-crypt' joins the repository-wide store, 'encfs' mounts
-        the view's own volume keyed by the '--keys' recipients, and
-        without the option the view's store stays plain -- the choice
-        belongs to the operator at init; the refusals belong to the
-        existing projects and 'debops tofu mkview'."""
-        try:
-            project = ProjectDir(path=args.project_dir, config=self.config,
-                                 cwd=self.cwd, view=args.default_view)
-            create_view(project, args.default_view,
-                        providers=resolve_providers(project),
-                        modules=resolve_modules(project),
-                        encrypt=args.encrypt or 'plain',
-                        keys=args.keys)
-        except (NoDefaultViewException, ValueError, ChildProcessError,
-                FileNotFoundError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-    def _install_pre_commit(self, args):
-        """Install the pre-commit hook of the fresh project.
-
-        The configuration file ships with the project; the hook
-        engages after 'pre-commit install'. The tool is optional at
-        initialization: a missing binary, a missing git repository
-        and a failed install notice and skip -- the initialization
-        does not fail over the optional development tool."""
-        if not args.git:
-            logger.notice(
-                "The '--no-git' option left the project without a git "
-                'repository: run \'pre-commit install\' after '
-                "'git init'.",
-                extra={'allow': ['stderr', 'syslog']})
-            return
-        try:
-            result = subprocess.run(['pre-commit', 'install'],
-                                    cwd=args.project_dir,
-                                    capture_output=True, text=True)
-        except FileNotFoundError:
-            logger.notice(
-                "The 'pre-commit' tool is not on the PATH: install it "
-                "and run 'pre-commit install' in the project to engage "
-                'the hook.',
-                extra={'allow': ['stderr', 'syslog']})
-            return
-        if result.returncode != 0:
-            logger.notice(
-                'The pre-commit hook install failed: {}'.format(
-                    (result.stderr or result.stdout).strip()),
-                extra={'allow': ['stderr', 'syslog']})
-            return
-        if result.stdout.strip():
-            print(result.stdout.strip())
-        logger.notice(
-            'The pre-commit hook is installed.',
-            extra={'allow': ['stderr', 'syslog']})
-
-    def do_project_refresh(self, args):
-        try:
-            project = ProjectDir(path=args.project_dir, config=self.config, cwd=self.cwd,
-                                 view=args.view)
-            output = project.refresh(
-                spec_sources=args.spec_sources,
-                allow_io=args.allow_io, dry_run=args.dry_run,
-                force=args.force, inspect_mode=_inspect_mode(args),
-                inspect_host=args.host)
-        except (IsADirectoryError, NotADirectoryError, ViewNotFoundError,
-                PermissionError, InventorySpecError,
-                ChildProcessError, ValueError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-        if output:
-            print(output)
-
-    def do_project_lock(self, args):
-        try:
-            project = ProjectDir(path=args.project_dir, config=self.config, cwd=self.cwd,
-                                 view=args.view)
-            try:
-                project.lock()
-            except (NoDefaultViewException) as errmsg:
-                print_error(errmsg)
-                sys.exit(1)
-        except (IsADirectoryError, NotADirectoryError, ViewNotFoundError,
-                PermissionError, ChildProcessError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-    def do_project_unlock(self, args):
-        try:
-            project = ProjectDir(path=args.project_dir, config=self.config, cwd=self.cwd,
-                                 view=args.view)
-            try:
-                project.unlock()
-            except (NoDefaultViewException) as errmsg:
-                print_error(errmsg)
-                sys.exit(1)
-        except (IsADirectoryError, NotADirectoryError, ViewNotFoundError,
-                PermissionError, ChildProcessError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-    def do_project_mkview(self, args):
-        try:
-            project = ProjectDir(path=args.project_dir, config=self.config,
-                                 cwd=self.cwd, encrypt=args.encrypt,
-                                 keys=args.keys)
-            project.mkview(view=args.new_view, ssh=args.ssh)
-        except (IsADirectoryError, NotADirectoryError,
-                InventorySpecError, ChildProcessError,
-                ValueError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-    def do_project_commit(self, args):
-        try:
-            project = ProjectDir(path=args.project_dir, config=self.config, cwd=self.cwd)
-            project.commit(interactive=True)
-        except (IsADirectoryError, NotADirectoryError,
-                PermissionError, ViewNotFoundError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-    def do_project_venv(self, args):
-        try:
-            project = ProjectDir(path=args.project_dir, config=self.config, cwd=self.cwd)
-            if args.action == 'enable':
-                project.enable_venv(scope=args.scope)
-                return
-            venv = ProjectVenv(project)
-            if args.action == 'install':
-                venv.install(scope=args.scope)
-            elif args.action == 'upgrade':
-                venv.upgrade(scope=args.scope)
-            elif args.action == 'recreate':
-                venv.recreate(scope=args.scope)
-            elif args.action == 'freeze':
-                venv.freeze(scope=args.scope)
-        except (IsADirectoryError, NotADirectoryError,
-                PermissionError, FileNotFoundError,
-                ChildProcessError, ValueError,
-                ViewNotFoundError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
 
     def do_exec(self, args):
         try:
