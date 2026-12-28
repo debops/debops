@@ -23,11 +23,17 @@ jobs:
 
     steps:
 
+      - name: Add ~/.local/bin to $PATH
+        run: 'printf "%s/.local/bin\n" "${HOME}" >> "${GITHUB_PATH}"'
+
       - name: Clone the repository
         uses: 'actions/checkout@v7'
 
+      - name: Install the alai collection manager
+        run: 'pipx install ''alai-sh==0.2.0'''
+
       - name: Install Ansible Collections for ansible-lint
-        run: 'make install-collections'
+        run: 'make install-collections-alai'
 
       - name: Run ansible-lint from main branch
         uses: 'ansible/ansible-lint@main'
