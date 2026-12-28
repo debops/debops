@@ -599,6 +599,13 @@ General
   tree and moved to a different package manager. Migrating the role to
   them is tracked separately.
 
+:ref:`debops.fail2ban` role
+'''''''''''''''''''''''''''
+
+- Fixed an error in the :file:`default.local` template when a value in the
+  :envvar:`fail2ban_default_actions` or :envvar:`fail2ban_custom_actions`
+  variables is a number.
+
 :ref:`debops.gitlab_runner` role
 ''''''''''''''''''''''''''''''''
 
