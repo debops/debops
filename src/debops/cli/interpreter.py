@@ -29,6 +29,7 @@ from ..core.utils import (path_inside_project, remove_file,
                           unexpanduser, write_file)
 from git import GitCommandError
 from xdg.BaseDirectory import xdg_config_home
+from dataclasses import dataclass
 import json
 import logging
 import getpass
@@ -162,84 +163,80 @@ def _copy_tree_lines(copies, progress, glyphs, checklist=None):
     return lines
 
 
-class Interpreter(object):
+@dataclass
+class Interpreter:
+    """The configuration and working directory of one CLI invocation."""
 
-    def __init__(self, args=None, config=None):
-        # The shell's working directory, captured before anything runs:
-        # the view resolution is anchored here
-        self.cwd = os.getcwd()
-        self.args = args
-        # The configuration arrives from main(), which has already built
-        # one for the logging setup; building a second one here would
-        # load and validate every configuration file twice
-        self.config = config if config is not None else Configuration()
-        self.parsed_args = Subcommands(self.args)
+    config: Configuration
+    cwd: str
+
+    def dispatch(self, parsed: Subcommands):
         logger.debug('Command line interpreter initialized')
         logger.debug('Control user=' + getpass.getuser())
 
-        if self.parsed_args.section == 'project':
-            if self.parsed_args.command == 'init':
-                self.do_project_init(self.parsed_args.args)
-            elif self.parsed_args.command == 'refresh':
-                self.do_project_refresh(self.parsed_args.args)
-            elif self.parsed_args.command == 'lock':
-                self.do_project_lock(self.parsed_args.args)
-            elif self.parsed_args.command == 'unlock':
-                self.do_project_unlock(self.parsed_args.args)
-            elif self.parsed_args.command == 'mkview':
-                self.do_project_mkview(self.parsed_args.args)
-            elif self.parsed_args.command == 'commit':
-                self.do_project_commit(self.parsed_args.args)
-            elif self.parsed_args.command == 'venv':
-                self.do_project_venv(self.parsed_args.args)
+        if parsed.section == 'project':
+            if parsed.command == 'init':
+                return self.do_project_init(parsed.args)
+            elif parsed.command == 'refresh':
+                return self.do_project_refresh(parsed.args)
+            elif parsed.command == 'lock':
+                return self.do_project_lock(parsed.args)
+            elif parsed.command == 'unlock':
+                return self.do_project_unlock(parsed.args)
+            elif parsed.command == 'mkview':
+                return self.do_project_mkview(parsed.args)
+            elif parsed.command == 'commit':
+                return self.do_project_commit(parsed.args)
+            elif parsed.command == 'venv':
+                return self.do_project_venv(parsed.args)
 
-        elif self.parsed_args.section == 'exec':
-            self.do_exec(self.parsed_args.args)
+        elif parsed.section == 'exec':
+            return self.do_exec(parsed.args)
 
-        elif self.parsed_args.section in ['run', 'check']:
-            self.do_run(self.parsed_args.args)
+        elif parsed.section in ['run', 'check']:
+            return self.do_run(parsed.args)
 
-        elif self.parsed_args.section == 'env':
-            self.do_env(self.parsed_args.args)
+        elif parsed.section == 'env':
+            return self.do_env(parsed.args)
 
-        elif self.parsed_args.section == 'tofu':
-            self.do_tofu(self.parsed_args.args)
+        elif parsed.section == 'tofu':
+            return self.do_tofu(parsed.args)
 
-        elif self.parsed_args.section == 'ssh':
-            if self.parsed_args.command == 'rescan':
-                self.do_ssh_rescan(self.parsed_args.args)
-            elif self.parsed_args.command == 'config':
-                self.do_ssh_config(self.parsed_args.args)
+        elif parsed.section == 'ssh':
+            if parsed.command == 'rescan':
+                return self.do_ssh_rescan(parsed.args)
+            elif parsed.command == 'config':
+                return self.do_ssh_config(parsed.args)
             else:
-                self.do_ssh_connect(self.parsed_args.args)
+                return self.do_ssh_connect(parsed.args)
 
-        elif self.parsed_args.section == 'scp':
-            self.do_scp(self.parsed_args.args)
+        elif parsed.section == 'scp':
+            return self.do_scp(parsed.args)
 
-        elif self.parsed_args.section == 'sftp':
-            self.do_sftp(self.parsed_args.args)
+        elif parsed.section == 'sftp':
+            return self.do_sftp(parsed.args)
 
-        elif self.parsed_args.section == 'config':
-            if self.parsed_args.command == 'list':
-                self.do_config_list(self.parsed_args.args)
-            elif self.parsed_args.command == 'get':
-                self.do_config_get(self.parsed_args.args)
-            elif self.parsed_args.command == 'set':
-                self.do_config_set(self.parsed_args.args)
-            elif self.parsed_args.command == 'check':
-                self.do_config_check(self.parsed_args.args)
+        elif parsed.section == 'config':
+            if parsed.command == 'list':
+                return self.do_config_list(parsed.args)
+            elif parsed.command == 'get':
+                return self.do_config_get(parsed.args)
+            elif parsed.command == 'set':
+                return self.do_config_set(parsed.args)
+            elif parsed.command == 'check':
+                return self.do_config_check(parsed.args)
 
-        elif self.parsed_args.section == 'checklist':
-            if self.parsed_args.command == 'list':
-                self.do_checklist_list(self.parsed_args.args)
-            elif self.parsed_args.command == 'open':
-                self.do_checklist_open(self.parsed_args.args)
-            elif self.parsed_args.command == 'edit':
-                self.do_checklist_edit(self.parsed_args.args)
-            elif self.parsed_args.command == 'commit':
-                self.do_checklist_commit(self.parsed_args.args)
-            elif self.parsed_args.command == 'close':
-                self.do_checklist_close(self.parsed_args.args)
+        elif parsed.section == 'checklist':
+            if parsed.command == 'list':
+                return self.do_checklist_list(parsed.args)
+            elif parsed.command == 'open':
+                return self.do_checklist_open(parsed.args)
+            elif parsed.command == 'edit':
+                return self.do_checklist_edit(parsed.args)
+            elif parsed.command == 'commit':
+                return self.do_checklist_commit(parsed.args)
+            elif parsed.command == 'close':
+                return self.do_checklist_close(parsed.args)
 
     def do_project_init(self, args):
         try:

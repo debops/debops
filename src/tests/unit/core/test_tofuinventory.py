@@ -1033,9 +1033,7 @@ def inventory_operation(monkeypatch, rc=0, output='{}', changes=None,
                                   if 'views' in raw else {},
                                   view_names=lambda: list(
                                       raw.get('views', {}).keys())))
-    # A bare interpreter instance: the operation prints through the
-    # real '_render_tofu_changes', which a Mock self would swallow
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
     interpreter._do_tofu_inventory(args, project)
     return runner_stub, store, inventory_module.render_inventory
 

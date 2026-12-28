@@ -41,7 +41,7 @@ def plans_operation(monkeypatch, project, verb=None, plan_id=None,
     args = SimpleNamespace(bell=False, workspace=None, verb=verb,
                            plan_id=plan_id, json=json, no_color=False,
                            allow_missing_state=False)
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
     interpreter._do_tofu_plans(args, project)
     return runner_stub, plans_dir
 
@@ -168,7 +168,7 @@ def test_the_install_operation_eval_reports_the_pinned_binaries(
     write_drop_in(project, [], binary_version="1.13.9")
 
     args = SimpleNamespace(force=False, eval=True, no_color=False)
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
     interpreter._do_tofu_install(args, project)
 
     out = capsys.readouterr().out
@@ -190,7 +190,7 @@ def test_the_install_operation_eval_reports_nothing_to_install(
     write_drop_in(project, [], binary_version=version)
 
     args = SimpleNamespace(force=False, eval=True, no_color=False)
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
     interpreter._do_tofu_install(args, project)
 
     out = capsys.readouterr().out
@@ -212,9 +212,7 @@ def tofu_dispatch(monkeypatch, project, **overrides):
         plugins=False, verb=None, plan_id=None, json=False)
     defaults.update(overrides)
     args = SimpleNamespace(**defaults)
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
-    interpreter.config = mock.Mock()
-    interpreter.cwd = project.path
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
     return interpreter, args
 
 
@@ -313,7 +311,7 @@ def test_the_mkview_operation_creates_the_view(
                            provider=["-p", "lxc/incus"],
                            module=["-m", "registry/vpc"],
                            encrypt="git-crypt", keys=None)
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
     interpreter._do_tofu_mkview(args, project)
 
     created.assert_called_once_with(
@@ -342,7 +340,7 @@ def test_the_update_operation_reconciles_and_inits(
     args = SimpleNamespace(force=False, dry_run=False, eval=False,
                            diff=False, no_color=False, bell=False,
                            workspace=None, allow_missing_state=False)
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
 
     with pytest.raises(SystemExit) as exc:
         interpreter._do_tofu_update(args, project)
@@ -372,7 +370,7 @@ def test_the_update_operation_refuses_the_reconcile_error(
     args = SimpleNamespace(force=False, dry_run=False, eval=False,
                            diff=False, no_color=False, bell=False,
                            workspace=None, allow_missing_state=False)
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
 
     with pytest.raises(SystemExit) as exc:
         interpreter._do_tofu_update(args, project)
@@ -389,7 +387,7 @@ def test_the_install_operation_reports_the_reconciled_binaries(
     reconcile = mock.Mock(return_value=["1.13.9"])
     monkeypatch.setattr(cli_module, "reconcile_binaries", reconcile)
     args = SimpleNamespace(force=False, eval=False)
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
 
     interpreter._do_tofu_install(args, project)
     reconcile.assert_called_once_with(project, force=False, dry_run=False)
@@ -418,7 +416,7 @@ def test_the_cache_operation_lists_and_cleans(
     monkeypatch.setattr(cli_module, "cache", cache_stub)
     args = SimpleNamespace(reset=False, clean=False, project=False,
                            plugins=False)
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
 
     interpreter._do_tofu_cache(args, project)
     out = capsys.readouterr().out
@@ -468,7 +466,7 @@ def test_the_rekey_operation_renders_the_changes(
          "diff": None}])
     monkeypatch.setattr(cli_module, "rekey_view", rekey)
     args = SimpleNamespace(workspace=None)
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
 
     interpreter._do_tofu_rekey(args, project)
     rekey.assert_called_once_with(project, project.view, workspace=None)
@@ -488,7 +486,7 @@ def test_the_wrapped_operation_maps_the_failures(
     project = tofu_project(project_type="modern")
     args = SimpleNamespace(bell=False, no_color=False, workspace=None,
                            allow_missing_state=False, eval=False)
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
 
     monkeypatch.setattr(cli_module, "TofuRunner",
                         mock.Mock(side_effect=ValueError("no view")))
@@ -525,7 +523,7 @@ def test_the_pending_view_creation_is_noted(
     """The '--eval' print notes the missing view tree: the printed
     command runs after the template application."""
     project = tofu_project(project_type="modern")
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd=project.path)
 
     interpreter._note_pending_view_creation(project)
     assert caplog.text == ''
@@ -542,7 +540,7 @@ def test_the_change_render_prints_the_actions_and_diffs(caplog):
     on the dry run and as unified diffs with '--diff'; a change
     without a diff prints its action line in both modes -- the
     sensitive values must not reach the terminal."""
-    interpreter = cli_module.Interpreter.__new__(cli_module.Interpreter)
+    interpreter = cli_module.Interpreter(mock.Mock(), cwd="/shell/cwd")
     changes = [
         {"action": "create", "path": "providers.tf", "diff": None},
         {"action": "remove", "path": "modules.tf",
