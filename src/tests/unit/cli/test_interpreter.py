@@ -12,6 +12,7 @@ from debops.cli import checklist
 from debops.cli import project
 from debops.cli import config
 from debops.cli import environment
+from debops.cli import ansible
 from debops.cli.interpreter import Interpreter
 from debops.cli.subcommands import Subcommands
 
@@ -33,9 +34,9 @@ from debops.cli.subcommands import Subcommands
     ("config get", config, "do_config_get"),
     ("config set key value", config, "do_config_set"),
     ("config check", config, "do_config_check"),
-    ("exec all", Interpreter, "do_exec"),
-    ("run site", Interpreter, "do_run"),
-    ("check site", Interpreter, "do_run"),
+    ("exec all", ansible, "do_exec"),
+    ("run site", ansible, "do_run"),
+    ("check site", ansible, "do_run"),
     ("env", environment, "do_env"),
     ("tofu plan", Interpreter, "do_tofu"),
     ("ssh web", Interpreter, "do_ssh_connect"),
