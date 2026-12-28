@@ -10,6 +10,7 @@ import pytest
 
 from debops.cli import checklist
 from debops.cli import project
+from debops.cli import config
 from debops.cli.interpreter import Interpreter
 from debops.cli.subcommands import Subcommands
 
@@ -27,10 +28,10 @@ from debops.cli.subcommands import Subcommands
     ("checklist edit", checklist, "do_checklist_edit"),
     ("checklist commit", checklist, "do_checklist_commit"),
     ("checklist close", checklist, "do_checklist_close"),
-    ("config list", Interpreter, "do_config_list"),
-    ("config get", Interpreter, "do_config_get"),
-    ("config set key value", Interpreter, "do_config_set"),
-    ("config check", Interpreter, "do_config_check"),
+    ("config list", config, "do_config_list"),
+    ("config get", config, "do_config_get"),
+    ("config set key value", config, "do_config_set"),
+    ("config check", config, "do_config_check"),
     ("exec all", Interpreter, "do_exec"),
     ("run site", Interpreter, "do_run"),
     ("check site", Interpreter, "do_run"),
