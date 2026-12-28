@@ -48,6 +48,47 @@ def check_scope(scope):
                          '"{}"'.format(scope))
 
 
+# A version requirement which alai accepts as written: a constraint it
+# understands, or a bare version which needs the exact '==' form
+_ALAI_CONSTRAINT = re.compile(r'^(?:>=|<=|!=|==|<|>)')
+_ALAI_PLAIN_VERSION = re.compile(r'^\d+(?:\.\d+)*$')
+
+
+def _alai_requirement(name, version):
+    """Return the alai requirement which installs one Galaxy entry, or
+    None when the version form is not one alai accepts.
+
+    ansible-galaxy accepts a bare version and a single '=' as an exact
+    version; alai needs the '==' form. The constraint forms alai shares
+    with ansible-galaxy pass through, and the forms which only
+    ansible-galaxy parses make the whole installation fall back to it.
+    """
+    if not version or version == '*':
+        return name
+    if _ALAI_CONSTRAINT.match(version):
+        return name + version
+    if version.startswith('='):
+        return name + '=' + version
+    if _ALAI_PLAIN_VERSION.match(version):
+        return name + '==' + version
+    return None
+
+
+def _alai_supported(entry):
+    """Return whether alai can install one requirements entry.
+
+    alai installs Galaxy entries through its index. Entries which name
+    another source -- a git repository, a tarball, a directory or a
+    Galaxy server -- need the ansible-galaxy manager.
+    """
+    return bool(re.match(r'^[a-zA-Z0-9_]+\.[a-zA-Z0-9_]+$', entry.get('name'))
+                and not entry.get('type')
+                and not entry.get('source')
+                and not entry.get('signatures')
+                and _alai_requirement(entry.get('name'),
+                                      entry.get('version')) is not None)
+
+
 def _yaml_quote(value):
     """Quote a scalar for inclusion in a generated YAML file."""
     return str(value).replace("'", "''")
@@ -551,12 +592,17 @@ class ProjectVenv(object):
         force-installed, which upgrades the entries with loose version
         constraints to their latest versions.
         """
-        galaxy = self._galaxy_bin()
         if not os.path.isfile(self.collections_requirements):
             raise FileNotFoundError(
                     'Cannot find the Ansible Collection requirements in '
                     + unexpanduser(self.collections_requirements))
 
+        alai, requirements = self._collections_manager(upgrade)
+        if alai is not None:
+            self._install_collections_alai(alai, requirements, upgrade)
+            return
+
+        galaxy = self._galaxy_bin()
         if not upgrade and os.path.isfile(self.collections_lock):
             logger.notice('Installing Ansible Collections from the lock '
                           'file, ' + unexpanduser(self.collections_lock)
@@ -583,6 +629,116 @@ class ProjectVenv(object):
             raise ChildProcessError(
                     'Cannot install the Ansible Collections from '
                     + unexpanduser(self.collections_requirements))
+
+    def _alai_requirements(self, upgrade):
+        """Return the requirements for one 'alai collection install'
+        invocation, or (None, reason) when the installation must run
+        through ansible-galaxy.
+
+        With the lock file, the exact versions it records are installed,
+        the way the ansible-galaxy manager installs from the lock; entries
+        which the requirements file adds after the freeze ride in as
+        constraints. An upgrade resolves the newest versions which fit
+        the requirements file, the way the ansible-galaxy manager
+        force-installs it. Any entry alai cannot install fails the whole
+        selection, so an installation runs entirely through one manager.
+        """
+        entries = self._collection_requirements()
+        if not upgrade:
+            locked = self._locked_collections()
+            if locked is not None:
+                names = {entry.get('name') for entry in locked}
+                entries = locked + [entry for entry in entries
+                                    if entry.get('name') not in names]
+
+        requirements = []
+        for entry in entries:
+            if not _alai_supported(entry):
+                return None, ('the entry \'{}\' needs a source or a '
+                              'version form which only ansible-galaxy '
+                              'handles'.format(entry.get('name')))
+            requirements.append(_alai_requirement(
+                    entry.get('name'), entry.get('version')))
+        return requirements, None
+
+    def _collections_manager(self, upgrade):
+        """Return the binary which installs the Ansible Collections, with
+        the requirements to give it, or (None, None) for ansible-galaxy.
+
+        The 'auto' selection prefers alai when the command is available
+        and every entry is one alai can install; anything else runs
+        through ansible-galaxy, which keeps the two managers consistent.
+        An explicit 'alai' selection is strict: it refuses to run without
+        the command or with an entry alai cannot install, instead of
+        falling back silently.
+        """
+        manager = self.project.config.raw['collections']['manager']
+        if manager == 'ansible-galaxy':
+            return None, None
+        alai = shutil.which(os.path.expanduser(
+                self.project.config.raw['binaries']['alai']))
+        requirements, reason = self._alai_requirements(upgrade)
+
+        if manager == 'alai':
+            if not alai:
+                raise FileNotFoundError(
+                        'The "alai" command is not available, so the '
+                        'Ansible Collections cannot be installed with '
+                        'the alai manager; install it with "pipx install '
+                        'alai-sh" or select the ansible-galaxy manager')
+            if requirements is None:
+                raise ValueError(
+                        'The Ansible Collection requirements hold an '
+                        'entry which the alai manager cannot install '
+                        '({}); select the ansible-galaxy manager or '
+                        'edit the entry'.format(reason))
+            return alai, requirements
+
+        if manager == 'auto' and alai and requirements is not None:
+            return alai, requirements
+
+        if alai and requirements is None and manager == 'auto':
+            logger.notice('Using the ansible-galaxy collection manager '
+                          'because ' + reason, extra={'allow': 'syslog'})
+        return None, None
+
+    def _install_collections_alai(self, alai, requirements, upgrade):
+        """Install the Ansible Collections with alai.
+
+        alai resolves the collections through its static index, which
+        does not depend on the Galaxy API, and keeps every installed
+        collection which the requirements do not change. The collection
+        files are copied instead of hardlinked into alai's cache, so a
+        collection patched in place keeps the edit, the way an
+        ansible-galaxy install behaves.
+        """
+        logger.notice('Installing Ansible Collections in '
+                      + unexpanduser(self.collections_dir)
+                      + ' with alai:', extra={'allow': ['stderr', 'syslog']})
+        command = [alai, 'collection', 'install', '--collections-dir',
+                   self.collections_dir, '--link-mode', 'copy']
+        if upgrade:
+            command.append('-U')
+        command.extend(requirements)
+        rc = self._run(command)
+        if rc != 0:
+            raise ChildProcessError(
+                    'Cannot install the Ansible Collections with alai in '
+                    + unexpanduser(self.collections_dir))
+
+    def _locked_collections(self):
+        """Return the entries recorded in the project lock file, as a
+        list of dicts, or None when the lock file does not exist."""
+        if not os.path.isfile(self.collections_lock):
+            return None
+        with open(self.collections_lock, encoding='utf-8') as fh:
+            data = yaml.safe_load(fh) or {}
+        entries = []
+        for entry in (data.get('collections') or []):
+            if isinstance(entry, str):
+                entry = {'name': entry}
+            entries.append(entry)
+        return entries
 
     def _collection_requirements(self):
         """Return the Ansible Collection requirements of the project, as a

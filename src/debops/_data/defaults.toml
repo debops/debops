@@ -20,6 +20,11 @@ ansible-inventory = "{{ env['DEBOPS_CMD_ANSIBLE_INVENTORY'] | d('ansible-invento
 # By default it will rely on the system's $PATH.
 ansible-galaxy = "{{ env['DEBOPS_CMD_ANSIBLE_GALAXY'] | d('ansible-galaxy') }}"
 
+# Path to binary which will be used to execute the 'alai' command, the
+# alternative Ansible Collections manager. By default it will rely on the
+# system's $PATH.
+alai = "{{ env['DEBOPS_CMD_ALAI'] | d('alai') }}"
+
 # Path to binary which will be used to execute 'ansible-playbook' command.
 # By default it will rely on the system's $PATH.
 ansible-playbook = "{{ env['DEBOPS_CMD_ANSIBLE_PLAYBOOK'] | d('ansible-playbook') }}"
@@ -75,6 +80,15 @@ sftp = "{{ env['DEBOPS_CMD_SFTP'] | d('sftp') }}"
 # when it is installed; the configured value is the fallback which the
 # hand-made views run, unmanaged.
 tofu = "{{ env['DEBOPS_CMD_TOFU'] | d('tofu') }}"
+
+[collections]
+
+# Manager which installs the Ansible Collections in the project directory:
+# 'ansible-galaxy' for the command included with Ansible, 'alai' for the
+# alternative manager which installs collections through its own index, or
+# 'auto' which prefers 'alai' when the command is available and the
+# collection requirements hold entries it can install.
+manager = "{{ env['DEBOPS_COLLECTIONS_MANAGER'] | d('auto') }}"
 
 [gpg.debops.keyring]
 
