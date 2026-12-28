@@ -16,6 +16,7 @@ except ModuleNotFoundError:
     __version__ = "0.0.0"
 
 from . import checklist
+from . import project
 from . import print_error
 from ..core.ssh import (SCP_OPTIONS_WITH_VALUE, SFTP_OPTIONS_WITH_VALUE,
                         SSH_OPTIONS_WITH_VALUE, split_options_operands,
@@ -66,6 +67,7 @@ Misc operations:
 
         self.section = parser.parse_args(args[1:2]).section
         sections = {
+            'project': project.parse_project,
             'checklist': checklist.parse_checklist,
         }
         if self.section in sections:
@@ -85,17 +87,6 @@ Misc operations:
             parser.print_help()
             sys.exit(1)
         return commands[self.command](self, argv[1:])
-
-    def add_bool_argument(self, parser, name, default=False,
-                          required=False, help=None, no_help=None):
-        group = parser.add_mutually_exclusive_group(
-                required=required)
-        option = name.replace('_', '-')
-        group.add_argument('--' + option, dest=name,
-                           help=help, action='store_true')
-        group.add_argument('--no-' + option, dest=name,
-                           help=no_help, action='store_false')
-        parser.set_defaults(**{name: default})
 
     # The ansible options the 'run', 'check' and 'exec' subcommands
     # recognize as first-class options, in the order they are injected
@@ -227,228 +218,6 @@ Misc operations:
             + binary + ' unchanged; see \'' + binary
             + ' --help\' for its full option set.', width=width,
             break_long_words=False, break_on_hyphens=False))
-
-    def do_project(self):
-        parser = _argument_parser(
-                description='manage project directory',
-                usage='''debops project <command> [<args>]
-
-Commands:
-    init    initialize new project directory
-    mkview  create a new infrastructure view
-    commit  commit current changes in git repository
-    refresh refresh existing project directory
-    unlock  decrypt secrets in project directory
-    lock    encrypt secrets in project directory
-    venv    manage Python virtual environment''')
-        parser.add_argument('command', help='project command to run')
-        self._command = parser.parse_args(self.args[2:3])
-        self.command = self._command.command
-        if not hasattr(self, 'do_project_' + self._command.command):
-            print_error('unrecognized command: ' + self._command.command)
-            parser.print_help()
-            sys.exit(1)
-        getattr(self, 'do_project_' + self._command.command)()
-
-    def add_spec_arguments(self, parser):
-        """Add the options which read and apply an inventory file
-        specification. Shared by the 'project' subcommands which can create
-        or refresh an Ansible inventory."""
-        parser.add_argument('--template', type=str, dest='spec_sources',
-                            action='append', metavar='SPEC',
-                            help='apply an inventory spec from '
-                                 'template, file or stdin (multiple)')
-        parser.add_argument('-n', '--dry-run', action='store_true',
-                            help='only simulate changes from inventory '
-                                 'spec')
-        parser.add_argument('--force', action='store_true',
-                            help='overwrite, clear or remove paths which '
-                                 'already exist')
-        parser.add_argument('--allow-io', action='store_true',
-                            help='allow commands or file includes in '
-                                 'inventory spec')
-        inspect = parser.add_mutually_exclusive_group()
-        inspect.add_argument('--graph', action='store_true',
-                             help='display the Ansible inventory graph')
-        inspect.add_argument('--list', action='store_true',
-                             help='display the Ansible inventory as JSON')
-        inspect.add_argument('--host', type=str, metavar='HOST',
-                             help='display selected host variables as JSON')
-
-    def do_project_init(self):
-        parser = _argument_parser(
-                description='initialize new project directory',
-                usage='debops project init [<args>] <project_dir>')
-        parser.add_argument('-t', '--type', type=str, nargs='?',
-                            choices=['legacy', 'modern'],
-                            default='legacy',
-                            help='select project type (default: %(default)s)')
-        parser.add_argument('-V', '--default-view', type=str,
-                            default='system',
-                            help='name of the default infrastructure view '
-                                 '(default: %(default)s)')
-        self.add_bool_argument(parser, 'git',
-                               help='enable git support (default)',
-                               default=True,
-                               no_help='disable git support')
-        self.add_bool_argument(parser, 'requirements',
-                               help='install Ansible Collections after '
-                                    'initialization (default)',
-                               default=True,
-                               no_help="don't install Ansible Collections")
-        self.add_bool_argument(parser, 'venv',
-                               help='enable Python virtual environment '
-                                    '(modern projects only)',
-                               default=False,
-                               no_help="don't enable Python virtual "
-                                       "environment")
-        self.add_bool_argument(parser, 'ssh',
-                               help='configure the SSH known_hosts store '
-                                    'of the default view (modern '
-                                    'projects only)',
-                               default=False,
-                               no_help="don't configure the SSH "
-                                       "known_hosts store")
-        parser.add_argument('--encrypt', type=str, nargs='?',
-                            choices=['encfs', 'git-crypt', 'plain'],
-                            help='enable encrypted secrets; plain commits '
-                                 'the passphrase unencrypted')
-        self.add_bool_argument(parser, 'tofu',
-                               help='create the OpenTofu view of the '
-                                    'default view after the initialization',
-                               no_help="don't create the OpenTofu view")
-        self.add_bool_argument(parser, 'pre_commit',
-                               help='install the pre-commit hook after '
-                                    'the initialization',
-                               no_help="don't install the pre-commit hook")
-        parser.add_argument('--keys', type=str,
-                            help='list of GPG recipients with secret access, '
-                                 'delimited by commas')
-        self.add_spec_arguments(parser)
-        parser.add_argument('-v', '--verbose', action="count",
-                            help='increase output verbosity '
-                                 '(e.g., -vv is more than -v)')
-        parser.add_argument('project_dir', type=str, nargs='?',
-                            default=os.getcwd(),
-                            help='path to the project directory')
-        self.args = parser.parse_args(self.args[3:])
-
-    def do_project_refresh(self):
-        parser = _argument_parser(
-                description='refresh existing project directory',
-                usage='debops project refresh [<args>] <project_dir>')
-        parser.add_argument('-V', '--view', type=str,
-                            help='select the infrastructure view '
-                                 'to refresh')
-        self.add_spec_arguments(parser)
-        parser.add_argument('-v', '--verbose', action="count",
-                            help='increase output verbosity '
-                                 '(e.g., -vv is more than -v)')
-        parser.add_argument('project_dir', type=str, nargs='?',
-                            default=os.getcwd(),
-                            help='path to the project directory')
-        self.args = parser.parse_args(self.args[3:])
-
-    def do_project_lock(self):
-        parser = _argument_parser(
-                description='encrypt secrets inside project directory',
-                usage='debops project lock [<args>] <project_dir>')
-        parser.add_argument('-V', '--view', type=str,
-                            help='select the infrastructure view '
-                                 'to lock')
-        parser.add_argument('-v', '--verbose', action="count",
-                            help='increase output verbosity '
-                                 '(e.g., -vv is more than -v)')
-        parser.add_argument('project_dir', type=str, nargs='?',
-                            default=os.getcwd(),
-                            help='path to the project directory')
-        self.args = parser.parse_args(self.args[3:])
-
-    def do_project_unlock(self):
-        parser = _argument_parser(
-                description='decrypt secrets inside project directory',
-                usage='debops project unlock [<args>] <project_dir>')
-        parser.add_argument('-V', '--view', type=str,
-                            help='select the infrastructure view '
-                                 'to unlock')
-        parser.add_argument('-v', '--verbose', action="count",
-                            help='increase output verbosity '
-                                 '(e.g., -vv is more than -v)')
-        parser.add_argument('project_dir', type=str, nargs='?',
-                            default=os.getcwd(),
-                            help='path to the project directory')
-        self.args = parser.parse_args(self.args[3:])
-
-    def do_project_mkview(self):
-        parser = _argument_parser(
-                parents=[self.global_parser],
-                description='create new infrastructure view',
-                usage='debops project mkview [<args>] <new_view>')
-        parser.add_argument('--encrypt', type=str, nargs='?',
-                            choices=['encfs', 'git-crypt'],
-                            help='enable encrypted secrets')
-        parser.add_argument('--keys', type=str,
-                            help='list of GPG recipients with secret access, '
-                                 'delimited by commas')
-        self.add_bool_argument(parser, 'ssh',
-                               help='configure the SSH known_hosts store '
-                                    'of the new view',
-                               default=False,
-                               no_help="don't configure the SSH "
-                                       "known_hosts store")
-        self.add_spec_arguments(parser)
-        parser.add_argument('new_view', type=str, nargs='?',
-                            help='name of the new infrastructure view')
-        self.args = parser.parse_args(self.args[3:])
-
-    def do_project_commit(self):
-        parser = _argument_parser(
-                description='commit current changes in git repository',
-                usage='debops project commit [<args>] <project_dir>')
-        parser.add_argument('-v', '--verbose', action="count",
-                            help='increase output verbosity '
-                                 '(e.g., -vv is more than -v)')
-        parser.add_argument('project_dir', type=str, nargs='?',
-                            default=os.getcwd(),
-                            help='path to the project directory')
-        self.args = parser.parse_args(self.args[3:])
-
-    def do_project_venv(self):
-        parser = _argument_parser(
-                description='manage Python virtual environment in project '
-                            'directory',
-                usage='''debops project venv <action> [<args>] [<project_dir>]
-
-Actions:
-    enable    activate the environment in an existing project
-    install   create the environment and install requirements
-    upgrade   upgrade the seed Python packages and Ansible Collections
-    recreate  destroy the environment and install it from scratch
-    freeze    write the installed package versions to the requirements file''')
-        parser.add_argument('action', type=str,
-                            choices=['enable', 'install', 'upgrade',
-                                     'recreate', 'freeze'],
-                            help='action to perform on the environment')
-        scope = parser.add_mutually_exclusive_group()
-        scope.add_argument('--python', dest='scope', action='store_const',
-                           const='python',
-                           help='manage only the Python packages')
-        scope.add_argument('--collections', dest='scope',
-                           action='store_const', const='collections',
-                           help='manage only the Ansible Collections')
-        scope.add_argument('--all', dest='scope', action='store_const',
-                           const='all',
-                           help='manage everything (default)')
-        parser.set_defaults(scope='all')
-        parser.add_argument('-v', '--verbose', action="count",
-                            help='increase output verbosity '
-                                 '(e.g., -vv is more than -v)')
-        parser.add_argument('project_dir', type=str, nargs='?',
-                            default=os.getcwd(),
-                            help='path to the project directory')
-        # The 'action' and 'project_dir' positionals need to be matched
-        # around the options, which parse_args() cannot do on its own
-        self.args = parser.parse_intermixed_args(self.args[3:])
 
     def do_exec(self):
         parser = _argument_parser(
