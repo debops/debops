@@ -30,7 +30,7 @@ How the chain works
        // Project maintainer
        maintainer [label="Project maintainer" shape="plaintext"];
        workstation [shape="record" style="filled" fillcolor="mediumseagreen"
-                    label="<git> Signed commits and tags|<collection> Signed collection tarball"];
+                    label="<git> Signed commits and tags|<collection> Signed collection tarball|<manifest> Signed MANIFEST.json"];
 
        monorepo [style="filled" fillcolor="limegreen" label="github.com/debops/debops"];
        actions [shape="diamond" style="filled" fillcolor="tomato2" label="GitHub Actions"];
@@ -59,6 +59,8 @@ How the chain works
 
        workstation:collection -> release [color="darkgoldenrod2"
                                           label="Tarball and detached signature"];
+       workstation:manifest -> release [color="darkgoldenrod2"
+                                        label="MANIFEST.json signature"];
        workstation:collection -> galaxy [color="orange2" fontcolor="orange2"
                                          label="Collection upload"];
    }
@@ -279,12 +281,32 @@ Verify the Ansible Collection
 -----------------------------
 
 The release script builds the DebOps Ansible Collection tarball on the
-maintainer's workstation and signs it with a detached OpenPGP signature.
-The script attaches both files to the corresponding `GitHub release`__.
-Ansible Galaxy hosts the same tarball and provides no signatures of its
-own, so the release assets are the place to verify the collection.
+maintainer's workstation and signs it twice. The whole archive gets a
+detached OpenPGP signature. The ``MANIFEST.json`` file inside it gets
+one as well. That file carries the checksums of every file in the
+collection, and :command:`ansible-galaxy` verifies it during the
+installation. The script attaches all three files to the corresponding
+`GitHub release`__. Ansible Galaxy hosts the same tarball and provides
+no signatures of its own, so the release assets are the place to verify
+the collection.
 
 .. __: https://github.com/debops/debops/releases
+
+The distribution server is part of the threat model. In December 2026,
+attackers exploited a vulnerability in the Ansible Galaxy
+infrastructure. The service went offline for the duration of the
+investigation. A registry under attack can serve modified copies of the
+collections it hosts, and version pinning does not catch the change.
+The release-attached signatures defend against this vector. They verify
+the collection against the maintainer's OpenPGP key, which the
+distribution server does not control. See the `Lava Research Team
+report`_ and the `Ansible Community announcement`_.
+
+.. _Lava Research Team report: https://lava.security/blog/ansible-galaxy-compromise
+.. _Ansible Community announcement: https://forum.ansible.com/t/galaxy-ansible-com-currently-down/47041
+
+Verify the release archive
+~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Download the tarball and its signature from a release and verify the
 signature:
@@ -306,6 +328,44 @@ signature:
 After the verification, the tarball can be installed directly with the
 :command:`ansible-galaxy collection install` command.
 
+Verify the collection during the installation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The :command:`ansible-galaxy` installer can verify the collection
+signature itself. It verifies a detached GPG signature over the
+``MANIFEST.json`` file, which contains the checksums of every file in
+the collection. The signature verification applies to the collections
+installed from a distribution server like Ansible Galaxy. Installs from
+a URL or a tarball file ignore the signatures.
+
+Prepare the keyring that :command:`ansible-galaxy` uses and import the
+maintainer's key into it:
+
+.. code-block:: console
+
+   user@workstation:~$ gpg --no-default-keyring --keyring ~/.ansible/pubring.kbx \
+                         --keyserver hkps://keyserver.ubuntu.com \
+                         --recv-keys 27067A91D620EE91D50309D92DCCF53E9BC74BEC
+
+Then install the collection with the signature attached to the release:
+
+.. code-block:: console
+
+   user@workstation:~$ ansible-galaxy collection install 'debops.debops:3.4.2' \
+       --signature https://github.com/debops/debops/releases/download/v3.4.2/debops-debops-3.4.2-MANIFEST.json.asc \
+       --keyring ~/.ansible/pubring.kbx \
+       --required-valid-signature-count +1
+
+The ``+1`` requirement fails the installation when the signature is
+missing or invalid. Without the plus sign, an unsigned collection
+installs silently. Pass the ``--signature`` option on every
+installation, because Ansible Galaxy provides no signatures of its own
+and no way to discover the author's ones. The verification needs the
+:command:`gpg` command on the controller and is available since
+ansible-core 2.13. The :ref:`installation documentation <install>`
+shows the same commands together with the :file:`requirements.yml`
+form.
+
 
 Verify the documentation
 ------------------------
@@ -315,7 +375,7 @@ over TLS and provides no integrity mechanism for the content. The
 publishing workflow leaves one trace: ReadTheDocs records the commit
 that each upload claims and exposes the record through its public API.
 
-Check the record for a released version and compare the commit with the
+Verify the record for a released version and compare the commit with the
 release tag:
 
 .. code-block:: console
