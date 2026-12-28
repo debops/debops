@@ -18,6 +18,7 @@ except ModuleNotFoundError:
 from . import checklist
 from . import project
 from . import config
+from . import environment
 from . import print_error
 from ..core.ssh import (SCP_OPTIONS_WITH_VALUE, SFTP_OPTIONS_WITH_VALUE,
                         SSH_OPTIONS_WITH_VALUE, split_options_operands,
@@ -68,6 +69,7 @@ Misc operations:
 
         self.section = parser.parse_args(args[1:2]).section
         sections = {
+            'env': environment.parse_env,
             'config': config.parse_config,
             'project': project.parse_project,
             'checklist': checklist.parse_checklist,
@@ -356,23 +358,6 @@ Misc operations:
         if '--check' not in ansible_args and '-C' not in ansible_args:
             ansible_args.append('--check')
         self.args.ansible_args = ansible_args
-
-    def do_env(self):
-        parser = _argument_parser(
-                parents=[self.global_parser],
-                usage='debops env [<args>] [command_args]',
-                description='run shell commands in project environment')
-        parser.add_argument('-V', '--view', type=str,
-                            help='select the infrastructure view '
-                                 'to use for the command')
-        parser.add_argument('--scope', type=str, nargs='?',
-                            choices=['full', 'local'],
-                            default='local',
-                            help='specify which environment '
-                                 'variables to show (default: %(default)s)')
-        parser.add_argument('command_args', type=str, nargs=argparse.REMAINDER,
-                            help='command and arguments to execute')
-        self.args = parser.parse_args(self.args[2:])
 
     def do_tofu(self):
         parser = _argument_parser(

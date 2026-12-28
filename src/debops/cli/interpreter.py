@@ -9,7 +9,6 @@ from .subcommands import Subcommands
 from ..core.projectdir import ProjectDir
 from ..core.ansible.ansiblerunner import AnsibleRunner
 from ..core.ansible.ansibleplaybookrunner import AnsiblePlaybookRunner
-from ..core.envrunner import EnvRunner
 from ..core.tofu.inventory import render_view_inventory
 from ..core.tofu import plans as plans_module
 from ..core.tofu.plans import plan_rows, resolve_plan_file
@@ -70,9 +69,6 @@ class Interpreter:
 
         elif parsed.section in ['run', 'check']:
             return self.do_run(parsed.args)
-
-        elif parsed.section == 'env':
-            return self.do_env(parsed.args)
 
         elif parsed.section == 'tofu':
             return self.do_tofu(parsed.args)
@@ -145,33 +141,6 @@ class Interpreter:
             except (ChildProcessError, ValueError) as errmsg:
                 print_error(errmsg)
                 sys.exit(1)
-
-    def do_env(self, args):
-        try:
-            project = ProjectDir(path=args.project_dir, config=self.config, cwd=self.cwd,
-                                 view=args.view)
-        except (IsADirectoryError, NotADirectoryError,
-                ViewNotFoundError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-        try:
-            runner = EnvRunner(project, command_args=args.command_args)
-        except (NoDefaultViewException, ValueError,
-                FileNotFoundError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-        if args.command_args:
-            try:
-                sys.exit(runner.execute())
-            except ChildProcessError as errmsg:
-                print_error(errmsg)
-                sys.exit(1)
-        else:
-            for line in runner.show_env(scope=args.scope):
-                print(line)
-            sys.exit(0)
 
     def do_tofu(self, args):
         if not args.tofu_args and not args.help:
