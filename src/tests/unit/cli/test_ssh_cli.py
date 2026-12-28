@@ -19,8 +19,8 @@ from unittest import mock
 import pytest
 
 import debops.cli.ssh as cli_module
-from debops.cli.interpreter import Interpreter
 from debops.cli.subcommands import Subcommands
+from tests.unit.cli.helpers import make_interpreter
 
 
 def unwrapped(err):
@@ -30,10 +30,6 @@ def unwrapped(err):
     assertions check the message text, not its formatting.
     """
     return ' '.join(err.split())
-
-
-def make_interpreter():
-    return Interpreter(mock.Mock(), cwd="/shell/cwd")
 
 
 def stub_the_project(monkeypatch, project):

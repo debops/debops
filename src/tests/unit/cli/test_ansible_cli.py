@@ -10,13 +10,8 @@ from unittest import mock
 import pytest
 
 import debops.cli.ansible as cli_module
-from debops.cli.interpreter import Interpreter
 from debops.core.exceptions import NoDefaultViewException
-
-
-def make_interpreter(config=None):
-    return Interpreter(config if config is not None else mock.Mock(),
-                       cwd="/shell/cwd")
+from tests.unit.cli.helpers import make_interpreter
 
 
 def test_exec_runs_the_runner(monkeypatch):
