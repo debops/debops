@@ -111,6 +111,7 @@ infrastructure environments.
    admin-guide/linux-containers
    admin-guide/service-ports
    admin-guide/local-apt-repository
+   admin-guide/verify-upstream
 
 .. toctree::
    :caption: OpenTofu Guide
@@ -137,6 +138,7 @@ infrastructure environments.
    developer-guide/gh-ci-pipeline
    developer-guide/configuration-options
    developer-guide/development-model
+   developer-guide/supply-chain
    developer-guide/os-release-transitions
    dep/index
 
