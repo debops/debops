@@ -34,8 +34,7 @@ class TerminalFormatter(logging.Formatter):
 def main():
 
     # Check command line arguments early to detect log verbosity
-    args = sys.argv
-    parsed_args = Subcommands(args)
+    parsed_args = Subcommands(sys.argv)
     log_verbosity = parsed_args.args.verbose
 
     # Check DebOps configuration to get logging options
@@ -181,12 +180,12 @@ def main():
     except Exception:
         logger.debug('Version check initialization failed', exc_info=True)
 
-    interpreter = Interpreter(args, config=config)
+    return Interpreter(config, cwd=os.getcwd()).dispatch(parsed_args)
 
 
 def run():
     try:
-        main()
+        return main()
     except KeyboardInterrupt:
         logger.notice('User interrupted execution',
                       extra={'allow': 'syslog'})
@@ -194,4 +193,4 @@ def run():
 
 
 if __name__ == '__main__':
-    run()
+    sys.exit(run())
