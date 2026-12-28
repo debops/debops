@@ -3,9 +3,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from . import print_error
-from ..core.exceptions import (NoDefaultViewException, OptionNotFoundError,
-                               OptionRefused, ViewNotFoundError)
-from ..core.config import Configuration, shadowing_file
+from ..core.exceptions import (NoDefaultViewException, ViewNotFoundError)
+from ..core.config import Configuration
 from .subcommands import Subcommands
 from ..core.projectdir import ProjectDir
 from ..core.ansible.ansiblerunner import AnsibleRunner
@@ -25,7 +24,6 @@ from ..core.tofu.view import create_view, reconcile_view
 from ..core import ssh
 from ..core.utils import (remove_file,
                           unexpanduser)
-from xdg.BaseDirectory import xdg_config_home
 from dataclasses import dataclass
 import logging
 import getpass
@@ -92,16 +90,6 @@ class Interpreter:
 
         elif parsed.section == 'sftp':
             return self.do_sftp(parsed.args)
-
-        elif parsed.section == 'config':
-            if parsed.command == 'list':
-                return self.do_config_list(parsed.args)
-            elif parsed.command == 'get':
-                return self.do_config_get(parsed.args)
-            elif parsed.command == 'set':
-                return self.do_config_set(parsed.args)
-            elif parsed.command == 'check':
-                return self.do_config_check(parsed.args)
 
     def do_exec(self, args):
         try:
@@ -795,163 +783,3 @@ class Interpreter:
         except ValueError as errmsg:
             print_error(errmsg)
             sys.exit(1)
-
-    def do_config_list(self, args):
-        try:
-            project = ProjectDir(path=args.project_dir, config=self.config, cwd=self.cwd)
-        except (IsADirectoryError, NotADirectoryError) as errmsg:
-            # This is not a project directory, so no project-dependent
-            # configuration is included
-            pass
-        except ViewNotFoundError as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-        for line in self.config.config_list():
-            print(line)
-
-    def do_config_get(self, args):
-        try:
-            project = ProjectDir(path=args.project_dir, config=self.config, cwd=self.cwd)
-        except (IsADirectoryError, NotADirectoryError) as errmsg:
-            # This is not a project directory, so no project-dependent
-            # configuration is included
-            pass
-        except ViewNotFoundError as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-        if args.key:
-            if len(args.key) > 1 or any(name.startswith('!')
-                                        for name in args.key):
-                def report_absent(errmsg):
-                    # An undefined option is reported as an empty JSON
-                    # object and a non-zero exit code; the other
-                    # formats name the option -- a silent exit would
-                    # hide a mistyped key or an option consumed as one
-                    if args.format == 'json':
-                        print('{}')
-                    else:
-                        print_error(errmsg)
-                    sys.exit(1)
-
-                try:
-                    output = self.config.config_get_tree(
-                        args.key, format=args.format, keys=args.keys,
-                        root=args.root, show_origin=args.show_origin,
-                        show_scope=args.show_scope, raw=args.raw)
-                except OptionNotFoundError as errmsg:
-                    report_absent(errmsg)
-                except ValueError as errmsg:
-                    print_error(errmsg)
-                    sys.exit(1)
-                if output is not None:
-                    print(output)
-            else:
-                def report_absent():
-                    if args.format == 'json':
-                        print('{}')
-                    else:
-                        print_error(
-                            "The option '{}' is not defined in the "
-                            'configuration'.format(args.key[0]))
-                    sys.exit(1)
-
-                try:
-                    output = self.config.config_get(
-                        args.key[0], format=args.format, keys=args.keys,
-                        root=args.root, show_origin=args.show_origin,
-                        show_scope=args.show_scope, raw=args.raw)
-                except OptionNotFoundError:
-                    report_absent()
-                except ValueError as errmsg:
-                    print_error(errmsg)
-                    sys.exit(1)
-                if output is not None:
-                    print(output)
-        else:
-            try:
-                output = self.config.config_get(
-                    '.', format=args.format, keys=args.keys,
-                    root=args.root, show_origin=args.show_origin,
-                    show_scope=args.show_scope, raw=args.raw)
-            except ValueError as errmsg:
-                print_error(errmsg)
-                sys.exit(1)
-            if output is not None:
-                print(output)
-
-    def do_config_set(self, args):
-        directory = None
-        if not args.user:
-            try:
-                project = ProjectDir(path=args.project_dir,
-                                     config=self.config, cwd=self.cwd)
-                directory = os.path.join(project.path, '.debops',
-                                         'conf.d')
-            except (IsADirectoryError, NotADirectoryError):
-                # Outside of a project directory, the options are set
-                # in the user configuration
-                directory = None
-            except ViewNotFoundError as errmsg:
-                print_error(errmsg)
-                sys.exit(1)
-        if directory is None:
-            directory = os.path.join(xdg_config_home, 'debops', 'conf.d')
-
-        try:
-            option_file = self.config.option_file(directory)
-            action = self.config.write_option(
-                option_file, args.key, values=args.values,
-                delete=args.delete, option_type=args.type)
-        except OptionRefused:
-            # The refusal is reported through the log
-            sys.exit(1)
-        except (ValueError, OSError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-        if action == 'set':
-            logger.info("Set '%s' to '%s' in %s", args.key,
-                        ' '.join(args.values), option_file,
-                        extra={'allow': ['stderr', 'syslog']})
-        elif action == 'create':
-            logger.info("Created the '%s' option in %s", args.key,
-                        option_file,
-                        extra={'allow': ['stderr', 'syslog']})
-        elif action == 'append':
-            logger.info("Added the values to the '%s' list in %s",
-                        args.key, option_file,
-                        extra={'allow': ['stderr', 'syslog']})
-
-        shadow = shadowing_file(option_file, args.key)
-        if shadow:
-            shadow_path, shadow_value = shadow
-            logger.warning(
-                "The value of '%s' set in '%s' is shadowed by '%s', "
-                'which loads after it: its value %r wins', args.key,
-                unexpanduser(option_file), unexpanduser(shadow_path),
-                shadow_value,
-                extra={'allow': ['stderr', 'syslog']})
-
-    def do_config_check(self, args):
-        try:
-            ProjectDir(path=args.project_dir, config=self.config,
-                       cwd=self.cwd)
-        except (IsADirectoryError, NotADirectoryError):
-            # The configuration is checked without the project's files
-            # when there is no project directory to work on
-            pass
-        except ViewNotFoundError as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-        failures = [violation for violation in self.config._violations
-                    if violation['dropped']]
-        if args.strict:
-            failures += [violation for violation in self.config._violations
-                         if not violation['dropped']]
-        if failures:
-            sys.exit(1)
-        logger.notice('The DebOps configuration is valid',
-                      extra={'allow': ['stderr', 'syslog']})
