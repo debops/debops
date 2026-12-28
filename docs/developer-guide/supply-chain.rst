@@ -375,7 +375,7 @@ over TLS and provides no integrity mechanism for the content. The
 publishing workflow leaves one trace: ReadTheDocs records the commit
 that each upload claims and exposes the record through its public API.
 
-Check the record for a released version and compare the commit with the
+Verify the record for a released version and compare the commit with the
 release tag:
 
 .. code-block:: console
