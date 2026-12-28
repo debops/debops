@@ -5,10 +5,9 @@ root `AGENTS.md` applies here too. Read both files.
 
 ## Layout
 
-- `src/debops/cli/`: the command line interface. `subcommands.py` defines the
-  argument parsers. One `do_<section>` method per section parses its
-  options. `interpreter.py` implements the commands with the parsed
-  arguments.
+- `src/debops/cli/`: the command line interface. `subcommands.py` selects
+  the section, `arguments.py` formats argparse help and `interpreter.py`
+  dispatches the parsed command. Each command family has its own module.
 - `src/debops/core/`: the library layer. The domain subpackages:
   - `ansible/`: the Ansible process runs, the inventory handling and the
     Ansible secret store.
@@ -26,11 +25,13 @@ root `AGENTS.md` applies here too. Read both files.
 
 The `cli/` package parses options and prints the output. The `core/` package
 holds the logic. `core/` modules do not import from `cli/`. Keep logic that
-a unit test can run without the CLI in `core/`. A new command needs a
-`do_<section>` parser method in `subcommands.py` and an implementation in
-`interpreter.py`. When the command has logic of its own, put it in a `core/`
-module. The integration tests in `src/tests/integration/` exercise the
-commands end to end.
+a unit test can run without the CLI in `core/`. Register new sections in
+`Subcommands` and keep each parser and handler in the same family module.
+For example, `checklist.py` uses `parse_checklist()` to select a command.
+The command parser returns the handler and the parsed arguments. The
+handler receives the configuration and working directory through the
+interpreter and decides whether to open or create a project. The integration
+tests in `src/tests/integration/` exercise the commands end to end.
 
 ## Package data
 

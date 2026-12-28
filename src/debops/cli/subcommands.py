@@ -15,67 +15,19 @@ try:
 except ModuleNotFoundError:
     __version__ = "0.0.0"
 
+from . import checklist
 from . import print_error
 from ..core.ssh import (SCP_OPTIONS_WITH_VALUE, SFTP_OPTIONS_WITH_VALUE,
                         SSH_OPTIONS_WITH_VALUE, split_options_operands,
                         value_options_of)
-import shutil
-
-
-# argparse wraps the help at the terminal width minus two; the full
-# width of a modern terminal is a strain to read, so cap it at the
-# width an 80-column terminal would get. A narrower terminal still
-# wins
-HELP_WIDTH = 78
-
-
-def help_width():
-    """The width the help output wraps at: the terminal width minus
-    two, capped at :data:`HELP_WIDTH`."""
-    return min(shutil.get_terminal_size().columns - 2, HELP_WIDTH)
-
-
-class HelpFormatter(argparse.HelpFormatter):
-    """The help formatter of the subcommands: the capped wrap width
-    and no mid-word breaks."""
-
-    def __init__(self, prog, indent_increment=2, max_help_position=24,
-                 width=None):
-        if width is None:
-            width = help_width()
-        super().__init__(prog, indent_increment=indent_increment,
-                         max_help_position=max_help_position,
-                         width=width)
-
-    def _fill_text(self, text, width, indent):
-        # Wrap without breaking the option names at the hyphens; a
-        # '--skip-tags' split in the middle would confuse an
-        # unfamiliar user
-        wrapped = []
-        for line in text.split('\n'):
-            wrapped.append(textwrap.fill(
-                    line, width=width,
-                    initial_indent=indent, subsequent_indent=indent,
-                    break_long_words=False, break_on_hyphens=False))
-        return '\n'.join(wrapped)
-
-    def _split_lines(self, text, width):
-        text = self._whitespace_matcher.sub(' ', text).strip()
-        return textwrap.wrap(text, width=width,
-                             break_long_words=False,
-                             break_on_hyphens=False)
-
-
-def _argument_parser(**kwargs):
-    """The subcommand parsers share the comfortable help width."""
-    return argparse.ArgumentParser(formatter_class=HelpFormatter,
-                                   **kwargs)
+from .arguments import argument_parser as _argument_parser, help_width
 
 
 class Subcommands(object):
 
     def __init__(self, args=None):
         self.args = args
+        self.handler = None
 
         self.global_parser = _argument_parser(add_help=False)
         self.global_parser.add_argument('-v', '--verbose', action="count",
@@ -112,13 +64,27 @@ Misc operations:
                             version='%(prog)s {version}'
                                     .format(version=__version__))
 
-        self._section = parser.parse_args(self.args[1:2])
-        self.section = self._section.section
-        if not hasattr(self, 'do_' + self._section.section):
-            print_error('unrecognized section: ' + self._section.section)
+        self.section = parser.parse_args(args[1:2]).section
+        sections = {
+            'checklist': checklist.parse_checklist,
+        }
+        if self.section in sections:
+            self.handler, self.args = sections[self.section](self, args[2:])
+            return
+        if not hasattr(self, 'do_' + self.section):
+            print_error('unrecognized section: ' + self.section)
             parser.print_help()
             sys.exit(1)
-        getattr(self, 'do_' + self._section.section)()
+        getattr(self, 'do_' + self.section)()
+
+    def parse_command(self, parser, argv, commands):
+        """Select a command before parsing its remaining arguments."""
+        self.command = parser.parse_args(argv[:1]).command
+        if self.command not in commands:
+            print_error('unrecognized command: ' + self.command)
+            parser.print_help()
+            sys.exit(1)
+        return commands[self.command](self, argv[1:])
 
     def add_bool_argument(self, parser, name, default=False,
                           required=False, help=None, no_help=None):
@@ -1071,131 +1037,6 @@ Commands:
                                  'as errors',
                             action='store_true')
         self.args = parser.parse_args(self.args[3:])
-
-    def do_checklist(self):
-        parser = _argument_parser(
-                description='manage operational checklists',
-                usage='''debops checklist <command> [<args>]
-
-Commands:
-    list    list the discovered checklists and the open copies
-    open    open a checklist as a working copy
-    edit    edit an open checklist copy in an editor
-    commit  record a checkpoint of an open copy in the project vault
-    close   discard an open copy''')
-        parser.add_argument('command', help='checklist command to run')
-        self._command = parser.parse_args(self.args[2:3])
-        self.command = self._command.command
-        if not hasattr(self, 'do_checklist_' + self._command.command):
-            print_error('unrecognized command: ' + self._command.command)
-            parser.print_help()
-            sys.exit(1)
-        getattr(self, 'do_checklist_' + self._command.command)()
-
-    def do_checklist_list(self):
-        parser = _argument_parser(
-                parents=[self.global_parser],
-                usage='debops checklist list [<args>] [<glob>...]')
-        parser.add_argument('-V', '--view', type=str,
-                            help='select the infrastructure view '
-                                 'to use')
-        parser.add_argument('-a', '--active', action='store_true',
-                            help='list the open copies instead of the '
-                                 'discovered checklists')
-        parser.add_argument('-f', '--format', type=str,
-                            choices=['text', 'json'], default='text',
-                            help='output format (default: text)')
-        parser.add_argument('glob', type=str, nargs='*',
-                            help='selection globs over the checklist '
-                                 'names; a run of * crosses the slash '
-                                 'and ? matches any character')
-        self.args = parser.parse_args(self.args[3:])
-
-    def do_checklist_open(self):
-        parser = _argument_parser(
-                parents=[self.global_parser],
-                usage='debops checklist open [<args>] [<id>] <checklist>')
-        parser.add_argument('-V', '--view', type=str,
-                            help='select the infrastructure view '
-                                 'of the inventory expansion')
-        parser.add_argument('checklist', nargs='+',
-                            help='checklist path, optionally preceded by '
-                                 'a copy id; a lone open copy id with '
-                                 '--reset re-opens the copy from its '
-                                 'recorded checklist')
-        group = parser.add_mutually_exclusive_group()
-        group.add_argument('-r', '--reset', dest='reset', default=False,
-                           help='discard the current state of the '
-                                'copy id and re-copy the checklist',
-                           action='store_true')
-        group.add_argument('--no-reset', dest='reset',
-                           help='keep the current state of the '
-                                'copy id',
-                           action='store_false')
-        parser.add_argument('-d', '--dry-run', dest='dry_run',
-                            default=False,
-                            help='show what would be opened without '
-                                 'opening anything',
-                            action='store_true')
-        self.args = parser.parse_args(self.args[3:])
-        if not 1 <= len(self.args.checklist) <= 2:
-            parser.error('open takes a checklist path, optionally '
-                         'preceded by a copy id')
-
-    def do_checklist_edit(self):
-        parser = _argument_parser(
-                parents=[self.global_parser],
-                usage='debops checklist edit [<args>] [<copy>]')
-        parser.add_argument('-V', '--view', type=str,
-                            help='select the infrastructure view '
-                                 'to use')
-        parser.add_argument('copy', nargs='?', default=None,
-                            help='copy id or checklist path; defaults '
-                                 'to the only open copy')
-        self.args = parser.parse_args(self.args[3:])
-
-    def do_checklist_commit(self):
-        parser = _argument_parser(
-                parents=[self.global_parser],
-                usage='debops checklist commit [<args>] [<copy>]')
-        parser.add_argument('-V', '--view', type=str,
-                            help='select the infrastructure view '
-                                 'to use')
-        parser.add_argument('copy', nargs='?', default=None,
-                            help='copy id or checklist path; defaults '
-                                 'to the only open copy; with --all, '
-                                 'the checklist whose copies all commit')
-        parser.add_argument('-A', '--all', action='store_true',
-                            help='commit every open copy, or every '
-                                 'copy of the checklist named as the '
-                                 'operand')
-        parser.add_argument('-c', '--close', action='store_true',
-                            help='deactivate the copy after the commit')
-        parser.add_argument('-e', '--edit', action='store_true',
-                            help='compose the commit message in an '
-                                 'editor')
-        self.args = parser.parse_args(self.args[3:])
-
-    def do_checklist_close(self):
-        parser = _argument_parser(
-                parents=[self.global_parser],
-                usage='debops checklist close [<args>] [<copy>]')
-        parser.add_argument('-V', '--view', type=str,
-                            help='select the infrastructure view '
-                                 'to use')
-        parser.add_argument('copy', nargs='?', default=None,
-                            help='copy id or checklist path; defaults '
-                                 'to the only open copy')
-        parser.add_argument('-f', '--force', action='store_true',
-                            help='discard the copy even when items are '
-                                 'still open')
-        parser.add_argument('-A', '--all', action='store_true',
-                            help='close every open copy: the completed '
-                                 'ones normally, the incomplete ones '
-                                 'only together with --force')
-        self.args = parser.parse_args(self.args[3:])
-        if self.args.all and self.args.copy:
-            parser.error('close takes a copy or --all, not both')
 
     def do_ssh(self):
         # The first token selects the subcommand; anything else -- an
