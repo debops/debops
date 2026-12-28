@@ -547,7 +547,8 @@ General
   :ref:`debops.telegraf` role. Such "unsafe" strings are now converted to
   plain strings before serialization.
 
-- The :ref:`debops.dokuwiki`, :ref:`debops.etherpad`, :ref:`debops.influxdb`,
+- The :ref:`debops.dhparam`, :ref:`debops.dokuwiki`, :ref:`debops.etherpad`,
+  :ref:`debops.influxdb`, :ref:`debops.iscsi`, :ref:`debops.lvm`,
   :ref:`debops.mariadb`, :ref:`debops.pgbadger` and :ref:`debops.snmpd`
   roles work again on ``ansible-core`` 2.19 or newer, which requires task
   conditions to evaluate to boolean values. The affected conditions and
