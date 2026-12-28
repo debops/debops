@@ -10,7 +10,6 @@ import time
 from types import SimpleNamespace
 from unittest import mock
 
-import pytest
 
 import debops.cli.tofu as cli_module
 from debops.cli.interpreter import Interpreter
@@ -20,7 +19,7 @@ from tests.unit.core.tofu_helpers import write_drop_in
 
 
 def plans_operation(monkeypatch, project, verb=None, plan_id=None,
-                    rc=0, json=False):
+                    rc=0, json=False, expected_status=0):
     """Run the plans operation with the runner
     stubbed; returns the stub and the plans directory."""
 
@@ -34,7 +33,7 @@ def plans_operation(monkeypatch, project, verb=None, plan_id=None,
     args = SimpleNamespace(bell=False, workspace=None, verb=verb,
                            plan_id=plan_id, json=json, no_color=False,
                            allow_missing_state=False)
-    cli_module._do_tofu_plans(args, project)
+    assert cli_module._do_tofu_plans(args, project) == expected_status
     return runner_stub, plans_dir
 
 
@@ -70,19 +69,16 @@ def test_the_plans_operation_show_applies_through_the_runner(
         with open(os.path.join(plans_dir, name), "w") as handle:
             handle.write("plan")
 
-    with pytest.raises(SystemExit) as exc:
-        plans_operation(
-            monkeypatch, project, verb='show', plan_id='2',
-            json=True)
-    assert exc.value.code == 0
-    runner_stub = cli_module.TofuRunner
+    runner_stub, _ = plans_operation(
+        monkeypatch, project, verb='show', plan_id='2',
+        json=True)
     assert runner_stub.call_args.args[1] == [
         'show', '-json', 'plans/debops-2-20240102T000000.tfplan']
 
-    with pytest.raises(SystemExit):
-        plans_operation(
-            monkeypatch, project, verb='apply', plan_id='2')
-    assert cli_module.TofuRunner.call_args.args[1] == [
+    runner_stub, _ = plans_operation(
+        monkeypatch, project, verb='apply', plan_id='2',
+        rc=17, expected_status=17)
+    assert runner_stub.call_args.args[1] == [
         'apply', 'plans/debops-2-20240102T000000.tfplan']
 
 
@@ -118,11 +114,9 @@ def test_the_plans_operation_refuses_the_unknown_ids(
             plans_dir, 'debops-1-20240101T000000.tfplan'),
               'w') as handle:
         handle.write('plan')
-    with pytest.raises(SystemExit) as exc:
-        plans_operation(monkeypatch, project, verb='show',
-                        plan_id='7')
+    plans_operation(monkeypatch, project, verb='show', plan_id='7',
+                    expected_status=1)
 
-    assert exc.value.code == 1
     assert 'No saved plan' in capsys.readouterr().err
 
 
@@ -211,10 +205,9 @@ def test_the_tofu_section_requires_an_operand(
     project = tofu_project(project_type="modern")
     interpreter, args = tofu_dispatch(monkeypatch, project, tofu_args=[])
 
-    with pytest.raises(SystemExit) as exc:
-        cli_module.do_tofu(interpreter, args)
+    status = cli_module.do_tofu(interpreter, args)
 
-    assert exc.value.code == 2
+    assert status == 2
     assert 'operand' in capsys.readouterr().err
 
 
@@ -226,20 +219,20 @@ def test_the_tofu_section_routes_the_debops_operations(
     project = tofu_project(project_type="modern")
     for operation in ("mkview", "update", "install", "cache",
                       "inventory", "plans", "rekey"):
-        handler = mock.Mock()
+        handler = mock.Mock(return_value=17)
         monkeypatch.setattr(cli_module,
                             "_do_tofu_" + operation, handler)
         interpreter, args = tofu_dispatch(
             monkeypatch, project, tofu_args=[operation])
-        cli_module.do_tofu(interpreter, args)
+        assert cli_module.do_tofu(interpreter, args) == 17
         handler.assert_called_once_with(args, project)
 
-    wrapped = mock.Mock()
+    wrapped = mock.Mock(return_value=23)
     monkeypatch.setattr(cli_module,
                         "_run_wrapped_operation", wrapped)
     interpreter, args = tofu_dispatch(monkeypatch, project,
                                       tofu_args=["plan"])
-    cli_module.do_tofu(interpreter, args)
+    assert cli_module.do_tofu(interpreter, args) == 23
     wrapped.assert_called_once_with(args, project, ["plan"],
                                     eval_first=False)
 
@@ -255,10 +248,9 @@ def test_the_tofu_help_composes_the_screen(
                         mock.Mock(return_value=runner))
     interpreter, args = tofu_dispatch(monkeypatch, project, help=True)
 
-    with pytest.raises(SystemExit) as exc:
-        cli_module.do_tofu(interpreter, args)
+    status = cli_module.do_tofu(interpreter, args)
 
-    assert exc.value.code == 0
+    assert status == 0
     cli_module.TofuRunner.assert_called_once_with(
         project, ["help"], no_color=False, workspace=None)
     assert 'THE-HELP-BODY' in capsys.readouterr().out
@@ -276,10 +268,9 @@ def test_the_tofu_section_refuses_a_missing_project(
     monkeypatch.setattr(cli_module, "ProjectDir",
                         mock.Mock(side_effect=NotADirectoryError("gone")))
 
-    with pytest.raises(SystemExit) as exc:
-        cli_module.do_tofu(interpreter, args)
+    status = cli_module.do_tofu(interpreter, args)
 
-    assert exc.value.code == 1
+    assert status == 1
     assert 'gone' in capsys.readouterr().err
 
 
@@ -306,9 +297,8 @@ def test_the_mkview_operation_creates_the_view(
         modules={"vpc": "registry"}, encrypt="git-crypt", keys=None)
 
     created.side_effect = ValueError('the view exists')
-    with pytest.raises(SystemExit) as exc:
-        cli_module._do_tofu_mkview(args, project)
-    assert exc.value.code == 1
+    status = cli_module._do_tofu_mkview(args, project)
+    assert status == 1
 
 
 def test_the_update_operation_reconciles_and_inits(
@@ -321,17 +311,16 @@ def test_the_update_operation_reconciles_and_inits(
         {"action": "create", "path": "providers.tf", "diff": None}])
     monkeypatch.setattr(cli_module, "reconcile_view", reconcile)
     runner = mock.Mock()
-    runner.execute.return_value = 0
+    runner.execute.return_value = 17
     monkeypatch.setattr(cli_module, "TofuRunner",
                         mock.Mock(return_value=runner))
     args = SimpleNamespace(force=False, dry_run=False, eval=False,
                            diff=False, no_color=False, bell=False,
                            workspace=None, allow_missing_state=False)
 
-    with pytest.raises(SystemExit) as exc:
-        cli_module._do_tofu_update(args, project)
+    status = cli_module._do_tofu_update(args, project)
 
-    assert exc.value.code == 0
+    assert status == 17
     reconcile.assert_called_once_with(project, project.view,
                                       force=False, dry_run=False)
     cli_module.TofuRunner.assert_called_once_with(
@@ -357,10 +346,9 @@ def test_the_update_operation_refuses_the_reconcile_error(
                            diff=False, no_color=False, bell=False,
                            workspace=None, allow_missing_state=False)
 
-    with pytest.raises(SystemExit) as exc:
-        cli_module._do_tofu_update(args, project)
+    status = cli_module._do_tofu_update(args, project)
 
-    assert exc.value.code == 1
+    assert status == 1
     assert 'user-owned' in capsys.readouterr().err
 
 
@@ -382,9 +370,8 @@ def test_the_install_operation_reports_the_reconciled_binaries(
     assert 'are installed' in caplog.text
 
     reconcile.side_effect = ValueError("unknown version")
-    with pytest.raises(SystemExit) as exc:
-        cli_module._do_tofu_install(args, project)
-    assert exc.value.code == 1
+    status = cli_module._do_tofu_install(args, project)
+    assert status == 1
 
 
 def test_the_cache_operation_lists_and_cleans(
@@ -455,9 +442,8 @@ def test_the_rekey_operation_renders_the_changes(
     assert 'Rotate secret/environment' in capsys.readouterr().out
 
     rekey.side_effect = ValueError("named workspace")
-    with pytest.raises(SystemExit) as exc:
-        cli_module._do_tofu_rekey(args, project)
-    assert exc.value.code == 1
+    status = cli_module._do_tofu_rekey(args, project)
+    assert status == 1
 
 
 def test_the_wrapped_operation_maps_the_failures(
@@ -471,31 +457,27 @@ def test_the_wrapped_operation_maps_the_failures(
 
     monkeypatch.setattr(cli_module, "TofuRunner",
                         mock.Mock(side_effect=ValueError("no view")))
-    with pytest.raises(SystemExit) as exc:
-        cli_module._run_wrapped_operation(args, project, ["plan"])
-    assert exc.value.code == 1
+    status = cli_module._run_wrapped_operation(args, project, ["plan"])
+    assert status == 1
     assert 'no view' in capsys.readouterr().err
 
     runner = mock.Mock()
     runner.execute.return_value = 0
     monkeypatch.setattr(cli_module, "TofuRunner",
                         mock.Mock(return_value=runner))
-    with pytest.raises(SystemExit) as exc:
-        cli_module._run_wrapped_operation(args, project, ["plan"])
-    assert exc.value.code == 0
+    status = cli_module._run_wrapped_operation(args, project, ["plan"])
+    assert status == 0
 
     runner.execute.side_effect = ChildProcessError("state lost")
-    with pytest.raises(SystemExit) as exc:
-        cli_module._run_wrapped_operation(args, project, ["apply"])
-    assert exc.value.code == 1
+    status = cli_module._run_wrapped_operation(args, project, ["apply"])
+    assert status == 1
     assert 'state lost' in capsys.readouterr().err
 
     runner.eval.return_value = "tofu init -input=false"
     runner.execute.side_effect = None
-    with pytest.raises(SystemExit) as exc:
-        cli_module._run_wrapped_operation(args, project, ["init"],
-                                          eval_first=True)
-    assert exc.value.code == 0
+    status = cli_module._run_wrapped_operation(args, project, ["init"],
+                                               eval_first=True)
+    assert status == 0
     assert 'tofu init -input=false' in capsys.readouterr().out
 
 
