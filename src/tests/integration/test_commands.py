@@ -91,6 +91,13 @@ def test_run_executes_the_playbook(run_debops, tmp_path, debops_env,
     assert "site.yml" in invocation
 
 
+def test_env_propagates_child_status(run_debops, debops_env, legacy_project):
+    result = run_debops("env", "exit", "17", cwd=str(legacy_project),
+                        env=debops_env)
+
+    assert result.returncode == 17
+
+
 def test_check_runs_the_playbook_in_check_mode(run_debops, tmp_path,
                                                debops_env, legacy_project):
     log = tmp_path / "ansible-playbook.log"
