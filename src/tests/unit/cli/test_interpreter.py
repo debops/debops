@@ -11,6 +11,7 @@ import pytest
 from debops.cli import checklist
 from debops.cli import project
 from debops.cli import config
+from debops.cli import environment
 from debops.cli.interpreter import Interpreter
 from debops.cli.subcommands import Subcommands
 
@@ -35,7 +36,7 @@ from debops.cli.subcommands import Subcommands
     ("exec all", Interpreter, "do_exec"),
     ("run site", Interpreter, "do_run"),
     ("check site", Interpreter, "do_run"),
-    ("env", Interpreter, "do_env"),
+    ("env", environment, "do_env"),
     ("tofu plan", Interpreter, "do_tofu"),
     ("ssh web", Interpreter, "do_ssh_connect"),
     ("ssh config", Interpreter, "do_ssh_config"),

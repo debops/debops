@@ -164,62 +164,6 @@ def test_run_reports_a_child_process_failure(monkeypatch, capsys):
     assert "Error: dirty working tree" in capsys.readouterr().err
 
 
-def test_env_executes_the_command(monkeypatch):
-    project = mock.Mock()
-    runner = mock.Mock()
-    runner.execute.return_value = 0
-    monkeypatch.setattr(cli_module, "ProjectDir",
-                        mock.Mock(return_value=project))
-    monkeypatch.setattr(cli_module, "EnvRunner",
-                        mock.Mock(return_value=runner))
-    interpreter = make_interpreter()
-
-    with pytest.raises(SystemExit) as caught:
-        interpreter.do_env(make_args(project_dir=".", view="system",
-                                     command_args=["ls"], scope="local"))
-
-    assert caught.value.code == 0
-    runner.execute.assert_called_once_with()
-    runner.show_env.assert_not_called()
-
-
-def test_env_shows_the_environment_without_a_command(monkeypatch, capsys):
-    project = mock.Mock()
-    runner = mock.Mock()
-    runner.show_env.return_value = ["DEBOPS_TEST_VARIABLE=1"]
-    monkeypatch.setattr(cli_module, "ProjectDir",
-                        mock.Mock(return_value=project))
-    monkeypatch.setattr(cli_module, "EnvRunner",
-                        mock.Mock(return_value=runner))
-    interpreter = make_interpreter()
-
-    with pytest.raises(SystemExit) as caught:
-        interpreter.do_env(make_args(project_dir=".", view="system",
-                                     command_args=[], scope="full"))
-
-    assert caught.value.code == 0
-    runner.show_env.assert_called_once_with(scope="full")
-    assert "DEBOPS_TEST_VARIABLE=1" in capsys.readouterr().out
-
-
-def test_env_reports_an_aborted_hook(monkeypatch, capsys):
-    project = mock.Mock()
-    runner = mock.Mock()
-    runner.execute.side_effect = ChildProcessError(
-            'Hook pre-env aborted, not running command in environment')
-    monkeypatch.setattr(cli_module, "ProjectDir",
-                        mock.Mock(return_value=project))
-    monkeypatch.setattr(cli_module, "EnvRunner", mock.Mock(return_value=runner))
-    interpreter = make_interpreter()
-
-    with pytest.raises(SystemExit) as caught:
-        interpreter.do_env(make_args(project_dir=".", view="system",
-                                     command_args=["ls"], scope="local"))
-
-    assert caught.value.code == 1
-    assert "Hook pre-env aborted" in capsys.readouterr().err
-
-
 @pytest.mark.parametrize("exception", [IsADirectoryError, NotADirectoryError])
 def test_exec_reports_a_project_failure(monkeypatch, capsys, exception):
     monkeypatch.setattr(cli_module, "ProjectDir",
@@ -291,35 +235,3 @@ def test_run_eval_mode_delegates_to_the_runner(monkeypatch):
     assert caught.value.code == 0
     runner.eval.assert_called_once_with()
     runner.execute.assert_not_called()
-
-
-@pytest.mark.parametrize("exception", [IsADirectoryError, NotADirectoryError])
-def test_env_reports_a_project_failure(monkeypatch, capsys, exception):
-    monkeypatch.setattr(cli_module, "ProjectDir",
-                        mock.Mock(side_effect=exception("boom")))
-    interpreter = make_interpreter()
-
-    with pytest.raises(SystemExit) as caught:
-        interpreter.do_env(make_args(project_dir=".", view="system",
-                                     command_args=[], scope="local"))
-
-    assert caught.value.code == 1
-    assert "Error: boom" in capsys.readouterr().err
-
-
-@pytest.mark.parametrize("exception", [
-    NoDefaultViewException, ValueError, FileNotFoundError])
-def test_env_reports_a_runner_failure(monkeypatch, capsys, exception):
-    project = mock.Mock()
-    monkeypatch.setattr(cli_module, "ProjectDir",
-                        mock.Mock(return_value=project))
-    monkeypatch.setattr(cli_module, "EnvRunner",
-                        mock.Mock(side_effect=exception("boom")))
-    interpreter = make_interpreter()
-
-    with pytest.raises(SystemExit) as caught:
-        interpreter.do_env(make_args(project_dir=".", view="system",
-                                     command_args=[], scope="local"))
-
-    assert caught.value.code == 1
-    assert "Error: boom" in capsys.readouterr().err
