@@ -8,6 +8,7 @@ from unittest import mock
 
 import pytest
 
+from debops.cli import checklist
 from debops.cli.interpreter import Interpreter
 from debops.cli.subcommands import Subcommands
 
@@ -20,11 +21,11 @@ from debops.cli.subcommands import Subcommands
     ("project mkview web", Interpreter, "do_project_mkview"),
     ("project commit", Interpreter, "do_project_commit"),
     ("project venv install", Interpreter, "do_project_venv"),
-    ("checklist list", Interpreter, "do_checklist_list"),
-    ("checklist open audit", Interpreter, "do_checklist_open"),
-    ("checklist edit", Interpreter, "do_checklist_edit"),
-    ("checklist commit", Interpreter, "do_checklist_commit"),
-    ("checklist close", Interpreter, "do_checklist_close"),
+    ("checklist list", checklist, "do_checklist_list"),
+    ("checklist open audit", checklist, "do_checklist_open"),
+    ("checklist edit", checklist, "do_checklist_edit"),
+    ("checklist commit", checklist, "do_checklist_commit"),
+    ("checklist close", checklist, "do_checklist_close"),
     ("config list", Interpreter, "do_config_list"),
     ("config get", Interpreter, "do_config_get"),
     ("config set key value", Interpreter, "do_config_set"),
