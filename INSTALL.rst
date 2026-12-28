@@ -375,7 +375,7 @@ release of the version you install:
 
 .. code-block:: console
 
-   ansible-galaxy collection install debops.debops \
+   ansible-galaxy collection install 'debops.debops:3.4.2' \
        --signature https://github.com/debops/debops/releases/download/v3.4.2/debops-debops-3.4.2-MANIFEST.json.asc \
        --keyring ~/.ansible/pubring.kbx \
        --required-valid-signature-count +1
@@ -393,13 +393,16 @@ Installations from a URL or a tarball file don't use it. Verify such
 archives with the :command:`gpg` command described below.
 
 The signature can also be configured in the :file:`requirements.yml`
-file, together with the keyring:
+file, together with the keyring. Specify the version that matches the
+signature file: the signature verifies only the ``MANIFEST.json`` of its
+own release.
 
 .. code-block:: yaml
 
    ---
    collections:
      - name: 'debops.debops'
+       version: '3.4.2'
        signatures:
          - 'https://github.com/debops/debops/releases/download/v3.4.2/debops-debops-3.4.2-MANIFEST.json.asc'
 
