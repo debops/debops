@@ -43,6 +43,16 @@ jobs:
           cache: 'pip'
           cache-dependency-path: 'docs/requirements.txt'
 
+      - name: Install the Graphviz package
+        # The graphviz directives in the documentation need the 'dot'
+        # binary. The Read the Docs configuration installs it for the
+        # native builds through 'apt_packages'; the GitHub-hosted
+        # runners don't ship it, and without it the build embeds the
+        # raw DOT sources in the published pages.
+        run: |
+          sudo apt-get -qq update
+          sudo apt-get -yq install graphviz
+
       - name: Install documentation dependencies
         run: 'pip install -r docs/requirements.txt'
 
