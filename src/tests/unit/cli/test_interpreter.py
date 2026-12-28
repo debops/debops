@@ -13,6 +13,7 @@ from debops.cli import project
 from debops.cli import config
 from debops.cli import environment
 from debops.cli import ansible
+from debops.cli import ssh
 from debops.cli.interpreter import Interpreter
 from debops.cli.subcommands import Subcommands
 
@@ -39,11 +40,11 @@ from debops.cli.subcommands import Subcommands
     ("check site", ansible, "do_run"),
     ("env", environment, "do_env"),
     ("tofu plan", Interpreter, "do_tofu"),
-    ("ssh web", Interpreter, "do_ssh_connect"),
-    ("ssh config", Interpreter, "do_ssh_config"),
-    ("ssh rescan web", Interpreter, "do_ssh_rescan"),
-    ("scp src web:dst", Interpreter, "do_scp"),
-    ("sftp web", Interpreter, "do_sftp"),
+    ("ssh web", ssh, "do_ssh_connect"),
+    ("ssh config", ssh, "do_ssh_config"),
+    ("ssh rescan web", ssh, "do_ssh_rescan"),
+    ("scp src web:dst", ssh, "do_scp"),
+    ("sftp web", ssh, "do_sftp"),
 ])
 def test_dispatch(argv, target, handler):
     with mock.patch.object(target, handler, autospec=True, return_value=17) as run:
