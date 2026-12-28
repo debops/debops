@@ -7,8 +7,6 @@ from ..core.exceptions import (NoDefaultViewException, ViewNotFoundError)
 from ..core.config import Configuration
 from .subcommands import Subcommands
 from ..core.projectdir import ProjectDir
-from ..core.ansible.ansiblerunner import AnsibleRunner
-from ..core.ansible.ansibleplaybookrunner import AnsiblePlaybookRunner
 from ..core.tofu.inventory import render_view_inventory
 from ..core.tofu import plans as plans_module
 from ..core.tofu.plans import plan_rows, resolve_plan_file
@@ -64,13 +62,7 @@ class Interpreter:
         if parsed.handler is not None:
             return parsed.handler(self, parsed.args)
 
-        if parsed.section == 'exec':
-            return self.do_exec(parsed.args)
-
-        elif parsed.section in ['run', 'check']:
-            return self.do_run(parsed.args)
-
-        elif parsed.section == 'tofu':
+        if parsed.section == 'tofu':
             return self.do_tofu(parsed.args)
 
         elif parsed.section == 'ssh':
@@ -86,61 +78,6 @@ class Interpreter:
 
         elif parsed.section == 'sftp':
             return self.do_sftp(parsed.args)
-
-    def do_exec(self, args):
-        try:
-            project = ProjectDir(path=args.project_dir, config=self.config, cwd=self.cwd,
-                                 view=args.view)
-        except (IsADirectoryError, NotADirectoryError,
-                ViewNotFoundError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-        try:
-            runner = AnsibleRunner(project, ansible_args=args.ansible_args,
-                                   bell=args.bell, accept=args.accept)
-        except (NoDefaultViewException, ValueError,
-                FileNotFoundError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-        if args.eval:
-            print(runner.eval())
-            sys.exit(0)
-        else:
-            try:
-                sys.exit(runner.execute())
-            except ChildProcessError as errmsg:
-                print_error(errmsg)
-                sys.exit(1)
-
-    def do_run(self, args):
-        try:
-            project = ProjectDir(path=args.project_dir, config=self.config, cwd=self.cwd,
-                                 view=args.view)
-        except (IsADirectoryError, NotADirectoryError, ViewNotFoundError,
-                ChildProcessError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-        try:
-            runner = AnsiblePlaybookRunner(
-                project, ansible_args=args.ansible_args, bell=args.bell,
-                debug=args.debug, accept=args.accept)
-        except (NoDefaultViewException, ValueError,
-                FileNotFoundError, ChildProcessError) as errmsg:
-            print_error(errmsg)
-            sys.exit(1)
-
-        if args.eval:
-            print(runner.eval())
-            sys.exit(0)
-        else:
-            try:
-                sys.exit(runner.execute())
-            except (ChildProcessError, ValueError) as errmsg:
-                print_error(errmsg)
-                sys.exit(1)
 
     def do_tofu(self, args):
         if not args.tofu_args and not args.help:
