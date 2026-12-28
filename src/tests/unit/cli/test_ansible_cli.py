@@ -31,10 +31,9 @@ def test_exec_runs_the_runner(monkeypatch):
     args = SimpleNamespace(project_dir=".", view="system", eval=False, bell=True,
                            accept=False, ansible_args=["all"])
 
-    with pytest.raises(SystemExit) as caught:
-        cli_module.do_exec(interpreter, args)
+    status = cli_module.do_exec(interpreter, args)
 
-    assert caught.value.code == 3
+    assert status == 3
     runner_type.assert_called_once_with(project, ansible_args=["all"],
                                         bell=True, accept=False)
     runner.execute.assert_called_once_with()
@@ -49,14 +48,13 @@ def test_exec_eval_mode_delegates_to_the_runner(monkeypatch, capsys):
                         mock.Mock(return_value=runner))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               eval=True, bell=False,
-                               accept=False,
-                               ansible_args=["all"])
-        cli_module.do_exec(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           eval=True, bell=False,
+                           accept=False,
+                           ansible_args=["all"])
+    status = cli_module.do_exec(interpreter, args)
 
-    assert caught.value.code == 0
+    assert status == 0
     runner.eval.assert_called_once_with()
     runner.execute.assert_not_called()
 
@@ -71,14 +69,13 @@ def test_exec_reports_a_runner_failure(monkeypatch, capsys, exception):
                         mock.Mock(side_effect=exception("boom")))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               eval=False, bell=False,
-                               accept=False,
-                               ansible_args=["all"])
-        cli_module.do_exec(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           eval=False, bell=False,
+                           accept=False,
+                           ansible_args=["all"])
+    status = cli_module.do_exec(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err
 
 
@@ -92,14 +89,13 @@ def test_exec_reports_an_aborted_hook(monkeypatch, capsys):
     monkeypatch.setattr(cli_module, "AnsibleRunner", mock.Mock(return_value=runner))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               eval=False, bell=False,
-                               accept=False,
-                               ansible_args=["all"])
-        cli_module.do_exec(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           eval=False, bell=False,
+                           accept=False,
+                           ansible_args=["all"])
+    status = cli_module.do_exec(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Hook pre-exec aborted" in capsys.readouterr().err
 
 
@@ -113,15 +109,14 @@ def test_run_executes_the_playbooks(monkeypatch):
                         mock.Mock(return_value=runner))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               eval=False, bell=False,
-                               accept=False,
-                               ansible_args=["site.yml"],
-                               debug=False)
-        cli_module.do_run(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           eval=False, bell=False,
+                           accept=False,
+                           ansible_args=["site.yml"],
+                           debug=False)
+    status = cli_module.do_run(interpreter, args)
 
-    assert caught.value.code == 0
+    assert status == 0
     runner.execute.assert_called_once_with()
 
 
@@ -135,15 +130,14 @@ def test_run_reports_a_child_process_failure(monkeypatch, capsys):
                         mock.Mock(return_value=runner))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               eval=False, bell=False,
-                               accept=False,
-                               ansible_args=["site.yml"],
-                               debug=False)
-        cli_module.do_run(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           eval=False, bell=False,
+                           accept=False,
+                           ansible_args=["site.yml"],
+                           debug=False)
+    status = cli_module.do_run(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: dirty working tree" in capsys.readouterr().err
 
 
@@ -153,13 +147,12 @@ def test_exec_reports_a_project_failure(monkeypatch, capsys, exception):
                         mock.Mock(side_effect=exception("boom")))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               eval=False, bell=False,
-                               accept=False)
-        cli_module.do_exec(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           eval=False, bell=False,
+                           accept=False)
+    status = cli_module.do_exec(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err
 
 
@@ -170,13 +163,12 @@ def test_run_reports_a_project_failure(monkeypatch, capsys, exception):
                         mock.Mock(side_effect=exception("boom")))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               eval=False, bell=False,
-                               accept=False)
-        cli_module.do_run(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           eval=False, bell=False,
+                           accept=False)
+    status = cli_module.do_run(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err
 
 
@@ -191,15 +183,14 @@ def test_run_reports_a_runner_failure(monkeypatch, capsys, exception):
                         mock.Mock(side_effect=exception("boom")))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               eval=False, bell=False,
-                               accept=False,
-                               ansible_args=["site.yml"],
-                               debug=False)
-        cli_module.do_run(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           eval=False, bell=False,
+                           accept=False,
+                           ansible_args=["site.yml"],
+                           debug=False)
+    status = cli_module.do_run(interpreter, args)
 
-    assert caught.value.code == 1
+    assert status == 1
     assert "Error: boom" in capsys.readouterr().err
 
 
@@ -212,13 +203,12 @@ def test_run_eval_mode_delegates_to_the_runner(monkeypatch):
                         mock.Mock(return_value=runner))
     interpreter = make_interpreter()
 
-    with pytest.raises(SystemExit) as caught:
-        args = SimpleNamespace(project_dir=".", view="system",
-                               eval=True, bell=False,
-                               accept=False,
-                               ansible_args=["site.yml"], debug=False)
-        cli_module.do_run(interpreter, args)
+    args = SimpleNamespace(project_dir=".", view="system",
+                           eval=True, bell=False,
+                           accept=False,
+                           ansible_args=["site.yml"], debug=False)
+    status = cli_module.do_run(interpreter, args)
 
-    assert caught.value.code == 0
+    assert status == 0
     runner.eval.assert_called_once_with()
     runner.execute.assert_not_called()
