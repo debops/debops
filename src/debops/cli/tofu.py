@@ -365,7 +365,7 @@ def do_tofu(context, args):
     if not args.tofu_args and not args.help:
         print_error('At least one operand is required: the OpenTofu '
                     'operation to run; see \'debops tofu --help\'')
-        sys.exit(2)
+        return 2
 
     try:
         project = ProjectDir(path=args.project_dir, config=context.config,
@@ -373,7 +373,7 @@ def do_tofu(context, args):
     except (IsADirectoryError, NotADirectoryError,
             ViewNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     # The '--help' option composes the help screen: the OpenTofu
     # help -- its usage lines name the wrapper -- followed by the
@@ -383,59 +383,52 @@ def do_tofu(context, args):
                             workspace=args.workspace)
         runner.execute()
         sys.stdout.write(args.help_body)
-        sys.exit(0)
+        return 0
 
     # The 'mkview' operation is a DebOps-level command: it creates
     # the view tree, its encrypted store and the environment key
     # file, with the store cycled around the key material
     if args.tofu_args[0] == 'mkview':
-        _do_tofu_mkview(args, project)
-        return
+        return _do_tofu_mkview(args, project)
 
     # The 'update' operation is a DebOps-level command: it
     # reconciles the files DebOps owns in the view and runs 'tofu
     # init' through the wrapper
     if args.tofu_args[0] == 'update':
-        _do_tofu_update(args, project)
-        return
+        return _do_tofu_update(args, project)
 
     # The 'install' operation is a DebOps-level command: it
     # reconciles the OpenTofu binaries which the project's views
     # pin with the installed ones
     if args.tofu_args[0] == 'install':
-        _do_tofu_install(args, project)
-        return
+        return _do_tofu_install(args, project)
 
     # The 'cache' operation is a DebOps-level command: it lists
     # and cleans the OpenTofu cache of the project. It runs no
     # 'tofu' command, so no hooks fire around it.
     if args.tofu_args[0] == 'cache':
-        _do_tofu_cache(args, project)
-        return
+        return _do_tofu_cache(args, project)
 
     # The 'inventory' operation is a DebOps-level command: it
     # collects the inventory outputs of the view through the
     # wrapper and renders them into the Ansible view's inventory
     if args.tofu_args[0] == 'inventory':
-        _do_tofu_inventory(args, project)
-        return
+        return _do_tofu_inventory(args, project)
 
     # The 'plans' operation is a DebOps-level command: it lists
     # the plan files the wrapper saves for the view and shows,
     # applies or deletes one of them by its id
     if args.tofu_args[0] == 'plans':
-        _do_tofu_plans(args, project)
-        return
+        return _do_tofu_plans(args, project)
 
     # The 'rekey' operation is a DebOps-level command: it
     # rotates the state passphrase of the view through the
     # fallback key provider of the OpenTofu encryption
     if args.tofu_args[0] == 'rekey':
-        _do_tofu_rekey(args, project)
-        return
+        return _do_tofu_rekey(args, project)
 
-    _run_wrapped_operation(args, project, args.tofu_args,
-                           eval_first=args.eval)
+    return _run_wrapped_operation(args, project, args.tofu_args,
+                                  eval_first=args.eval)
 
 
 def _note_pending_view_creation(project):
@@ -467,7 +460,8 @@ def _do_tofu_mkview(args, project):
     except (NoDefaultViewException, ValueError,
             ChildProcessError, FileNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
+    return 0
 
 
 def _do_tofu_update(args, project):
@@ -483,16 +477,16 @@ def _do_tofu_update(args, project):
                                  dry_run=(args.dry_run or args.eval))
     except ValueError as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
     _render_tofu_changes(changes, diff=args.diff,
                          dry_run=(args.dry_run or args.eval),
                          color=(sys.stdout.isatty()
                                 and not args.no_color))
     if args.dry_run:
-        return
+        return 0
 
-    _run_wrapped_operation(args, project, ['init'],
-                           eval_first=args.eval)
+    return _run_wrapped_operation(args, project, ['init'],
+                                  eval_first=args.eval)
 
 
 def _do_tofu_install(args, project):
@@ -505,7 +499,7 @@ def _do_tofu_install(args, project):
                                        dry_run=args.eval)
     except ValueError as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
     if args.eval:
         if installed:
             for version in installed:
@@ -514,12 +508,13 @@ def _do_tofu_install(args, project):
         else:
             print("The pinned binaries of the views of the project "
                   "{!r} are installed".format(project.name))
-        return
+        return 0
     if not installed:
         logger.notice(
             'The pinned binaries of the views of the project {!r} '
             'are installed'.format(project.name),
             extra={'allow': ['stderr', 'syslog']})
+    return 0
 
 
 def _do_tofu_cache(args, project):
@@ -541,7 +536,7 @@ def _do_tofu_cache(args, project):
         for path in removed:
             if path:
                 print(path)
-        return
+        return 0
     rows = [(unexpanduser(path), size, note)
             for path, size, note in cache.cache_rows(project)]
     width = max(len(path) for path, _, _ in rows) if rows else 0
@@ -549,6 +544,7 @@ def _do_tofu_cache(args, project):
         print('{}  {:>7}  {}'.format(path.ljust(width),
                                      cache.human_size(size),
                                      note))
+    return 0
 
 
 def _do_tofu_inventory(args, project):
@@ -562,15 +558,16 @@ def _do_tofu_inventory(args, project):
             bell=args.bell, to_view=args.to_view)
     except TofuOperationFailed as errmsg:
         print_error(errmsg)
-        sys.exit(errmsg.return_code)
+        return errmsg.return_code
     except (NoDefaultViewException, ValueError, FileNotFoundError,
             ChildProcessError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     _render_tofu_changes(
         changes, diff=args.diff, dry_run=args.dry_run,
         color=(sys.stdout.isatty() and not args.no_color))
+    return 0
 
 
 def _run_wrapped_operation(args, project, tofu_args,
@@ -588,18 +585,18 @@ def _run_wrapped_operation(args, project, tofu_args,
     except (NoDefaultViewException, ValueError,
             FileNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
     if eval_first:
         _note_pending_view_creation(project)
         print(runner.eval())
-        sys.exit(0)
+        return 0
 
     try:
-        sys.exit(runner.execute())
+        return runner.execute()
     except (ChildProcessError, ValueError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
 
 
 def _do_tofu_rekey(args, project):
@@ -613,8 +610,9 @@ def _do_tofu_rekey(args, project):
     except (NoDefaultViewException, ValueError, FileNotFoundError,
             ChildProcessError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
     _render_tofu_changes(changes)
+    return 0
 
 
 def _do_tofu_plans(args, project):
@@ -637,17 +635,17 @@ def _do_tofu_plans(args, project):
                 print('{:>4}  {}  {:>7}  {}'.format(
                     sequence, plans_module.plan_stamp(name),
                     cache.human_size(size), human_age(mtime)))
-            return
+            return 0
         plan_file = resolve_plan_file(view_root, args.plan_id)
     except ValueError as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
     if args.verb == 'delete':
         remove_file(os.path.join(view_root, plan_file),
                     project=view_root)
         print(plan_file)
-        return
-    _run_wrapped_operation(
+        return 0
+    return _run_wrapped_operation(
         args, project,
         [args.verb] + (['-json'] if args.json else []) + [plan_file])
 
