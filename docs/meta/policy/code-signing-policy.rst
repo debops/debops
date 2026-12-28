@@ -48,8 +48,8 @@ the integrity of the Project does not rely on centralized parties anymore
 (`not yet implemented <https://github.com/debops/debops-tools/issues/164>`__).
 Additionally, this ensures a trusted audit trail.
 
-Refer to the debops-keyring_ where a copies of the OpenPGP keys are present
-which can be used to verify the signatures.
+Refer to the :ref:`DebOps release chain of trust <supply_chain>` for the
+current key distribution and the commands that verify the signatures.
 
 .. [#debops-org] All repositories in the DebOps core project currently hosted at: https://github.com/debops/.
    This does not apply for `DebOps Contrib`_.
