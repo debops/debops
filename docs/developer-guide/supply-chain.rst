@@ -292,6 +292,19 @@ the collection.
 
 .. __: https://github.com/debops/debops/releases
 
+The distribution server is part of the threat model. In December 2026,
+attackers exploited a vulnerability in the Ansible Galaxy
+infrastructure. The service went offline for the duration of the
+investigation. A registry under attack can serve modified copies of the
+collections it hosts, and version pinning does not catch the change.
+The release-attached signatures defend against this vector. They verify
+the collection against the maintainer's OpenPGP key, which the
+distribution server does not control. See the `Lava Research Team
+report`_ and the `Ansible Community announcement`_.
+
+.. _Lava Research Team report: https://lava.security/blog/ansible-galaxy-compromise
+.. _Ansible Community announcement: https://forum.ansible.com/t/galaxy-ansible-com-currently-down/47041
+
 Verify the release archive
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -347,7 +360,7 @@ The ``+1`` requirement fails the installation when the signature is
 missing or invalid. Without the plus sign, an unsigned collection
 installs silently. Pass the ``--signature`` option on every
 installation, because Ansible Galaxy provides no signatures of its own
-and no way to discover the author's ones. The check needs the
+and no way to discover the author's ones. The verification needs the
 :command:`gpg` command on the controller and is available since
 ansible-core 2.13. The :ref:`installation documentation <install>`
 shows the same commands together with the :file:`requirements.yml`
