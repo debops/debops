@@ -65,6 +65,24 @@ def stream_handler():
             and not isinstance(handler, SysLogHandler)][0]
 
 
+@pytest.mark.parametrize("argv, code", [
+    (["--help"], 0),
+    (["--version"], 0),
+    (["run", "--help-ansible"], 0),
+    (["project", "init", "--help"], 0),
+    (["checklist", "open"], 2),
+])
+def test_parser_exits_before_startup(monkeypatch, argv, code):
+    monkeypatch.setattr(sys, "argv", ["debops", *argv])
+    monkeypatch.setattr(main_module, "Configuration",
+                        lambda: pytest.fail("unexpected configuration read"))
+    with mock.patch("debops.core.versioncheck.VersionCheck") as check:
+        with pytest.raises(SystemExit) as exc:
+            main_module.main()
+    assert exc.value.code == code
+    check.assert_not_called()
+
+
 def test_main_runs_the_interpreter_with_the_command_line(clean_logging,
                                                          monkeypatch):
     interpreter_class = stub_main_collaborators(monkeypatch)
