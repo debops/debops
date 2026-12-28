@@ -29,13 +29,13 @@ DebOps Security Policy
 Reporting a vulnerability
 -------------------------
 
-If you think your bug has security implications then please send it to the
-`Current DebOps project Leader`_ and additionally to
+If you think your bug has security implications then please send it to
+drybjed_, the project Leader, and additionally to
 the maintainers of the affected part of the project.
 If you can fix the vulnerability (or have already done so) please consider
 attaching a patch.
 Please consider using OpenPGP to encrypt reports before sending them.
-You can find the public keys of the team members in the debops-keyring_.
+You can find the public keys of the team members on the public keyservers.
 
 Disclosure process
 ------------------
