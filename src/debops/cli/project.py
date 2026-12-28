@@ -7,7 +7,6 @@
 import logging
 import os
 import subprocess
-import sys
 
 from ..core.exceptions import (
     InventorySpecError,
@@ -313,13 +312,16 @@ def do_project_init(context, args):
             PermissionError, InventorySpecError, FileNotFoundError,
             ChildProcessError, ValueError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
     if output:
         print(output)
     if args.tofu:
-        _init_tofu_view(context, args)
+        status = _init_tofu_view(context, args)
+        if status:
+            return status
     if args.pre_commit:
         _install_pre_commit(args)
+    return 0
 
 
 def _init_tofu_view(context, args):
@@ -343,7 +345,8 @@ def _init_tofu_view(context, args):
     except (NoDefaultViewException, ValueError, ChildProcessError,
             FileNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
+    return 0
 
 
 def _install_pre_commit(args):
@@ -399,9 +402,10 @@ def do_project_refresh(context, args):
             PermissionError, InventorySpecError,
             ChildProcessError, ValueError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
     if output:
         print(output)
+    return 0
 
 
 def do_project_lock(context, args):
@@ -413,11 +417,12 @@ def do_project_lock(context, args):
             project.lock()
         except (NoDefaultViewException) as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
     except (IsADirectoryError, NotADirectoryError, ViewNotFoundError,
             PermissionError, ChildProcessError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
+    return 0
 
 
 def do_project_unlock(context, args):
@@ -429,11 +434,12 @@ def do_project_unlock(context, args):
             project.unlock()
         except (NoDefaultViewException) as errmsg:
             print_error(errmsg)
-            sys.exit(1)
+            return 1
     except (IsADirectoryError, NotADirectoryError, ViewNotFoundError,
             PermissionError, ChildProcessError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
+    return 0
 
 
 def do_project_mkview(context, args):
@@ -446,7 +452,8 @@ def do_project_mkview(context, args):
             InventorySpecError, ChildProcessError,
             ValueError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
+    return 0
 
 
 def do_project_commit(context, args):
@@ -457,7 +464,8 @@ def do_project_commit(context, args):
     except (IsADirectoryError, NotADirectoryError,
             PermissionError, ViewNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
+    return 0
 
 
 def do_project_venv(context, args):
@@ -466,7 +474,7 @@ def do_project_venv(context, args):
                              cwd=context.cwd)
         if args.action == 'enable':
             project.enable_venv(scope=args.scope)
-            return
+            return 0
         venv = ProjectVenv(project)
         if args.action == 'install':
             venv.install(scope=args.scope)
@@ -481,4 +489,5 @@ def do_project_venv(context, args):
             ChildProcessError, ValueError,
             ViewNotFoundError) as errmsg:
         print_error(errmsg)
-        sys.exit(1)
+        return 1
+    return 0
