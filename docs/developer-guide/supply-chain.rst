@@ -351,7 +351,7 @@ Then install the collection with the signature attached to the release:
 
 .. code-block:: console
 
-   user@workstation:~$ ansible-galaxy collection install debops.debops \
+   user@workstation:~$ ansible-galaxy collection install 'debops.debops:3.4.2' \
        --signature https://github.com/debops/debops/releases/download/v3.4.2/debops-debops-3.4.2-MANIFEST.json.asc \
        --keyring ~/.ansible/pubring.kbx \
        --required-valid-signature-count +1
