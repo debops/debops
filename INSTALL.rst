@@ -357,6 +357,62 @@ To install the DebOps Collections, run the command:
 
    ansible-galaxy collection install debops.debops
 
+The collection artifacts are signed with a detached GPG signature over the
+``MANIFEST.json`` file inside the collection archive. That file contains
+the checksums of every other file in the collection, so the signature
+covers the whole content. To check the signature during the installation,
+prepare a GnuPG keyring that :command:`ansible-galaxy` uses for the
+signature checks and import the DebOps release key into it:
+
+.. code-block:: console
+
+   gpg --no-default-keyring --keyring ~/.ansible/pubring.kbx \
+       --keyserver hkps://keyserver.ubuntu.com \
+       --recv-keys 27067A91D620EE91D50309D92DCCF53E9BC74BEC
+
+Then install the collection with the signature attached to the GitHub
+release of the version you install:
+
+.. code-block:: console
+
+   ansible-galaxy collection install debops.debops \
+       --signature https://github.com/debops/debops/releases/download/v3.4.2/debops-debops-3.4.2-MANIFEST.json.asc \
+       --keyring ~/.ansible/pubring.kbx \
+       --required-valid-signature-count +1
+
+Each release carries its own signature file, because the ``MANIFEST.json``
+contains the release version. The ``+1`` requirement makes the
+installation fail when the signature is missing or invalid; without the
+plus sign, an unsigned collection installs silently. The signature check
+needs the :command:`gpg` command on the Ansible Controller and is
+available since ansible-core 2.13. It applies to the collections
+installed from a distribution server like Ansible Galaxy. Installations
+from a URL or a tarball file don't use it. Verify such archives with the
+:command:`gpg` command described below.
+
+The signature can also be configured in the :file:`requirements.yml`
+file, together with the keyring:
+
+.. code-block:: yaml
+
+   ---
+   collections:
+     - name: 'debops.debops'
+       signatures:
+         - 'https://github.com/debops/debops/releases/download/v3.4.2/debops-debops-3.4.2-MANIFEST.json.asc'
+
+After saving the file, you can use the command:
+
+.. code-block:: console
+
+   ansible-galaxy install -r requirements.yml --keyring ~/.ansible/pubring.kbx
+
+to install the collection with the signature check.
+
+The :ref:`release chain of trust <supply_chain>` documentation describes
+the whole release signing process and the verification commands for the
+other DebOps artifacts.
+
 If the Ansible Galaxy service is not accessible, the Collection can be
 installed from the release archive attached to the GitHub releases, using
 the command:
