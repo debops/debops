@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+
+# Copyright (C) 2026 Maciej Delmanowski <drybjed@gmail.com>
+# Copyright (C) 2026 DebOps <https://debops.org/>
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# This script prints the collections listed in the repository
+# 'requirements.yml' file as shell-quoted arguments for the 'alai'
+# collection manager. Install the collections with alai before running
+# 'ansible-lint': it would otherwise install them itself through the
+# Galaxy API, which the lint should not depend on.
+
+import shlex
+
+import yaml
+
+with open('requirements.yml', encoding='utf-8') as fh:
+    data = yaml.safe_load(fh) or {}
+
+for entry in (data.get('collections') or []):
+    if isinstance(entry, str):
+        entry = {'name': entry}
+    name, version = entry.get('name'), entry.get('version')
+    if not version or version == '*':
+        requirement = name
+    elif version.startswith(('>=', '<=', '!=', '==', '<', '>')):
+        requirement = name + version
+    elif version.startswith('='):
+        # A single '=' is an exact version, the same as '=='
+        requirement = name + '=' + version
+    else:
+        requirement = name + '==' + version
+    print(shlex.quote(requirement), end=' ')
+print()
