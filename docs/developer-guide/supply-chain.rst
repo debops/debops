@@ -31,8 +31,8 @@ How the chain works
        workstation [shape="record" style="filled" fillcolor="mediumseagreen"
                     label="<git> Signed commits and tags|<collection> Signed collection tarball"];
 
-       github [style="filled" fillcolor="limegreen" shape="Mrecord"
-               label="<repo> github.com/debops/debops|<actions> GitHub Actions"];
+       monorepo [style="filled" fillcolor="limegreen" label="github.com/debops/debops"];
+       actions [shape="diamond" style="filled" fillcolor="tomato2" label="GitHub Actions"];
 
        pypi [style="filled" fillcolor="steelblue3" label="PyPI"];
        ghcr [style="filled" fillcolor="deepskyblue3" label="GitHub Container Registry"];
@@ -44,13 +44,13 @@ How the chain works
        { rank="sink" pypi, ghcr, dockerhub, galaxy }
 
        maintainer -> workstation [label="OpenPGP signatures"];
-       workstation:git -> github:repo [label="git push"];
-       github:repo -> github:actions [label="Tag push"];
+       workstation:git -> monorepo [label="git push"];
+       monorepo -> actions [label="Tag push"];
 
-       github:actions -> pypi [color="steelblue3" fontcolor="steelblue3"
-                               label="Trusted Publishing, PEP 740 attestations"];
-       github:actions -> ghcr [color="deepskyblue3" fontcolor="deepskyblue3"
-                               label="cosign signature, provenance attestation"];
+       actions -> pypi [color="steelblue3" fontcolor="steelblue3"
+                        label="Trusted Publishing, PEP 740 attestations"];
+       actions -> ghcr [color="deepskyblue3" fontcolor="deepskyblue3"
+                        label="cosign signature, provenance attestation"];
        ghcr -> dockerhub [style="dashed" color="deepskyblue3" label="Image mirror"];
 
        workstation:collection -> release [color="darkgoldenrod2"
