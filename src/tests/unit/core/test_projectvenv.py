@@ -28,14 +28,18 @@ from debops.core.projectvenv import (EXTERNAL_DEPS, ProjectVenv,
 
 
 DEFAULT_RAW = {
-    "binaries": {"ansible-galaxy": "ansible-galaxy"},
+    "binaries": {"ansible-galaxy": "ansible-galaxy", "alai": "alai"},
+    "collections": {"manager": "ansible-galaxy"},
     "project": {"venv": {"enabled": True}},
 }
 
 
 def make_project(tmp_path, raw=None, project_type="modern"):
+    merged = dict(DEFAULT_RAW)
+    if raw is not None:
+        merged.update(raw)
     config = SimpleNamespace(
-        raw=raw if raw is not None else dict(DEFAULT_RAW),
+        raw=merged,
         _env_vars={})
 
     return SimpleNamespace(
@@ -465,6 +469,9 @@ def test_install_collections_force_installs_on_upgrade(tmp_path, monkeypatch):
 
 
 def test_install_collections_requires_the_galaxy_binary(tmp_path, monkeypatch):
+    requirements = tmp_path / "ansible" / "collections" / "requirements.yml"
+    requirements.parent.mkdir(parents=True)
+    requirements.write_text("---\ncollections: []\n")
     venv = make_venv(tmp_path)
     monkeypatch.setattr(projectvenv_module.shutil, "which",
                         mock.Mock(return_value=None))
@@ -509,6 +516,204 @@ def test_install_collections_reports_a_lock_failure(tmp_path, monkeypatch):
 
     with pytest.raises(ChildProcessError, match="requirements.lock.yml"):
         venv.install_collections()
+
+
+@pytest.mark.parametrize("name, version, expected", [
+    ("ansible.posix", None, "ansible.posix"),
+    ("ansible.posix", "*", "ansible.posix"),
+    ("community.zabbix", ">=3.3.0", "community.zabbix>=3.3.0"),
+    ("community.general", "!=10.7.0", "community.general!=10.7.0"),
+    ("community.general", "==10.7.0", "community.general==10.7.0"),
+    ("community.general", "=10.7.0", "community.general==10.7.0"),
+    ("community.general", "10.7.0", "community.general==10.7.0"),
+    ("community.general", "1.2.*", None),
+    ("community.general", "^1.0", None),
+    ("community.general", "~1.0", None),
+    ("community.general", "main", None),
+])
+def test_alai_requirement_translates_the_version_forms(name, version,
+                                                       expected):
+    assert projectvenv_module._alai_requirement(name, version) == expected
+
+
+@pytest.mark.parametrize("entry, supported", [
+    ({"name": "ansible.posix", "version": "2.2.2"}, True),
+    ({"name": "ansible.posix"}, True),
+    ({"name": "community.zabbix", "version": ">=3.3.0"}, True),
+    ({"name": "ansible.posix", "type": "git"}, False),
+    ({"name": "ansible.posix", "source": "https://hub.example.com"}, False),
+    ({"name": "ansible.posix", "signatures": ["key"]}, False),
+    ({"name": "ansible.posix", "signatures": []}, True),
+    ({"name": "git+https://example.com/corp/tools.git"}, False),
+    ({"name": "corp.tools", "version": "main"}, False),
+])
+def test_alai_supported_classifies_the_requirements_entries(entry, supported):
+    assert projectvenv_module._alai_supported(entry) is supported
+
+
+def alai_raw():
+    """The configuration of a project which may use alai."""
+    return {"binaries": {"ansible-galaxy": "ansible-galaxy", "alai": "alai"},
+            "collections": {"manager": "auto"}}
+
+
+def find_binary(monkeypatch, alai="alai"):
+    """Route shutil.which by the command name: alai found when given."""
+    monkeypatch.setattr(projectvenv_module.shutil, "which",
+                        mock.Mock(side_effect=lambda binary:
+                                  find_binary.alai if "alai" in binary
+                                  else "ansible-galaxy"))
+    find_binary.alai = alai
+
+
+def write_requirements(tmp_path, content):
+    collections = tmp_path / "ansible" / "collections"
+    collections.mkdir(parents=True, exist_ok=True)
+    (collections / "requirements.yml").write_text(content)
+    return collections
+
+
+def test_install_collections_uses_alai_when_available(tmp_path, monkeypatch):
+    collections = write_requirements(
+            tmp_path,
+            "---\ncollections:\n"
+            "  - name: 'ansible.posix'\n"
+            "  - name: 'community.zabbix'\n"
+            "    version: '>=3.3.0'\n")
+    venv = make_venv(tmp_path, raw={
+            "binaries": {"ansible-galaxy": "ansible-galaxy", "alai": "alai"},
+            "collections": {"manager": "auto"}})
+    find_binary(monkeypatch)
+    run = mock.Mock(return_value=0)
+    monkeypatch.setattr(ProjectVenv, "_run", run)
+
+    venv.install_collections()
+
+    assert run.call_args.args[0] == [
+            "alai", "collection", "install", "--collections-dir",
+            str(collections), "--link-mode", "copy",
+            "ansible.posix", "community.zabbix>=3.3.0"]
+
+
+def test_install_collections_installs_the_lock_versions_with_alai(
+        tmp_path, monkeypatch):
+    collections = write_requirements(
+            tmp_path,
+            "---\ncollections:\n"
+            "  - name: 'ansible.posix'\n"
+            "    version: '2.2.2'\n"
+            "  - name: 'community.libvirt'\n")
+    (collections / "requirements.lock.yml").write_text(
+            "---\ncollections:\n"
+            "  - name: 'ansible.posix'\n"
+            "    version: '2.1.1'\n")
+    venv = make_venv(tmp_path, raw={
+            "binaries": {"ansible-galaxy": "ansible-galaxy", "alai": "alai"},
+            "collections": {"manager": "auto"}})
+    find_binary(monkeypatch)
+    run = mock.Mock(return_value=0)
+    monkeypatch.setattr(ProjectVenv, "_run", run)
+
+    venv.install_collections()
+
+    # The lock decides the versions; the requirement the freeze did not
+    # record yet rides in as a constraint
+    assert run.call_args.args[0][7:] == [
+            "ansible.posix==2.1.1", "community.libvirt"]
+
+
+def test_install_collections_falls_back_to_galaxy_without_alai(
+        tmp_path, monkeypatch):
+    collections = write_requirements(tmp_path, "---\ncollections: []\n")
+    venv = make_venv(tmp_path, raw={
+            "binaries": {"ansible-galaxy": "ansible-galaxy", "alai": "alai"},
+            "collections": {"manager": "auto"}})
+    find_binary(monkeypatch, alai=None)
+    run = mock.Mock(return_value=0)
+    monkeypatch.setattr(ProjectVenv, "_run", run)
+
+    venv.install_collections()
+
+    assert run.call_args.args[0][:4] == [
+            "ansible-galaxy", "collection", "install", "-r"]
+    assert str(collections / "requirements.yml") in run.call_args.args[0]
+
+
+def test_install_collections_falls_back_on_unsupported_entries(
+        tmp_path, monkeypatch, caplog):
+    write_requirements(
+            tmp_path,
+            "---\ncollections:\n"
+            "  - name: 'corp.tools'\n"
+            "    type: git\n"
+            "    version: '1.2.3'\n")
+    venv = make_venv(tmp_path, raw={
+            "binaries": {"ansible-galaxy": "ansible-galaxy", "alai": "alai"},
+            "collections": {"manager": "auto"}})
+    find_binary(monkeypatch)
+    run = mock.Mock(return_value=0)
+    monkeypatch.setattr(ProjectVenv, "_run", run)
+
+    with caplog.at_level(logging.NOTICE):
+        venv.install_collections()
+
+    assert run.call_args.args[0][:3] == ["ansible-galaxy", "collection",
+                                         "install"]
+    assert "only ansible-galaxy" in caplog.text
+
+
+def test_install_collections_explicit_alai_requires_the_command(
+        tmp_path, monkeypatch):
+    write_requirements(tmp_path, "---\ncollections: []\n")
+    venv = make_venv(tmp_path, raw={
+            "binaries": {"ansible-galaxy": "ansible-galaxy", "alai": "alai"},
+            "collections": {"manager": "alai"}})
+    find_binary(monkeypatch, alai=None)
+    monkeypatch.setattr(ProjectVenv, "_run", mock.Mock(return_value=0))
+
+    with pytest.raises(FileNotFoundError, match='"alai" command'):
+        venv.install_collections()
+
+
+def test_install_collections_explicit_alai_refuses_unsupported_entries(
+        tmp_path, monkeypatch):
+    write_requirements(
+            tmp_path,
+            "---\ncollections:\n"
+            "  - name: 'corp.tools'\n"
+            "    type: git\n")
+    venv = make_venv(tmp_path, raw={
+            "binaries": {"ansible-galaxy": "ansible-galaxy", "alai": "alai"},
+            "collections": {"manager": "alai"}})
+    find_binary(monkeypatch)
+    monkeypatch.setattr(ProjectVenv, "_run", mock.Mock(return_value=0))
+
+    with pytest.raises(ValueError, match="alai manager cannot install"):
+        venv.install_collections()
+
+
+def test_install_collections_upgrades_with_alai(tmp_path, monkeypatch):
+    collections = write_requirements(
+            tmp_path,
+            "---\ncollections:\n  - name: 'ansible.posix'\n")
+    (collections / "requirements.lock.yml").write_text(
+            "---\ncollections:\n"
+            "  - name: 'ansible.posix'\n"
+            "    version: '2.1.1'\n")
+    venv = make_venv(tmp_path, raw={
+            "binaries": {"ansible-galaxy": "ansible-galaxy", "alai": "alai"},
+            "collections": {"manager": "auto"}})
+    find_binary(monkeypatch)
+    run = mock.Mock(return_value=0)
+    monkeypatch.setattr(ProjectVenv, "_run", run)
+
+    venv.install_collections(upgrade=True)
+
+    assert "-U" in run.call_args.args[0]
+    # An upgrade resolves the newest fitting versions, so the lock
+    # does not pin the invocation
+    assert "ansible.posix==2.1.1" not in run.call_args.args[0]
+    assert "ansible.posix" in run.call_args.args[0]
 
 
 def make_include_dir(tmp_path):
