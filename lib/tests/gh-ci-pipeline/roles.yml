@@ -991,8 +991,21 @@
       group_vars/all/slapd.yml: |
         ---
         slapd__domain: 'example.org'
+  # The service test probes the directory through a name covered by the
+  # realm certificate's wildcard SubjectAltName; the plaintext 'ldap'
+  # scheme is rejected by the server's SSF requirements.
+  pre_script: &ldap_hosts |
+    sudo sh -ec 'grep -q "ldap.example.org" /etc/hosts || \
+                 printf "127.0.0.1 ldap.example.org\n" >> /etc/hosts'
+    # Seed the Diffie-Hellman parameters for the dhparam role. The role
+    # copies the initial parameters from the secret store, because the
+    # background generation through the atd role is not available in
+    # the job environment. 1024-bit parameters are generated in seconds
+    # instead of the minutes the default 3072-bit size takes.
+    mkdir -p secret/dhparam/params
+    openssl dhparam -out secret/dhparam/params/dh1024.pem 1024
   post_script: |
-    ldapsearch -x -H ldap://localhost/ -b '' -s base -LLL > /dev/null
+    ldapsearch -x -H ldaps://ldap.example.org/ -b '' -s base -LLL > /dev/null
 
 - name: 'dokuwiki'
   playbook: 'service/dokuwiki'
