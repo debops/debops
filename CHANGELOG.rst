@@ -1007,6 +1007,16 @@ debops.phpmyadmin role
   repository location and key; the previous repository server stopped
   providing packages for the current OS releases.
 
+:ref:`debops.slapd` role
+''''''''''''''''''''''''
+
+- The TLS cipher suite configuration works again on Ubuntu Jammy and Noble,
+  where :program:`slapd` is linked against GnuTLS. The role selected the
+  OpenSSL cipher suite names on these releases, which the server rejected
+  and the TLS configuration of the role failed with an unspecified error.
+  Debian Trixie and later and Ubuntu Resolute and later link
+  :program:`slapd` against OpenSSL and keep the OpenSSL cipher suite names.
+
 :ref:`debops.snmpd` role
 ''''''''''''''''''''''''
 
