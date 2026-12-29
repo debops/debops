@@ -34,6 +34,11 @@
       logrotate__dependent_config:
         - '{{ slapd__logrotate__dependent_config }}'
 
+    - role: apparmor
+      tags: [ 'role::apparmor', 'skip::apparmor' ]
+      apparmor__dependent_locals:
+        - '{{ slapd__apparmor__dependent_locals }}'
+
     - role: python
       tags: [ 'role::python', 'skip::python', 'role::ldap', 'role::slapd' ]
       python__dependent_packages3:

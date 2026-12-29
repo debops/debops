@@ -1793,4 +1793,26 @@ slapd__saslauthd__dependent_instances:
     socket_group: '{{ slapd__group }}'
     ldap_profile: 'slapd'
                                                                    # ]]]
+# .. envvar:: slapd__apparmor__dependent_locals [[[
+#
+# Configuration for the :ref:`debops.apparmor` Ansible role. The
+# :command:`slapd` AppArmor profile shipped with Ubuntu Noble and newer
+# releases does not allow access to the PKI realm files, which aborts the
+# TLS configuration of the role. When the PKI integration is enabled, the
+# role grants the :command:`slapd` daemon read access to the PKI realm
+# used by the service through a local modification of the profile;
+# otherwise the local modification is removed.
+slapd__apparmor__dependent_locals:
+
+  - name: 'usr.sbin.slapd'
+    state: '{{ "present" if slapd__pki | bool else "absent" }}'
+    options:
+      - name: '{{ slapd__pki_path }}/{{ slapd__pki_realm }}/**'
+        value: 'r'
+        comment: 'Allow slapd access to the PKI realm certificates and keys'
+      - name: '{{ ansible_local.dhparam.params | d("") }}/**'
+        value: 'r'
+        comment: 'Allow slapd access to the DebOps DH parameter files'
+        state: '{{ "present" if slapd__dhparam_file | d() else "absent" }}'
+                                                                   # ]]]
                                                                    # ]]]
