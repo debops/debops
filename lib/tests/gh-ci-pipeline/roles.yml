@@ -1652,16 +1652,24 @@
 # sequentially. DNS SRV discovery is bypassed because the runner resolver
 # times out on it.
 - name: 'nslcd'
-  playbook: [ 'service/pki', 'service/slapd', 'service/nslcd' ]
-  groups: [ 'debops_service_pki', 'debops_service_slapd', 'debops_service_nslcd' ]
+  playbook: [ 'service/pki', 'service/slapd', 'service/nscd',
+              'service/nslcd' ]
+  groups: [ 'debops_service_pki', 'debops_service_slapd',
+            'debops_service_nscd', 'debops_service_nslcd' ]
   idempotency: 'advisory'
   schedule: 'friday'
   # The slapd certificate of the 'example.org' realm covers the
   # '*.example.org' wildcard, so the clients connect through a name in that
   # domain, resolved to the loopback interface on the runner.
-  pre_script: &ldap_hosts |
-    sudo sh -ec 'grep -q "ldap.example.org" /etc/hosts || \
-                 printf "127.0.0.1 ldap.example.org\n" >> /etc/hosts'
+  pre_script: *ldap_hosts
+  # The 'nslcd' package Recommends the 'nscd' cache daemon. Real
+  # deployments install packages without Recommends through the apt
+  # role, but this test runs without the 'common' playbook, and the
+  # unmanaged cache daemon cached the LDAP client's failed lookups
+  # from the package installation window, which broke the service
+  # tests. Install the cache daemon through the debops.nscd role
+  # before the LDAP clients: its 'unscd' flavor Provides 'nscd' and
+  # recovers immediately when the LDAP client configuration is fixed.
   inventoryspec:
     files:
       group_vars/all/pki_domains.yml: *pki_domains
