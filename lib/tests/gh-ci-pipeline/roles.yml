@@ -1825,14 +1825,14 @@
 
 # The NFS fixture exports a directory through the NFSv4 pseudo-filesystem root
 # and mounts it from the same host over the loopback interface.
-- name: 'nfs'
-  playbook: [ 'service/nfs_server', 'service/nfs' ]
-  groups: [ 'debops_service_nfs_server', 'debops_service_nfs' ]
+- name: 'nfs_server'
+  playbook: 'service/nfs_server'
+  groups: [ 'debops_service_nfs_server' ]
   idempotency: 'advisory'
   schedule: 'thursday'
   inventoryspec:
     files:
-      group_vars/all/nfs.yml: |
+      group_vars/all/nfs_server.yml: |
         ---
         nfs_server__exports:
           - path: '/srv/nfs4'
@@ -1841,17 +1841,47 @@
           - path: '/srv/nfs4/ci'
             options: 'rw,sync,no_subtree_check'
             acl: '127.0.0.1'
-        nfs__shares:
-          - path: '/mnt/nfs-ci'
-            src: '127.0.0.1:/ci'
-        # The fixed rpc.statd ports of the nfs_server role (anchor 3550 + 3/+4);
-        # both roles manage /etc/default/nfs-common on the same host.
-        nfs__statd_options: '--port 3553 --outgoing-port 3554'
   post_script: |
     systemctl is-active nfs-server
+    # Verify the server functionally with a manual NFSv4 mount; the
+    # 'nfs-common' client package arrives as a dependency of the
+    # 'nfs-kernel-server' server package.
+    sudo mkdir -p /mnt/nfs-ci
+    sudo mount -t nfs4 127.0.0.1:/ci /mnt/nfs-ci
     findmnt -n -t nfs4 /mnt/nfs-ci | grep -q '127.0.0.1:/ci'
     sudo touch /srv/nfs4/ci/probe
     test -f /mnt/nfs-ci/probe
+    sudo umount /mnt/nfs-ci
+
+- name: 'nfs'
+  playbook: 'service/nfs'
+  groups: [ 'debops_service_nfs' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  # The NFS server is configured manually in the pre_script, without the
+  # debops.nfs_server role, so that the client role has an export to mount
+  # on the single runner host.
+  pre_script: |
+    sudo apt-get install -y nfs-kernel-server
+    sudo mkdir -p /srv/nfs4/ci
+    printf '%s\n' \
+      '/srv/nfs4 127.0.0.1(rw,fsid=0,sync,no_subtree_check)' \
+      '/srv/nfs4/ci 127.0.0.1(rw,sync,no_subtree_check)' \
+      | sudo tee /etc/exports
+    sudo exportfs -ra
+    sudo systemctl start nfs-server
+  inventoryspec:
+    files:
+      group_vars/all/nfs.yml: |
+        ---
+        nfs__shares:
+          - path: '/mnt/nfs-ci'
+            src: '127.0.0.1:/ci'
+  post_script: |
+    findmnt -n -t nfs4 /mnt/nfs-ci | grep -q '127.0.0.1:/ci'
+    sudo touch /srv/nfs4/ci/probe
+    test -f /mnt/nfs-ci/probe
+    sudo umount /mnt/nfs-ci
 
 - name: 'kmod'
   playbook: 'service/kmod'
