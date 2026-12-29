@@ -438,12 +438,14 @@ slapd__tls_cipher_suite_gnutls_fallback: 'NORMAL:-VERS-ALL:+VERS-TLS1.3'
                                                                    # ]]]
 # .. envvar:: slapd__tls_cipher_suite [[[
 #
-# TLS cipher suite required by the server. On Debian up to Bookworm
-# included, you need to use the GnuTLS cipher suite names, because
-# :command:`slapd` daemon is compiled against GnuTLS instead of OpenSSL.
-# On Trixie and newer releases, you need to use OpenSSL. The default
-# value is the cipher list of the TLS policy from the :ref:`debops.tls`
-# role, in the dialect of the TLS library of the :command:`slapd`
+# TLS cipher suite required by the server. Debian up to Bookworm included and
+# Ubuntu up to Noble included link the :command:`slapd` daemon against
+# GnuTLS, so these releases require the GnuTLS cipher suite names. Debian
+# Trixie and later and Ubuntu Resolute and later link the daemon against
+# OpenSSL, so these releases require the OpenSSL cipher suite names. The
+# default value is the cipher list of the TLS policy from the
+# :ref:`debops.tls` role, in the dialect of the TLS library of the
+# :command:`slapd`
 # daemon; without the policy facts the GnuTLS dialect falls back to
 # a TLS 1.3 only priority string, and the OpenSSL dialect to the default
 # cipher list of the library (the policy list is empty when the policy
@@ -452,7 +454,8 @@ slapd__tls_cipher_suite_gnutls_fallback: 'NORMAL:-VERS-ALL:+VERS-TLS1.3'
 slapd__tls_cipher_suite: '{{ ((ansible_local.tls.ciphers.gnutls
                                | d([slapd__tls_cipher_suite_gnutls_fallback]))
                               | join(":"))
-                             if ansible_distribution_release in ["bullseye", "bookworm"]
+                             if (ansible_distribution_release
+                                 in ["bullseye", "bookworm", "jammy", "noble"])
                              else ((ansible_local.tls.ciphers.openssl | d([])) | join(":")) }}'
 
                                                                    # ]]]
