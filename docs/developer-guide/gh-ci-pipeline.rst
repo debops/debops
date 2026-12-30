@@ -76,6 +76,17 @@ are:
   ``pipe()`` and ``include()`` functions of specification version 3 are
   not enabled in the pipeline.
 
+  Related entries that test the same fixture share its contents through
+  YAML anchors: the entry which defines the fixture names it, and the
+  later entries reference it. Anchor definitions must precede the
+  references in the manifest.
+
+  The ``pre_script`` hook can prepare host state which the specification
+  reads back. The storage jobs write a local fact file that exposes the
+  device names assigned by the kernel, and the inventory specification
+  references them through the ``ansible_local.ci_storage`` facts, because
+  device names are not predictable across job runs.
+
 ``packages``
   List of APT packages installed on the runner in addition to the base
   set prepared by the workflow.
@@ -274,13 +285,60 @@ install path of a role fully clean, at the cost of additional job time; use
 it only when the difference between installing and reconfiguring the service
 matters for the test.
 
+Fixtures for client roles
+'''''''''''''''''''''''''
+
+The hosted runners provide a single host with no network peers, so roles
+that talk to a service elsewhere need the other half of the setup created
+locally. Two patterns cover this without applying both halves of a
+DebOps service through the roles under test:
+
+Configure a minimal service manually in the ``pre_script``, so that the
+client role under test has something to work with. The ``debops.nfs`` job
+installs the NFS kernel server package, writes an :file:`/etc/exports`
+file and starts the service by hand, and the ``debops.nfs_server`` role is
+never applied; the post_script mounts the export to verify the client:
+
+.. code-block:: yaml
+
+   - name: 'nfs'
+     playbook: 'service/nfs'
+     groups: [ 'debops_service_nfs' ]
+     pre_script: |
+       sudo apt-get install -y nfs-kernel-server
+       sudo mkdir -p /srv/nfs4/ci
+       printf '%s\n' \
+         '/srv/nfs4 127.0.0.1(rw,fsid=0,sync,no_subtree_check)' \
+         '/srv/nfs4/ci 127.0.0.1(rw,sync,no_subtree_check)' \
+         | sudo tee /etc/exports
+       sudo exportfs -ra
+       sudo systemctl start nfs-server
+
+Conversely, a server role under test can verify its functionality with a
+manual client: the ``debops.nfs_server`` job mounts the server's own
+export through :command:`mount` in the post_script, without applying the
+client role.
+
+When the server requires TLS, add a name covered by the server's
+certificate to :file:`/etc/hosts` in the ``pre_script``, and probe the
+service through that name. The LDAP jobs resolve ``ldap.example.org`` to
+the loopback interface this way, because the PKI realm's certificate
+covers the reserved documentation domain but not the runner's hostname.
+
+Watch out for packages that arrive through the ``Recommends``
+relationships of packages the role installs. Hosts managed through the
+``common`` playbook install packages without Recommends, but the test
+jobs run without it, and an unmanaged cache daemon installed as a
+Recommendation kept stale negative lookups from the package installation
+window. The ``debops.nslcd`` job manages the :command:`nscd` cache daemon
+through the :ref:`debops.nscd` role to avoid this.
+
 Excluded roles
 --------------
 
 Roles that cannot be meaningfully tested on the GitHub-hosted runners
-(kernel module and hardware management like ``debops.kmod`` and
-``debops.hwraid``, bootloader and network interface reconfiguration,
-roles that require a LAN segment or more resources than a hosted runner
-provides) are kept in the manifest with the ``excluded`` field set and
-a ``reason`` describing why they are skipped, so that the state of the
-pipeline is visible in one place.
+(hardware management like ``debops.hwraid``, bootloader and network
+interface reconfiguration, roles that require a LAN segment or more
+resources than a hosted runner provides) are kept in the manifest with
+the ``excluded`` field set and a ``reason`` describing why they are
+skipped, so that the state of the pipeline is visible in one place.
