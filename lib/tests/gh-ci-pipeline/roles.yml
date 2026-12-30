@@ -1656,6 +1656,7 @@
               'service/nslcd' ]
   groups: [ 'debops_service_pki', 'debops_service_slapd',
             'debops_service_nscd', 'debops_service_nslcd' ]
+  packages: [ 'pamtester' ]
   idempotency: 'advisory'
   schedule: 'friday'
   # The slapd certificate of the 'example.org' realm covers the
@@ -1725,10 +1726,46 @@
     getent passwd ciuser | grep -q ':2019990000:2019990000:'
     getent group ciusers | grep -q ':2019990001:'
     id -nG ciuser | grep -qw ciusers
+    # Verify that the userPassword is stored hashed, not in cleartext:
+    # decode the base64 value the directory returns for the
+    # administrator bind and compare it with the secret. The secret
+    # store is relative to the inventory directory; the password file
+    # written by the fixture lookup is located dynamically.
+    pwfile=$(find ~/src/controller/ansible -name 'ciuser.password' \
+      -path '*slapd*' 2>/dev/null | head -1)
+    pw=$(<"$pwfile")
+    admin_pw=$(awk '{print $1}' "$(dirname "$pwfile")/$(python3 -c "import uuid; print(uuid.uuid5(uuid.UUID('361E6D51-FAEC-444A-9079-341386DA8E2E'), 'cn=admin,dc=example,dc=org'))").password")
+    stored=$(ldapsearch -o ldif-wrap=no -x -H ldaps://ldap.example.org/ \
+      -D 'cn=admin,dc=example,dc=org' -w "$admin_pw" \
+      -b 'uid=ciuser,ou=People,dc=example,dc=org' userPassword \
+      | awk 'tolower($1) == "userpassword::" {print $2}')
+    printf '%s' "$stored" | base64 -d | grep -q '^{'
+    test "$(printf '%s' "$stored" | base64 -d)" != "$pw"
+    # PAM authentication with the directory password.
+    printf '%s\n' "$pw" | sudo pamtester sshd ciuser authenticate
+    # The password change through the LDAP Password Modify Extended
+    # Operation (RFC 3062), the self-service path external applications
+    # use. The directory hashes the replacement with the configured
+    # scheme.
+    pw2=$(openssl rand -hex 12)
+    ldappasswd -x -H ldaps://ldap.example.org/ \
+      -D 'uid=ciuser,ou=People,dc=example,dc=org' -w "$pw" -s "$pw2" \
+      'uid=ciuser,ou=People,dc=example,dc=org'
+    printf '%s\n' "$pw2" | sudo pamtester sshd ciuser authenticate
+    # The old password is rejected after the change.
+    printf '%s\n' "$pw" | sudo pamtester sshd ciuser authenticate 2>/dev/null && \
+      { echo 'the old password should be rejected'; exit 1; } || true
+    # The PAM password change, the path the Self-Service Password
+    # applications use.
+    pw3=$(openssl rand -hex 12)
+    printf '%s\n%s\n%s\n' "$pw2" "$pw3" "$pw3" | \
+      sudo pamtester sshd ciuser chauthtok
+    printf '%s\n' "$pw3" | sudo pamtester sshd ciuser authenticate
 
 - name: 'sssd'
   playbook: [ 'service/pki', 'service/slapd', 'service/sssd' ]
   groups: [ 'debops_service_pki', 'debops_service_slapd', 'debops_service_sssd' ]
+  packages: [ 'pamtester' ]
   idempotency: 'advisory'
   schedule: 'saturday'
   pre_script: *ldap_hosts
@@ -1743,7 +1780,44 @@
         sudo sss_cache -E 2>/dev/null || true
         sleep 2
     done'
-    getent passwd ciuser | grep -q ':2019990000:'
+    getent passwd ciuser | grep -q ':2019990000:2019990000:'
+    # Verify that the userPassword is stored hashed, not in cleartext:
+    # decode the base64 value the directory returns for the
+    # administrator bind and compare it with the secret. The secret
+    # store is relative to the inventory directory; the password file
+    # written by the fixture lookup is located dynamically.
+    pwfile=$(find ~/src/controller/ansible -name 'ciuser.password' \
+      -path '*slapd*' 2>/dev/null | head -1)
+    pw=$(<"$pwfile")
+    admin_pw=$(awk '{print $1}' "$(dirname "$pwfile")/$(python3 -c "import uuid; print(uuid.uuid5(uuid.UUID('361E6D51-FAEC-444A-9079-341386DA8E2E'), 'cn=admin,dc=example,dc=org'))").password")
+    stored=$(ldapsearch -o ldif-wrap=no -x -H ldaps://ldap.example.org/ \
+      -D 'cn=admin,dc=example,dc=org' -w "$admin_pw" \
+      -b 'uid=ciuser,ou=People,dc=example,dc=org' userPassword \
+      | awk 'tolower($1) == "userpassword::" {print $2}')
+    printf '%s' "$stored" | base64 -d | grep -q '^{'
+    test "$(printf '%s' "$stored" | base64 -d)" != "$pw"
+    # PAM authentication with the directory password.
+    printf '%s\n' "$pw" | sudo pamtester sshd ciuser authenticate
+    # The password change through the LDAP Password Modify Extended
+    # Operation (RFC 3062), the self-service path external applications
+    # use. The directory hashes the replacement with the configured
+    # scheme.
+    pw2=$(openssl rand -hex 12)
+    ldappasswd -x -H ldaps://ldap.example.org/ \
+      -D 'uid=ciuser,ou=People,dc=example,dc=org' -w "$pw" -s "$pw2" \
+      'uid=ciuser,ou=People,dc=example,dc=org'
+    sudo sss_cache -E 2>/dev/null || true
+    printf '%s\n' "$pw2" | sudo pamtester sshd ciuser authenticate
+    # The old password is rejected after the change.
+    printf '%s\n' "$pw" | sudo pamtester sshd ciuser authenticate 2>/dev/null && \
+      { echo 'the old password should be rejected'; exit 1; } || true
+    # The PAM password change, the path the Self-Service Password
+    # applications use.
+    pw3=$(openssl rand -hex 12)
+    printf '%s\n%s\n%s\n' "$pw2" "$pw3" "$pw3" | \
+      sudo pamtester sshd ciuser chauthtok
+    sudo sss_cache -E 2>/dev/null || true
+    printf '%s\n' "$pw3" | sudo pamtester sshd ciuser authenticate
 
 # The storage fixtures expose a file-backed loop device through an Ansible
 # local fact, because the device names assigned by 'losetup --find' are not
