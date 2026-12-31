@@ -1756,10 +1756,12 @@
     printf '%s\n' "$pw" | sudo pamtester sshd ciuser authenticate 2>/dev/null && \
       { echo 'the old password should be rejected'; exit 1; } || true
     # The PAM password change, the path the Self-Service Password
-    # applications use.
+    # applications use. The PAM module routes the password change
+    # through the LDAP administrator bind when the calling user is not
+    # the account owner, so the test runs as the ciuser account.
     pw3=$(openssl rand -hex 12)
     printf '%s\n%s\n%s\n' "$pw2" "$pw3" "$pw3" | \
-      sudo pamtester sshd ciuser chauthtok
+      sudo -u ciuser pamtester sshd ciuser chauthtok
     printf '%s\n' "$pw3" | sudo pamtester sshd ciuser authenticate
 
 - name: 'sssd'
@@ -1812,10 +1814,12 @@
     printf '%s\n' "$pw" | sudo pamtester sshd ciuser authenticate 2>/dev/null && \
       { echo 'the old password should be rejected'; exit 1; } || true
     # The PAM password change, the path the Self-Service Password
-    # applications use.
+    # applications use. The PAM module routes the password change
+    # through the LDAP administrator bind when the calling user is not
+    # the account owner, so the test runs as the ciuser account.
     pw3=$(openssl rand -hex 12)
     printf '%s\n%s\n%s\n' "$pw2" "$pw3" "$pw3" | \
-      sudo pamtester sshd ciuser chauthtok
+      sudo -u ciuser pamtester sshd ciuser chauthtok
     sudo sss_cache -E 2>/dev/null || true
     printf '%s\n' "$pw3" | sudo pamtester sshd ciuser authenticate
 
