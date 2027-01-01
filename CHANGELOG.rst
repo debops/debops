@@ -547,7 +547,8 @@ General
   :ref:`debops.telegraf` role. Such "unsafe" strings are now converted to
   plain strings before serialization.
 
-- The :ref:`debops.dokuwiki`, :ref:`debops.etherpad`, :ref:`debops.influxdb`,
+- The :ref:`debops.dhparam`, :ref:`debops.dokuwiki`, :ref:`debops.etherpad`,
+  :ref:`debops.influxdb`, :ref:`debops.iscsi`, :ref:`debops.lvm`,
   :ref:`debops.mariadb`, :ref:`debops.pgbadger` and :ref:`debops.snmpd`
   roles work again on ``ansible-core`` 2.19 or newer, which requires task
   conditions to evaluate to boolean values. The affected conditions and
@@ -571,6 +572,13 @@ General
   the legacy AppArmor kernel parameters from :file:`/etc/default/grub`
   ran even when the role was not configured to manage the GRUB
   configuration, and crashed when the file did not exist.
+
+- The role does not silently ignore the configuration entries passed to
+  it by other roles' playbooks anymore. The playbook references wrap the
+  dependent configuration lists in an additional list level, and the
+  tasks which manage the tunables, local profile modifications and
+  profiles did not flatten the combined configuration lists before
+  parsing them, which dropped the wrapped entries.
 
 :ref:`debops.bind` role
 '''''''''''''''''''''''
@@ -1005,6 +1013,23 @@ debops.phpmyadmin role
   the repository signing key was rotated. The role configures the new
   repository location and key; the previous repository server stopped
   providing packages for the current OS releases.
+
+:ref:`debops.slapd` role
+''''''''''''''''''''''''
+
+- The TLS cipher suite configuration works again on Ubuntu Jammy and Noble,
+  where :program:`slapd` is linked against GnuTLS. The role selected the
+  OpenSSL cipher suite names on these releases. The server rejected them
+  and the TLS configuration of the role failed with an unspecified error.
+  Debian Trixie and later and Ubuntu Resolute and later link
+  :program:`slapd` against OpenSSL and keep the OpenSSL cipher suite names.
+
+- The role grants the :program:`slapd` daemon read access to the PKI realm
+  used by the service through a local modification of the :program:`slapd`
+  AppArmor profile on releases which ship it, for example Ubuntu Noble.
+  The profile denies access to the PKI realm files and the TLS
+  configuration of the role failed on such hosts. When the PKI
+  integration is disabled, the local modification is removed again.
 
 :ref:`debops.snmpd` role
 ''''''''''''''''''''''''

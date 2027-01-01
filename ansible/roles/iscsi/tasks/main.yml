@@ -38,7 +38,7 @@
     state:   'present'
     mode:    '0600'
   with_dict: '{{ iscsi__default_options }}'
-  when: item | d(False) and item.value
+  when: item.value is defined and item.value is truthy
   no_log: '{{ debops__no_log | d(True) }}'
 
 - name: Restart iSCSI service if initial configuration changed
@@ -53,7 +53,7 @@
   args:
     creates: '/etc/iscsi/ifaces/{{ item }}'
   with_items: '{{ iscsi__interfaces }}'
-  when: (iscsi__interfaces | d(False) and item in ansible_interfaces)
+  when: (iscsi__interfaces is truthy and item in ansible_interfaces)
 
 - name: Discover iSCSI targets on portals
   community.general.open_iscsi:
@@ -61,7 +61,7 @@
     portal:   '{{ item }}'
   with_items: '{{ iscsi__portals }}'
   register: iscsi__register_discover_targets
-  when: iscsi__portals | d(False) and
+  when: iscsi__portals is truthy and
         item not in ansible_local.iscsi.discovered_portals | d([])
 
 - name: Log in to specified iSCSI targets

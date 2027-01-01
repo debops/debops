@@ -968,12 +968,44 @@
         pki_default_domain: 'example.org'
 
 - name: 'slapd'
-  playbook: 'service/slapd'
-  groups: [ 'debops_service_slapd' ]
+  playbook: [ 'service/dhparam', 'service/pki', 'service/slapd' ]
+  groups: [ 'debops_service_dhparam', 'debops_service_pki',
+            'debops_service_slapd' ]
   idempotency: 'advisory'
   schedule: 'sunday'
+  # The runner hostname has no DNS domain; use the reserved documentation
+  # domain so that the role provisions a real directory, secured by the
+  # PKI realm certificates.
+  inventoryspec:
+    files:
+      group_vars/all/pki_domains.yml: &pki_domains |
+        ---
+        pki_ca_domain: 'example.org'
+        pki_default_domain: 'example.org'
+      # 1024-bit DH parameters are generated in seconds instead of the
+      # minutes the default 3072-bit size takes, and are still accepted
+      # by the LDAP server.
+      group_vars/all/dhparam.yml: |
+        ---
+        dhparam__bits: [ '1024' ]
+      group_vars/all/slapd.yml: |
+        ---
+        slapd__domain: 'example.org'
+  # The service test probes the directory through a name covered by the
+  # realm certificate's wildcard SubjectAltName; the plaintext 'ldap'
+  # scheme is rejected by the server's SSF requirements.
+  pre_script: &ldap_hosts |
+    sudo sh -ec 'grep -q "ldap.example.org" /etc/hosts || \
+                 printf "127.0.0.1 ldap.example.org\n" >> /etc/hosts'
+    # Seed the Diffie-Hellman parameters for the dhparam role. The role
+    # copies the initial parameters from the secret store, because the
+    # background generation through the atd role is not available in
+    # the job environment. 1024-bit parameters are generated in seconds
+    # instead of the minutes the default 3072-bit size takes.
+    mkdir -p secret/dhparam/params
+    openssl dhparam -out secret/dhparam/params/dh1024.pem 1024
   post_script: |
-    ldapsearch -x -H ldap://localhost/ -b '' -s base -LLL > /dev/null
+    ldapsearch -x -H ldaps://ldap.example.org/ -b '' -s base -LLL > /dev/null
 
 - name: 'dokuwiki'
   playbook: 'service/dokuwiki'
@@ -1602,3 +1634,367 @@
     test -s menu.ipxe
     cmp /usr/lib/ipxe/undionly.kpxe undionly.kpxe
     cmp /usr/lib/ipxe/snponly.efi snponly.efi
+
+# Batch 5: LDAP clients, storage and kernel services.
+
+# The LDAP fixture provisions the directory with the slapd role first,
+# secured by the PKI realm certificates so that the clients can use the
+# STARTTLS operation. The debops.ldap role is enabled once slapd is
+# installed, so that its directory tasks do not run against a server which
+# does not exist yet, and it binds as the slapd data root account with the
+# password the slapd role generated. The test POSIX user and group are
+# managed through the slapd role task lists, so that they exist from the
+# first playbook pass; the debops.ldap role skips its inventory task lists
+# on hosts which it has already configured, which would otherwise leave the
+# test entries uncreated when the client playbooks run after a converged
+# slapd deployment. The entries sit near the top of the UID/GID range so
+# that they cannot collide with the identifiers the directory allocates
+# sequentially. DNS SRV discovery is bypassed because the runner resolver
+# times out on it.
+- name: 'nslcd'
+  playbook: [ 'service/pki', 'service/slapd', 'service/nscd',
+              'service/nslcd' ]
+  groups: [ 'debops_service_pki', 'debops_service_slapd',
+            'debops_service_nscd', 'debops_service_nslcd' ]
+  packages: [ 'pamtester' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+  # The slapd certificate of the 'example.org' realm covers the
+  # '*.example.org' wildcard, so the clients connect through a name in that
+  # domain, resolved to the loopback interface on the runner.
+  pre_script: *ldap_hosts
+  # The 'nslcd' package Recommends the 'nscd' cache daemon. Real
+  # deployments install packages without Recommends through the apt
+  # role, but this test runs without the 'common' playbook, and the
+  # unmanaged cache daemon cached the LDAP client's failed lookups
+  # from the package installation window, which broke the service
+  # tests. Install the cache daemon through the debops.nscd role
+  # before the LDAP clients: its 'unscd' flavor Provides 'nscd' and
+  # recovers immediately when the LDAP client configuration is fixed.
+  inventoryspec:
+    files:
+      group_vars/all/pki_domains.yml: *pki_domains
+      group_vars/all/ldap.yml: &ldap_fixture |
+        ---
+        slapd__domain: 'example.org'
+        slapd__tasks:
+          - name: 'Create CI test POSIX group'
+            dn: 'cn=ciusers,ou=Groups,dc=example,dc=org'
+            objectClass: [ 'groupOfNames', 'posixGroup', 'posixGroupId',
+                           'hostObject' ]
+            attributes:
+              cn: 'ciusers'
+              gid: 'ciusers'
+              gidNumber: 2019990001
+              member: 'uid=ciuser,ou=People,dc=example,dc=org'
+              host: 'posix:all'
+          - name: 'Create CI test POSIX user'
+            dn: 'uid=ciuser,ou=People,dc=example,dc=org'
+            objectClass: [ 'account', 'posixAccount', 'posixGroup',
+                           'posixGroupId', 'shadowAccount', 'hostObject' ]
+            attributes:
+              uid: 'ciuser'
+              cn: 'CI User'
+              uidNumber: 2019990000
+              gidNumber: 2019990000
+              gid: 'ciuser'
+              homeDirectory: '/home/ciuser'
+              loginShell: '/bin/bash'
+              # The 'password' lookup generates the password on the first
+              # run and stores it in the secret store; no credential
+              # lives in the repository.
+              userPassword: '{{ lookup("password", secret
+                                    + "/slapd/credentials/ciuser.password") }}'
+              host: 'posix:all'
+        ldap__domain: 'example.org'
+        ldap__enabled: '{{ True
+                           if (ansible_local.slapd.installed | d(False)) | bool
+                           else False }}'
+        # Connect through a '*.example.org' name so that the TLS certificate
+        # subject matches; the pre_script resolves it to the loopback
+        # interface on the runner.
+        ldap__servers: [ 'ldap.example.org' ]
+        ldap__admin_binddn: 'cn=admin,dc=example,dc=org'
+        ldap__admin_bindpw: '{{ lookup("file", secret + "/slapd/credentials/"
+                                      + ("cn=admin,dc=example,dc=org" | to_uuid)
+                                      + ".password").split()[0]
+                               if (ansible_local.slapd.installed | d(False)) | bool
+                               else "" }}'
+  post_script: |
+    systemctl is-active slapd
+    systemctl is-active nslcd
+    getent passwd ciuser | grep -q ':2019990000:2019990000:'
+    getent group ciusers | grep -q ':2019990001:'
+    id -nG ciuser | grep -qw ciusers
+    # Verify that the userPassword is stored hashed, not in cleartext:
+    # decode the base64 value the directory returns for the
+    # administrator bind and compare it with the secret. The secret
+    # store is relative to the inventory directory; the password file
+    # written by the fixture lookup is located dynamically.
+    pwfile=$(find ~/src/controller/ansible -name 'ciuser.password' \
+      -path '*slapd*' 2>/dev/null | head -1)
+    pw=$(<"$pwfile")
+    admin_pw=$(awk '{print $1}' "$(dirname "$pwfile")/$(python3 -c "import uuid; print(uuid.uuid5(uuid.UUID('361E6D51-FAEC-444A-9079-341386DA8E2E'), 'cn=admin,dc=example,dc=org'))").password")
+    stored=$(ldapsearch -o ldif-wrap=no -x -H ldaps://ldap.example.org/ \
+      -D 'cn=admin,dc=example,dc=org' -w "$admin_pw" \
+      -b 'uid=ciuser,ou=People,dc=example,dc=org' userPassword \
+      | awk 'tolower($1) == "userpassword::" {print $2}')
+    printf '%s' "$stored" | base64 -d | grep -q '^{'
+    test "$(printf '%s' "$stored" | base64 -d)" != "$pw"
+    # PAM authentication with the directory password.
+    printf '%s\n' "$pw" | sudo pamtester sshd ciuser authenticate
+    # The password change through the LDAP Password Modify Extended
+    # Operation (RFC 3062), the self-service path external applications
+    # use. The directory hashes the replacement with the configured
+    # scheme.
+    pw2=$(openssl rand -hex 12)
+    ldappasswd -x -H ldaps://ldap.example.org/ \
+      -D 'uid=ciuser,ou=People,dc=example,dc=org' -w "$pw" -s "$pw2" \
+      'uid=ciuser,ou=People,dc=example,dc=org'
+    printf '%s\n' "$pw2" | sudo pamtester sshd ciuser authenticate
+    # The old password is rejected after the change.
+    printf '%s\n' "$pw" | sudo pamtester sshd ciuser authenticate 2>/dev/null && \
+      { echo 'the old password should be rejected'; exit 1; } || true
+    # The PAM password change, the path the Self-Service Password
+    # applications use. The PAM module routes the password change
+    # through the LDAP administrator bind when the calling user is not
+    # the account owner, so the test runs as the ciuser account.
+    pw3=$(openssl rand -hex 12)
+    printf '%s\n%s\n%s\n' "$pw2" "$pw3" "$pw3" | \
+      sudo -u ciuser pamtester sshd ciuser chauthtok
+    printf '%s\n' "$pw3" | sudo pamtester sshd ciuser authenticate
+
+- name: 'sssd'
+  playbook: [ 'service/pki', 'service/slapd', 'service/sssd' ]
+  groups: [ 'debops_service_pki', 'debops_service_slapd', 'debops_service_sssd' ]
+  packages: [ 'pamtester' ]
+  idempotency: 'advisory'
+  schedule: 'saturday'
+  pre_script: *ldap_hosts
+  inventoryspec:
+    files:
+      group_vars/all/pki_domains.yml: *pki_domains
+      group_vars/all/ldap.yml: *ldap_fixture
+  post_script: |
+    systemctl is-active slapd
+    systemctl is-active sssd
+    timeout 45 bash -c 'until getent passwd ciuser | grep -q ":2019990000:"; do
+        sudo sss_cache -E 2>/dev/null || true
+        sleep 2
+    done'
+    getent passwd ciuser | grep -q ':2019990000:2019990000:'
+    # Verify that the userPassword is stored hashed, not in cleartext:
+    # decode the base64 value the directory returns for the
+    # administrator bind and compare it with the secret. The secret
+    # store is relative to the inventory directory; the password file
+    # written by the fixture lookup is located dynamically.
+    pwfile=$(find ~/src/controller/ansible -name 'ciuser.password' \
+      -path '*slapd*' 2>/dev/null | head -1)
+    pw=$(<"$pwfile")
+    admin_pw=$(awk '{print $1}' "$(dirname "$pwfile")/$(python3 -c "import uuid; print(uuid.uuid5(uuid.UUID('361E6D51-FAEC-444A-9079-341386DA8E2E'), 'cn=admin,dc=example,dc=org'))").password")
+    stored=$(ldapsearch -o ldif-wrap=no -x -H ldaps://ldap.example.org/ \
+      -D 'cn=admin,dc=example,dc=org' -w "$admin_pw" \
+      -b 'uid=ciuser,ou=People,dc=example,dc=org' userPassword \
+      | awk 'tolower($1) == "userpassword::" {print $2}')
+    printf '%s' "$stored" | base64 -d | grep -q '^{'
+    test "$(printf '%s' "$stored" | base64 -d)" != "$pw"
+    # PAM authentication with the directory password.
+    printf '%s\n' "$pw" | sudo pamtester sshd ciuser authenticate
+    # The password change through the LDAP Password Modify Extended
+    # Operation (RFC 3062), the self-service path external applications
+    # use. The directory hashes the replacement with the configured
+    # scheme.
+    pw2=$(openssl rand -hex 12)
+    ldappasswd -x -H ldaps://ldap.example.org/ \
+      -D 'uid=ciuser,ou=People,dc=example,dc=org' -w "$pw" -s "$pw2" \
+      'uid=ciuser,ou=People,dc=example,dc=org'
+    sudo sss_cache -E 2>/dev/null || true
+    printf '%s\n' "$pw2" | sudo pamtester sshd ciuser authenticate
+    # The old password is rejected after the change.
+    printf '%s\n' "$pw" | sudo pamtester sshd ciuser authenticate 2>/dev/null && \
+      { echo 'the old password should be rejected'; exit 1; } || true
+    # The PAM password change, the path the Self-Service Password
+    # applications use. The PAM module routes the password change
+    # through the LDAP administrator bind when the calling user is not
+    # the account owner, so the test runs as the ciuser account.
+    pw3=$(openssl rand -hex 12)
+    printf '%s\n%s\n%s\n' "$pw2" "$pw3" "$pw3" | \
+      sudo -u ciuser pamtester sshd ciuser chauthtok
+    sudo sss_cache -E 2>/dev/null || true
+    printf '%s\n' "$pw3" | sudo pamtester sshd ciuser authenticate
+
+# The storage fixtures expose a file-backed loop device through an Ansible
+# local fact, because the device names assigned by 'losetup --find' are not
+# predictable and the role device filters accept only explicit patterns.
+- name: 'lvm'
+  playbook: 'service/lvm'
+  groups: [ 'debops_service_lvm' ]
+  idempotency: 'advisory'
+  schedule: 'monday'
+  pre_script: &ci_loop_device |
+    sudo bash -ec 'set -o nounset -o pipefail
+      mkdir -p /var/lib/ci-storage /etc/ansible/facts.d
+      f=/var/lib/ci-storage/test.img
+      test -e "$f" || truncate -s 2G "$f"
+      dev=$(losetup --find --show "$f")
+      printf "{\"loop\": \"%s\"}\n" "$dev" > /etc/ansible/facts.d/ci_storage.fact'
+  inventoryspec:
+    files:
+      group_vars/all/lvm.yml: |
+        ---
+        lvm__devices_filter: [ 'a|loop.*|', 'r|.*|' ]
+        lvm__volume_groups:
+          - vg: 'vg_ci'
+            pvs: '{{ ansible_local.ci_storage.loop }}'
+        lvm__logical_volumes:
+          - lv: 'lv_ci'
+            vg: 'vg_ci'
+            size: '512M'
+            fs_type: 'ext4'
+            mount: '/mnt/lv-ci'
+  post_script: |
+    sudo lvs vg_ci | grep -w lv_ci
+    findmnt -n /mnt/lv-ci | grep -q '/dev/mapper/vg_ci-lv_ci'
+
+- name: 'cryptsetup'
+  playbook: 'service/cryptsetup'
+  groups: [ 'debops_service_cryptsetup' ]
+  idempotency: 'advisory'
+  schedule: 'tuesday'
+  pre_script: *ci_loop_device
+  inventoryspec:
+    files:
+      group_vars/all/cryptsetup.yml: |
+        ---
+        cryptsetup__devices:
+          - name: 'ci_crypt'
+            ciphertext_block_device: '{{ ansible_local.ci_storage.loop }}'
+  post_script: |
+    grep -q '^ci_crypt ' /etc/crypttab
+    sudo cryptsetup isLuks /var/lib/ci-storage/test.img
+
+# The iSCSI fixture serves a file-backed LUN through tgt and logs into it with
+# the open-iscsi initiator on the same host over the loopback interface.
+- name: 'iscsi'
+  playbook: [ 'service/tgt', 'service/iscsi' ]
+  groups: [ 'debops_service_tgt', 'debops_service_iscsi' ]
+  idempotency: 'advisory'
+  schedule: 'wednesday'
+  pre_script: |
+    sudo bash -ec 'set -o nounset -o pipefail
+      mkdir -p /var/lib/ci-storage
+      f=/var/lib/ci-storage/lun.img
+      test -e "$f" || truncate -s 1G "$f"'
+  inventoryspec:
+    files:
+      group_vars/all/iscsi.yml: |
+        ---
+        tgt_iqn_authority: 'example.org'
+        tgt_targets:
+          - name: 'ci.data'
+            backing_stores: [ '/var/lib/ci-storage/lun.img' ]
+        iscsi__iqn_authority: 'example.org'
+        iscsi__portals: [ '127.0.0.1' ]
+        iscsi__targets:
+          - target: '{{ iscsi__iqn + ":ci.data" }}'
+  post_script: |
+    sudo tgtadm --op show --mode target | grep -F ':ci.data'
+    sudo iscsiadm -m session | grep -F ':ci.data'
+
+# The NFS fixture exports a directory through the NFSv4 pseudo-filesystem root
+# and mounts it from the same host over the loopback interface.
+- name: 'nfs_server'
+  playbook: 'service/nfs_server'
+  groups: [ 'debops_service_nfs_server' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  inventoryspec:
+    files:
+      group_vars/all/nfs_server.yml: |
+        ---
+        nfs_server__exports:
+          - path: '/srv/nfs4'
+            options: 'rw,fsid=0,sync,no_subtree_check'
+            acl: '127.0.0.1'
+          - path: '/srv/nfs4/ci'
+            options: 'rw,sync,no_subtree_check'
+            acl: '127.0.0.1'
+  post_script: |
+    systemctl is-active nfs-server
+    # Verify the server functionally with a manual NFSv4 mount; the
+    # 'nfs-common' client package arrives as a dependency of the
+    # 'nfs-kernel-server' server package.
+    sudo mkdir -p /mnt/nfs-ci
+    sudo mount -t nfs4 127.0.0.1:/ci /mnt/nfs-ci
+    findmnt -n -t nfs4 /mnt/nfs-ci | grep -q '127.0.0.1:/ci'
+    sudo touch /srv/nfs4/ci/probe
+    test -f /mnt/nfs-ci/probe
+    sudo umount /mnt/nfs-ci
+
+- name: 'nfs'
+  playbook: 'service/nfs'
+  groups: [ 'debops_service_nfs' ]
+  idempotency: 'advisory'
+  schedule: 'thursday'
+  # The NFS server is configured manually in the pre_script, without the
+  # debops.nfs_server role, so that the client role has an export to mount
+  # on the single runner host.
+  pre_script: |
+    sudo apt-get install -y nfs-kernel-server
+    sudo mkdir -p /srv/nfs4/ci
+    printf '%s\n' \
+      '/srv/nfs4 127.0.0.1(rw,fsid=0,sync,no_subtree_check)' \
+      '/srv/nfs4/ci 127.0.0.1(rw,sync,no_subtree_check)' \
+      | sudo tee /etc/exports
+    sudo exportfs -ra
+    sudo systemctl start nfs-server
+  inventoryspec:
+    files:
+      group_vars/all/nfs.yml: |
+        ---
+        nfs__shares:
+          - path: '/mnt/nfs-ci'
+            src: '127.0.0.1:/ci'
+  post_script: |
+    findmnt -n -t nfs4 /mnt/nfs-ci | grep -q '127.0.0.1:/ci'
+    sudo touch /srv/nfs4/ci/probe
+    test -f /mnt/nfs-ci/probe
+    sudo umount /mnt/nfs-ci
+
+- name: 'kmod'
+  playbook: 'service/kmod'
+  groups: [ 'debops_service_kmod' ]
+  idempotency: 'advisory'
+  schedule: 'friday'
+  inventoryspec:
+    files:
+      group_vars/all/kmod.yml: |
+        ---
+        kmod__load:
+          - name: 'dummy'
+  post_script: |
+    grep -qw dummy /proc/modules
+    test -f /etc/modules-load.d/dummy.conf
+
+# The following roles are libraries without service or scope playbooks; they
+# are applied through the dependent variables of other roles and cannot be
+# verified as standalone services. Revisit them if they gain playbooks.
+- name: 'btrfs'
+  excluded: True
+  reason: |
+    The role manages BTRFS subvolumes on filesystems which other roles
+    mount; it has no service or scope playbook and cannot be deployed as
+    a standalone service.
+
+- name: 'fuse'
+  excluded: True
+  reason: |
+    The role configures FUSE access for UNIX accounts; it has no service
+    or scope playbook and its configuration is consumed by the roles which
+    mount FUSE filesystems.
+
+- name: 'snapshot_snapper'
+  excluded: True
+  reason: |
+    The role manages snapper snapshot configurations on volumes defined
+    in the Ansible inventory; it has no service or scope playbook.

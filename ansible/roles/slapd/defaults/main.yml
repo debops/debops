@@ -438,12 +438,14 @@ slapd__tls_cipher_suite_gnutls_fallback: 'NORMAL:-VERS-ALL:+VERS-TLS1.3'
                                                                    # ]]]
 # .. envvar:: slapd__tls_cipher_suite [[[
 #
-# TLS cipher suite required by the server. On Debian up to Bookworm
-# included, you need to use the GnuTLS cipher suite names, because
-# :command:`slapd` daemon is compiled against GnuTLS instead of OpenSSL.
-# On Trixie and newer releases, you need to use OpenSSL. The default
-# value is the cipher list of the TLS policy from the :ref:`debops.tls`
-# role, in the dialect of the TLS library of the :command:`slapd`
+# TLS cipher suite required by the server. Debian up to Bookworm included and
+# Ubuntu up to Noble included link the :command:`slapd` daemon against
+# GnuTLS, so these releases require the GnuTLS cipher suite names. Debian
+# Trixie and later and Ubuntu Resolute and later link the daemon against
+# OpenSSL, so these releases require the OpenSSL cipher suite names. The
+# default value is the cipher list of the TLS policy from the
+# :ref:`debops.tls` role, in the dialect of the TLS library of the
+# :command:`slapd`
 # daemon; without the policy facts the GnuTLS dialect falls back to
 # a TLS 1.3 only priority string, and the OpenSSL dialect to the default
 # cipher list of the library (the policy list is empty when the policy
@@ -452,7 +454,8 @@ slapd__tls_cipher_suite_gnutls_fallback: 'NORMAL:-VERS-ALL:+VERS-TLS1.3'
 slapd__tls_cipher_suite: '{{ ((ansible_local.tls.ciphers.gnutls
                                | d([slapd__tls_cipher_suite_gnutls_fallback]))
                               | join(":"))
-                             if ansible_distribution_release in ["bullseye", "bookworm"]
+                             if (ansible_distribution_release
+                                 in ["bullseye", "bookworm", "jammy", "noble"])
                              else ((ansible_local.tls.ciphers.openssl | d([])) | join(":")) }}'
 
                                                                    # ]]]
@@ -1789,5 +1792,27 @@ slapd__saslauthd__dependent_instances:
     socket_path: '/var/lib/slapd/saslauthd'
     socket_group: '{{ slapd__group }}'
     ldap_profile: 'slapd'
+                                                                   # ]]]
+# .. envvar:: slapd__apparmor__dependent_locals [[[
+#
+# Configuration for the :ref:`debops.apparmor` Ansible role. The
+# :command:`slapd` AppArmor profile shipped with Ubuntu Noble and newer
+# releases does not allow access to the PKI realm files, which aborts the
+# TLS configuration of the role. When the PKI integration is enabled, the
+# role grants the :command:`slapd` daemon read access to the PKI realm
+# used by the service through a local modification of the profile;
+# otherwise the local modification is removed.
+slapd__apparmor__dependent_locals:
+
+  - name: 'usr.sbin.slapd'
+    state: '{{ "present" if slapd__pki | bool else "absent" }}'
+    options:
+      - name: '{{ slapd__pki_path }}/{{ slapd__pki_realm }}/**'
+        value: 'r'
+        comment: 'Allow slapd access to the PKI realm certificates and keys'
+      - name: '{{ ansible_local.dhparam.params | d("") }}/**'
+        value: 'r'
+        comment: 'Allow slapd access to the DebOps DH parameter files'
+        state: '{{ "present" if slapd__dhparam_file | d() else "absent" }}'
                                                                    # ]]]
                                                                    # ]]]

@@ -10,7 +10,7 @@
     fstype: '{{ item.fs_type | d(iscsi__default_fs_type) }}'
     state:  'absent'
   with_items: '{{ iscsi__logical_volumes }}'
-  when: iscsi__logical_volumes | d(False) and
+  when: iscsi__logical_volumes is truthy and
         item.vg is defined and item.vg is truthy and
         item.lv is defined and item.lv is truthy and
         item.size is defined and item.size is truthy and
@@ -25,7 +25,7 @@
     force: '{{ item.force | d(omit) }}'
     state: 'absent'
   with_items: '{{ iscsi__logical_volumes }}'
-  when: iscsi__logical_volumes | d(False) and
+  when: iscsi__logical_volumes is truthy and
         item.vg is defined and item.vg is truthy and
         item.lv is defined and item.lv is truthy and
         item.size is defined and item.size is truthy and
@@ -51,7 +51,7 @@
     force: '{{ item.force | d(omit) }}'
     state: 'present'
   with_items: '{{ iscsi__logical_volumes }}'
-  when: iscsi__logical_volumes | d(False) and
+  when: iscsi__logical_volumes is truthy and
         item.vg is defined and item.vg is truthy and
         item.lv is defined and item.lv is truthy and
         item.size is defined and item.size is truthy and
@@ -64,7 +64,7 @@
     force:  '{{ item.fs_force | d(omit) }}'
     opts:   '{{ item.fs_opts | d(omit) }}'
   with_items: '{{ iscsi__logical_volumes }}'
-  when: iscsi__logical_volumes | d(False) and
+  when: iscsi__logical_volumes is truthy and
         item.vg is defined and item.vg is truthy and
         item.lv is defined and item.lv is truthy and
         item.size is defined and item.size is truthy and
@@ -84,7 +84,7 @@
     passno: '{{ item.mount_passno | d(omit) }}'
     fstab:  '{{ item.mount_fstab | d(omit) }}'
   with_items: '{{ iscsi__logical_volumes }}'
-  when: iscsi__logical_volumes | d(False) and
+  when: iscsi__logical_volumes is truthy and
         item.vg is defined and item.vg is truthy and
         item.lv is defined and item.lv is truthy and
         item.size is defined and item.size is truthy and
